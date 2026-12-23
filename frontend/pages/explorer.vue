@@ -1,35 +1,47 @@
 <template>
   <div class="space-y-6">
     <!-- Metadata-Driven Sub-Navigation Tabs -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+    <div class="bdi-card flex flex-wrap items-center justify-between gap-3 p-3">
       <div class="flex flex-wrap gap-1.5">
         <button
           v-for="dept in departments"
           :key="dept.department_id"
           type="button"
-          class="rounded-lg px-3.5 py-2 text-xs font-semibold transition"
+          class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition"
           :class="activeTab === dept.department_id
-            ? 'bg-slate-900 text-white shadow-sm'
+            ? 'bg-gradient-to-r from-slate-950 to-indigo-950 text-white shadow-sm'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           @click="activeTab = dept.department_id"
         >
-          {{ dept.display_name }}
+          <span>{{ dept.display_name }}</span>
         </button>
         <button
           type="button"
-          class="rounded-lg px-3.5 py-2 text-xs font-semibold transition"
+          class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition"
           :class="activeTab === 'competitors'
-            ? 'bg-slate-900 text-white shadow-sm'
+            ? 'bg-gradient-to-r from-slate-950 to-indigo-950 text-white shadow-sm'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           @click="activeTab = 'competitors'"
         >
-          Competitors &amp; External Signals
+          <span>Competitors &amp; External Signals</span>
         </button>
       </div>
-      <span class="font-mono text-xs text-slate-500">
-        Scenario: <strong class="text-slate-900">{{ selectedScenarioId }}</strong>
-      </span>
+      <div class="flex items-center gap-2">
+        <span class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-600">
+          Case: <strong class="text-slate-900">{{ selectedScenarioId }}</strong>
+        </span>
+      </div>
     </div>
+
+    <!-- Inline Department-Scoped AI Case Analyst -->
+    <CaseAiPanel
+      class="no-print"
+      :scenario-id="selectedScenarioId"
+      :department-scope="activeTab"
+      compact
+      :title="`Ask AI — ${activeTabLabel}`"
+      :subtitle="`Discuss ${activeTabLabel} findings, metrics, and PostgreSQL evidence for ${selectedScenarioId}.`"
+    />
 
     <SkeletonCards v-if="loading" variant="explorer" />
 
@@ -282,11 +294,12 @@
             <div
               v-for="tm in salesTeams"
               :key="tm.team"
-              class="rounded-xl border p-4 transition"
+              class="relative overflow-hidden rounded-2xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
               :class="isTeamFlagged(tm)
                 ? 'border-rose-200 bg-rose-50/40'
-                : 'border-slate-200 bg-slate-50/50'"
+                : 'border-slate-200 bg-slate-50/60'"
             >
+              <div class="absolute inset-x-0 top-0 h-1" :class="isTeamFlagged(tm) ? 'bg-rose-500' : 'bg-emerald-500'" />
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class="font-mono text-sm font-bold text-slate-900">{{ tm.team }}</span>
@@ -523,6 +536,11 @@ const {
 } = useBdiApi()
 
 const activeTab = ref<string>('marketing')
+const activeTabLabel = computed(() => {
+  if (activeTab.value === 'competitors') return 'Competitors & External Signals'
+  const match = departments.value.find(d => d.department_id === activeTab.value)
+  return match?.display_name || activeTab.value
+})
 const deptData = ref<any>(null)
 const compData = ref<any>(null)
 const loading = ref(true)

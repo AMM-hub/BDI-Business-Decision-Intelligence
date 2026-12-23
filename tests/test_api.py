@@ -209,3 +209,42 @@ def test_data_health_endpoint_all_scenarios(client: TestClient) -> None:
         assert data["stage_event_tables_active"] is True
 
     assert client.get("/api/scenarios/UNKNOWN/data-health").status_code == 404
+
+
+def test_case_ai_ask_endpoint_grounded_across_scenarios(client: TestClient) -> None:
+    s1 = client.post("/api/scenarios/S1/ask", json={"question": "Why are REP-03 and REP-04 losing proposals?"})
+    assert s1.status_code == 200
+    b1 = s1.json()
+    assert b1["verified_postgres"] is True
+    assert "REP-03" in b1["answer"] and "REP-04" in b1["answer"]
+    assert any(r["table"] == "opportunities" and len(r["ids"]) > 0 for r in b1["cited_records"])
+    assert len(b1["follow_up_prompts"]) == 3
+
+    s2 = client.post(
+        "/api/scenarios/S2/ask",
+        json={"question": "Explain CAM-02 media vs lead quality", "department_scope": "marketing"},
+    )
+    assert s2.status_code == 200
+    b2 = s2.json()
+    assert b2["verified_postgres"] is True
+    assert "CAM-02" in b2["answer"]
+    assert any(r["table"] == "campaigns" for r in b2["cited_records"])
+
+    s4 = client.post("/api/scenarios/S4/ask", json={"question": "What counter-strategy should we run against COMP-ALPHA?"})
+    assert s4.status_code == 200
+    b4 = s4.json()
+    assert b4["verified_postgres"] is True
+    assert "COMP-ALPHA" in b4["answer"]
+    assert "SIG-2026-001" in b4["answer"]
+    assert "SIG-2026-002" in b4["answer"]
+
+    s6 = client.post("/api/scenarios/S6/ask", json={"question": "Is Summer 2026 a real incident or seasonality?"})
+    assert s6.status_code == 200
+    b6 = s6.json()
+    assert b6["verified_postgres"] is True
+    assert b6["evidence_tier"] == "normal_seasonality"
+    assert "ground_truth" not in b6["answer"].lower()
+
+    assert client.post("/api/scenarios/S1/ask", json={"question": "   "}).status_code == 400
+    assert client.post("/api/scenarios/S1/ask", json={"question": "Why?", "provider": "openai_compatible"}).status_code == 403
+    assert client.post("/api/scenarios/UNKNOWN/ask", json={"question": "Why?"}).status_code == 404

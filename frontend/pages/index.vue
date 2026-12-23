@@ -7,71 +7,85 @@
     </div>
 
     <template v-else-if="brief && overview">
-      <!-- Verdict Header & Executive Export / Audit Controls -->
-      <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div class="max-w-3xl space-y-2">
+      <!-- Obsidian Executive Verdict Hero Card -->
+      <section
+        class="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-[#0B1120] via-slate-900 to-slate-800 p-6 text-white shadow-[0_14px_40px_-14px_rgba(15,23,42,0.5)]"
+        :class="brief.anomaly_confirmed ? 'border-rose-500/40' : 'border-emerald-500/40'"
+      >
+        <div
+          class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl"
+          :class="brief.anomaly_confirmed ? 'bg-rose-500/20' : 'bg-emerald-500/20'"
+        />
+        <div class="relative flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-3xl space-y-2.5">
             <div class="flex flex-wrap items-center gap-2">
               <span
                 class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide"
                 :class="brief.anomaly_confirmed
-                  ? 'border-rose-200 bg-rose-50 text-rose-800'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'"
+                  ? 'border-rose-400/40 bg-rose-500/20 text-rose-200'
+                  : 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'"
               >
                 <span
                   class="h-2 w-2 rounded-full"
-                  :class="brief.anomaly_confirmed ? 'bg-rose-600' : 'bg-emerald-600'"
+                  :class="brief.anomaly_confirmed ? 'bg-rose-400' : 'bg-emerald-400'"
                 />
                 {{ brief.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required' }}
               </span>
               <span
                 v-if="brief.verification_report?.passed"
-                class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 tabular-nums"
+                class="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 tabular-nums"
               >
                 ✓ {{ formatPct(brief.verification_report.citation_grounding_rate, 0) }} Postgres Grounded
                 ({{ brief.verification_report.verified_record_ids }}/{{ brief.verification_report.total_record_ids_checked }} IDs ·
                 {{ brief.verification_report.verified_metrics }}/{{ brief.verification_report.total_metrics_checked }} Metrics)
               </span>
-              <span class="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600">
+              <span class="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-300">
                 {{ brief.provider_used }} · {{ brief.model_used }}
               </span>
             </div>
 
-            <h1 class="text-xl font-semibold tracking-tight text-slate-900">
+            <h1 class="text-2xl font-semibold tracking-tight text-white">
               {{ overview.name }}
             </h1>
-            <p class="text-sm font-medium text-slate-700">{{ brief.trigger_question }}</p>
-            <p class="text-sm leading-relaxed text-slate-600">{{ brief.headline_summary }}</p>
-            <div class="flex flex-wrap gap-4 pt-1 text-xs text-slate-500 tabular-nums">
-              <span><strong class="text-slate-700">Analysis Window:</strong> <code class="text-[11px]">{{ brief.analysis_window }}</code></span>
-              <span><strong class="text-slate-700">Baseline Window:</strong> <code class="text-[11px]">{{ brief.baseline_window }}</code></span>
-              <span><strong class="text-slate-700">Entry Mode:</strong> <code class="text-[11px]">{{ brief.entry_mode }}</code></span>
+            <p class="text-sm font-medium text-indigo-100">{{ brief.trigger_question }}</p>
+            <p class="text-sm leading-relaxed text-slate-300">{{ brief.headline_summary }}</p>
+            <div class="flex flex-wrap gap-4 pt-1 text-xs text-slate-400 tabular-nums">
+              <span><strong class="text-slate-200">Analysis Window:</strong> <code class="text-[11px] text-indigo-200">{{ brief.analysis_window }}</code></span>
+              <span><strong class="text-slate-200">Baseline Window:</strong> <code class="text-[11px] text-slate-200">{{ brief.baseline_window }}</code></span>
+              <span><strong class="text-slate-200">Entry Mode:</strong> <code class="text-[11px] text-slate-200">{{ brief.entry_mode }}</code></span>
             </div>
           </div>
 
-          <!-- Export & Print Actions -->
+          <!-- Primary Hero Actions -->
           <div class="no-print flex flex-wrap items-center gap-2">
             <button
               type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-400"
+              @click="openCaseAi(null)"
+            >
+              <span>Ask AI About Case</span>
+            </button>
+            <button
+              type="button"
               :disabled="exportingMd"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 disabled:opacity-60"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700 disabled:opacity-60"
               @click="handleExportMarkdown"
             >
               <span>{{ exportedMd ? 'Exported .md ✓' : (exportingMd ? 'Exporting…' : 'Export Brief (.md)') }}</span>
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700"
               @click="handlePrintPdf"
             >
-              <span>Print / Save PDF</span>
+              <span>Print / PDF</span>
             </button>
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
               @click="controlsExpanded = !controlsExpanded"
             >
-              <span>{{ controlsExpanded ? 'Hide Audit Controls ▲' : 'Audit Controls ▼' }}</span>
+              <span>{{ controlsExpanded ? 'Hide Controls ▲' : 'Audit Controls ▼' }}</span>
             </button>
           </div>
         </div>
@@ -79,17 +93,17 @@
         <!-- Entry Mode & Custom Audit Controls Toolbar -->
         <div
           v-if="controlsExpanded"
-          class="no-print mt-4 rounded-lg border border-slate-200 bg-slate-50/80 p-3.5"
+          class="no-print relative mt-5 rounded-xl border border-slate-700/80 bg-slate-950/60 p-3.5 backdrop-blur"
         >
           <div class="flex flex-wrap items-end gap-3">
             <div class="min-w-[180px] flex-1 sm:flex-initial">
-              <label for="bdi-entry-mode" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <label for="bdi-entry-mode" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Entry Mode
               </label>
               <select
                 id="bdi-entry-mode"
                 v-model="selectedEntryMode"
-                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-500 focus:outline-none"
+                class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-indigo-400 focus:outline-none"
               >
                 <option value="outcome_first">outcome_first (MRR Bridge)</option>
                 <option value="marketing">marketing (Acquisition Pack)</option>
@@ -99,13 +113,13 @@
             </div>
 
             <div class="min-w-[210px] flex-1 sm:flex-initial">
-              <label for="bdi-provider" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <label for="bdi-provider" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Synthesis Provider
               </label>
               <select
                 id="bdi-provider"
                 v-model="selectedProvider"
-                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-500 focus:outline-none"
+                class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-indigo-400 focus:outline-none"
               >
                 <option value="offline_deterministic">offline_deterministic (3-Stage Verified)</option>
                 <option value="ollama">ollama (Local Open-Weights)</option>
@@ -116,7 +130,7 @@
             </div>
 
             <div v-if="selectedProvider !== 'offline_deterministic'" class="min-w-[180px] flex-1 sm:flex-initial">
-              <label for="bdi-model-override" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <label for="bdi-model-override" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                 Model Override (Optional)
               </label>
               <input
@@ -124,7 +138,7 @@
                 v-model="modelOverride"
                 type="text"
                 placeholder="e.g. llama3.1:8b / gemini-2.5-pro"
-                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 placeholder-slate-400 focus:border-slate-500 focus:outline-none"
+                class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder-slate-500 focus:border-indigo-400 focus:outline-none"
               >
             </div>
 
@@ -132,7 +146,7 @@
               <button
                 type="button"
                 :disabled="rerunning"
-                class="rounded-lg border border-slate-900 bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                class="rounded-lg bg-white px-4 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-indigo-100 disabled:opacity-60"
                 @click="handleRunCustomAudit"
               >
                 {{ rerunning ? 'Running Verification…' : 'Run On-Demand Audit' }}
@@ -143,17 +157,17 @@
           <!-- Inline Audit Status / Live-LLM Gate Notice -->
           <div
             v-if="auditStatus"
-            class="mt-3 flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-xs"
+            class="mt-3 flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-xs"
             :class="auditStatus.tone === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-100'
               : auditStatus.tone === 'warning'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-rose-200 bg-rose-50 text-rose-800'"
+                ? 'border-amber-400/40 bg-amber-500/15 text-amber-100'
+                : 'border-rose-400/40 bg-rose-500/15 text-rose-100'"
           >
             <span>{{ auditStatus.message }}</span>
             <button
               type="button"
-              class="shrink-0 text-[11px] font-semibold opacity-70 hover:opacity-100"
+              class="shrink-0 text-[11px] font-semibold opacity-80 hover:opacity-100"
               @click="auditStatus = null"
             >
               Dismiss
@@ -162,51 +176,55 @@
         </div>
       </section>
 
-      <!-- Executive KPI Strip -->
+      <!-- Elevated Executive KPI Strip -->
       <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="bdi-card relative overflow-hidden p-5">
+          <div class="absolute inset-x-0 top-0 h-1 bg-indigo-500" />
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg New Business MRR / Mo</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+          <p class="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
             {{ formatBhd(overview.mrr_bridge.analysis_avg_new_business_bhd) }}
           </p>
-          <p class="mt-1 text-xs text-slate-500 tabular-nums">
+          <p class="mt-1.5 text-xs text-slate-500 tabular-nums">
             vs {{ formatBhd(overview.mrr_bridge.baseline_avg_new_business_bhd) }} baseline
             <span
-              class="font-semibold"
-              :class="overview.mrr_bridge.new_business_test.delta < 0 ? 'text-rose-700' : 'text-emerald-700'"
+              class="ml-1 inline-flex rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
+              :class="overview.mrr_bridge.new_business_test.delta < 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
             >
-              ({{ overview.mrr_bridge.new_business_test.delta >= 0 ? '+' : '' }}{{ formatBhd(overview.mrr_bridge.new_business_test.delta) }})
+              {{ overview.mrr_bridge.new_business_test.delta >= 0 ? '▲ +' : '▼ ' }}{{ formatBhd(overview.mrr_bridge.new_business_test.delta) }}
             </span>
           </p>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="bdi-card relative overflow-hidden p-5">
+          <div class="absolute inset-x-0 top-0 h-1 bg-rose-500" />
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Churn MRR &amp; GRR</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+          <p class="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
             {{ formatBhd(overview.mrr_bridge.analysis_avg_churn_bhd) }}
           </p>
-          <p class="mt-1 text-xs text-slate-500 tabular-nums">
-            GRR <strong class="text-slate-700">{{ formatPct(overview.mrr_bridge.analysis_avg_grr, 2) }}</strong>
+          <p class="mt-1.5 text-xs text-slate-500 tabular-nums">
+            GRR <strong class="font-mono text-slate-900">{{ formatPct(overview.mrr_bridge.analysis_avg_grr, 2) }}</strong>
             (baseline {{ formatPct(overview.mrr_bridge.baseline_avg_grr, 2) }})
           </p>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="bdi-card relative overflow-hidden p-5">
+          <div class="absolute inset-x-0 top-0 h-1 bg-slate-800" />
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Net MRR Change (Window)</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+          <p class="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
             {{ overview.mrr_bridge.analysis_net_change_bhd >= 0 ? '+' : '' }}{{ formatBhd(overview.mrr_bridge.analysis_net_change_bhd) }}
           </p>
-          <p class="mt-1 text-xs text-slate-500 tabular-nums">
+          <p class="mt-1.5 text-xs text-slate-500 tabular-nums">
             Reconciled from PostgreSQL <code>mrr_ledger</code>
           </p>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="bdi-card relative overflow-hidden p-5">
+          <div class="absolute inset-x-0 top-0 h-1" :class="brief.anomaly_confirmed ? 'bg-amber-500' : 'bg-emerald-500'" />
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">SQL Recoverable ARR Impact</p>
-          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+          <p class="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums">
             {{ formatBhd(totalRecoverableArr) }}
           </p>
-          <p class="mt-1 text-xs text-slate-500">
+          <p class="mt-1.5 text-xs text-slate-500">
             {{ brief.anomaly_confirmed ? 'Quantified across confirmed bottlenecks' : 'Zero actionable shortfall' }}
           </p>
         </div>
@@ -308,6 +326,14 @@
           </article>
         </div>
       </section>
+
+      <!-- Inline PostgreSQL-Grounded AI Case Analyst -->
+      <CaseAiPanel
+        class="no-print"
+        :scenario-id="selectedScenarioId"
+        :title="`Ask AI About ${selectedScenarioId}`"
+        subtitle="Question the root causes, rejected headlines, rep fairness, or draft a boardroom summary — every ID verified against PostgreSQL."
+      />
 
       <!-- Competitor Counter-Move Playbook (shown when corroborated) -->
       <section v-if="brief.competitor_counter_moves?.length" class="rounded-xl border border-amber-200 bg-amber-50/50 p-5">
@@ -435,6 +461,7 @@ const {
   fetchInvestigation,
   fetchBriefMarkdown,
   runAudit,
+  openCaseAi,
   openEvidenceDrawer,
   formatBhd,
   formatPct,
@@ -722,8 +749,21 @@ const mrrChartOption = computed(() => {
         smooth: true,
         data: ending,
         symbolSize: 5,
-        lineStyle: { color: '#475569', width: 2 },
-        itemStyle: { color: '#475569' },
+        lineStyle: { color: '#4f46e5', width: 2.5 },
+        itemStyle: { color: '#4f46e5' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(79, 70, 229, 0.16)' },
+              { offset: 1, color: 'rgba(79, 70, 229, 0.01)' },
+            ],
+          },
+        },
       },
     ],
   }

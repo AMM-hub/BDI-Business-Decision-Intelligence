@@ -80,6 +80,9 @@ export const useBdiApi = () => {
   const industryPacks = useState<any[]>('bdi-industry-packs', () => [])
   const industryModalOpen = useState<boolean>('bdi-industry-modal', () => false)
   const dataHealthModalOpen = useState<boolean>('bdi-data-health-modal', () => false)
+  const askDrawerOpen = useState<boolean>('bdi-ask-drawer', () => false)
+  const askContextDept = useState<string | null>('bdi-ask-dept', () => null)
+  const askPendingPrompt = useState<string>('bdi-ask-pending-prompt', () => '')
   const drawerState = useState<DrawerState>('bdi-drawer', () => ({
     open: false,
     title: '',
@@ -131,6 +134,98 @@ export const useBdiApi = () => {
   const fetchEvidence = (sid: string, table: string, ids: string[]) =>
     apiGet(`/api/scenarios/${sid}/evidence/${table}?ids=${encodeURIComponent(ids.join(','))}`)
   const fetchBenchmark = () => apiGet('/api/benchmark')
+  const askCaseAi = (
+    sid: string,
+    payload: {
+      question: string
+      department_scope?: string | null
+      history?: Array<{ role: 'user' | 'assistant'; content: string }>
+      provider?: string
+      model?: string
+    },
+  ) => apiPost(`/api/scenarios/${sid}/ask`, payload)
+
+  const openCaseAi = (deptScope: string | null = null, initialPrompt = '') => {
+    askContextDept.value = deptScope
+    if (initialPrompt) {
+      askPendingPrompt.value = initialPrompt
+    }
+    askDrawerOpen.value = true
+  }
+
+  const closeCaseAi = () => {
+    askDrawerOpen.value = false
+  }
+
+  const getSuggestedPrompts = (sid: string, deptScope?: string | null): string[] => {
+    if (deptScope === 'competitors') {
+      return [
+        'Which external signals are corroborated vs. rejected in this case?',
+        'What counter-strategy should we execute against competitor moves?',
+        'How did regional demand indices move across BH, SA, and AE?',
+      ]
+    }
+    if (deptScope === 'marketing') {
+      return sid === 'S2'
+        ? [
+            'Explain how CAM-02 spend stayed flat while ICP and MQL→SQL dropped',
+            'Trace the lagged Nov 2025 cohort impact into Q1 MRR',
+            'Why was the Bahrain feature-launch headline rejected?',
+          ]
+        : [
+            'Are any campaigns showing media-vs-quality divergence?',
+            'Summarize Booked New ARR / Spend and CAC payback assumptions',
+            'Did marketing lead quality contribute to the active variance?',
+          ]
+    }
+    if (deptScope === 'sales') {
+      return [
+        'Which regional team or rep is actually driving deal losses?',
+        'Did lead ICP or external pricing pressure affect Team-KSA fairness?',
+        'Draft an executive sales coaching and SLA recovery action plan',
+      ]
+    }
+    if (deptScope === 'support') {
+      return [
+        'How strongly do onboarding SLA breaches link to 90-day early churn?',
+        'Summarize support resolution, CSAT, and GRR retention trends',
+        'Why was the GCC interest-rate headline rejected?',
+      ]
+    }
+    const byScenario: Record<string, string[]> = {
+      S1: [
+        'Why are REP-03 and REP-04 losing proposals?',
+        'Why was the UAE Enterprise competitor headline rejected?',
+        'Draft a boardroom action plan with recoverable BHD impact',
+      ],
+      S2: [
+        'Explain CAM-02 media stability vs. SQL conversion collapse',
+        'Why wasn’t Sales blamed for the lagged pipeline drop?',
+        'Draft a boardroom recovery summary for marketing leadership',
+      ],
+      S3: [
+        'How do onboarding SLA breaches correlate with 90-day early churn?',
+        'Why was the GCC interest-rate headline rejected?',
+        'What actions halt early cohort churn and protect MRR?',
+      ],
+      S4: [
+        'What counter-strategy should we execute against COMP-ALPHA?',
+        'Why were Team-KSA reps cleared of execution failure?',
+        'Why was SIG-2026-002 rejected while SIG-2026-001 was corroborated?',
+      ],
+      S5: [
+        'Show regional demand & search drops across BH, SA, and AE',
+        'Confirm whether Marketing, Sales, or Support failed internally',
+        'How should leadership respond to a broad macro contraction?',
+      ],
+      S6: [
+        'Why is Summer 2026 classified as normal seasonality?',
+        'Why was the UAE Enterprise competitor headline rejected?',
+        'Confirm Gross Revenue Retention (GRR) stability year-over-year',
+      ],
+    }
+    return byScenario[sid] || byScenario.S1
+  }
 
   const openEvidenceDrawer = (claim: any, title?: string) => {
     drawerState.value = {
@@ -187,6 +282,9 @@ export const useBdiApi = () => {
     industryPacks,
     industryModalOpen,
     dataHealthModalOpen,
+    askDrawerOpen,
+    askContextDept,
+    askPendingPrompt,
     drawerState,
     loadBootstrapMeta,
     fetchHealth,
@@ -201,6 +299,10 @@ export const useBdiApi = () => {
     syncLiveSignals,
     fetchEvidence,
     fetchBenchmark,
+    askCaseAi,
+    openCaseAi,
+    closeCaseAi,
+    getSuggestedPrompts,
     openEvidenceDrawer,
     closeEvidenceDrawer,
     formatBhd,

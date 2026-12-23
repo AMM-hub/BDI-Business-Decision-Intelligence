@@ -7,34 +7,35 @@
     </div>
 
     <template v-else-if="bm">
-      <!-- Header Banner -->
-      <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="flex flex-wrap items-start justify-between gap-4">
+      <!-- Obsidian Header Banner -->
+      <section class="relative overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0B1120] via-slate-900 to-indigo-950 p-6 text-white shadow-[0_14px_40px_-14px_rgba(15,23,42,0.5)]">
+        <div class="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div class="relative flex flex-wrap items-start justify-between gap-4">
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <span
                 class="inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold uppercase tracking-wide"
                 :class="bm.overall_passed
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-rose-200 bg-rose-50 text-rose-800'"
+                  ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
+                  : 'border-rose-400/40 bg-rose-500/20 text-rose-200'"
               >
-                <span class="h-1.5 w-1.5 rounded-full" :class="bm.overall_passed ? 'bg-emerald-600' : 'bg-rose-600'" />
+                <span class="h-1.5 w-1.5 rounded-full" :class="bm.overall_passed ? 'bg-emerald-400' : 'bg-rose-400'" />
                 {{ bm.overall_passed ? 'All 5 Hard Gates Passed' : 'Gates Failed' }}
               </span>
-              <span class="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+              <span class="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
                 Provider: {{ bm.provider_used }} ({{ bm.is_live_llm ? 'Live LLM' : 'Offline Deterministic' }})
               </span>
             </div>
-            <h1 class="mt-2.5 text-xl font-semibold tracking-tight text-slate-900">
+            <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-white">
               6-Scenario Evaluation &amp; Adversarial Ablation Scorecard
             </h1>
-            <p class="mt-1 text-xs text-slate-500">
-              Model: <code>{{ bm.model_used }}</code> · Evaluated: <span class="font-mono tabular-nums">{{ formatTimestamp(bm.generated_at) }}</span> · Strictly isolated offline <code>ground_truth.json</code> grading.
+            <p class="mt-1 text-xs text-slate-300">
+              Model: <code class="text-indigo-200">{{ bm.model_used }}</code> · Evaluated: <span class="font-mono tabular-nums text-slate-200">{{ formatTimestamp(bm.generated_at) }}</span> · Strictly isolated offline <code class="text-slate-200">ground_truth.json</code> grading.
             </p>
           </div>
-          <div class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-right text-xs tabular-nums">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Scenarios Audited</p>
-            <p class="mt-0.5 font-mono text-sm font-bold text-slate-900">
+          <div class="rounded-xl border border-slate-700/80 bg-slate-900/80 px-4 py-2.5 text-right text-xs tabular-nums">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Scenarios Audited</p>
+            <p class="mt-0.5 font-mono text-sm font-bold text-indigo-200">
               {{ (bm.scenarios_evaluated || []).join(' · ') }}
             </p>
           </div>

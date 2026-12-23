@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+from backend.app.ai.case_chat import answer_case_question
 from backend.app.ai.llm_client import LLMConfig
 from backend.app.ai.pipeline import run_investigation_pipeline
 from backend.app.analytics.cohort_tracer import trace_cohorts
@@ -68,6 +69,15 @@ class InvestigateRequest(BaseModel):
 class LiveSyncRequest(BaseModel):
     rss_urls: list[str] = []
     max_items: int = 10
+
+
+class CaseAskRequest(BaseModel):
+    question: str
+    department_scope: str | None = None
+    history: list[dict[str, str]] = []
+    provider: str | None = None
+    model: str | None = None
+    base_url: str | None = None
 
 
 def _require_scenario(conn, scenario_id: str) -> dict[str, Any]:
@@ -593,6 +603,33 @@ def run_investigation(scenario_id: str, body: InvestigateRequest) -> dict[str, A
         skip_challenge=body.skip_challenge,
     )
     return brief.model_dump(mode="json")
+
+
+@router.post("/scenarios/{scenario_id}/ask")
+def ask_scenario_case_ai(scenario_id: str, body: CaseAskRequest) -> dict[str, Any]:
+    if not body.question or not body.question.strip():
+        raise HTTPException(status_code=400, detail="A non-empty question is required.")
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+
+    requested_provider = (body.provider or os.getenv("LLM_PROVIDER") or "offline_deterministic").strip().lower()
+    live_allowed = os.getenv("ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes")
+    if requested_provider not in ("offline_deterministic", "cache") and not live_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail="Live LLM chat is disabled. Set ENABLE_LIVE_LLM=true or omit provider to use grounded offline mode.",
+        )
+
+    res = answer_case_question(
+        scenario_id,
+        body.question,
+        department_scope=body.department_scope,
+        history=body.history,
+        provider="offline_deterministic" if requested_provider == "cache" else requested_provider,
+        model=body.model,
+        base_url=body.base_url,
+    )
+    return res.model_dump(mode="json")
 
 
 @router.get("/scenarios/{scenario_id}/evidence/{table}")
