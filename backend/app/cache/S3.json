@@ -1,0 +1,173 @@
+{
+  "scenario_id": "S3",
+  "entry_mode": "support",
+  "trigger_question": "Why did early subscription churn and MRR attrition surge following Q1 2026 customer cohorts?",
+  "analysis_window": "2026-02-01 to 2026-04-30",
+  "baseline_window": "2025-08-01 to 2026-01-31",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in support (2026-02-01 to 2026-04-30); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "support",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "support_onboarding_sla_churn",
+      "statement": "Onboarding ticket SLA breaches rose to 91.0% (median resolution 34.04h, CSAT 2.6), driving matured 90-day early churn from 7.1% to 55.6% (133 churned subscriptions; estimated annualized attrition impact: BHD 1,796,287.69).",
+      "metric_citations": [
+        {
+          "metric_key": "support::onboarding::median_resolution_hours",
+          "metric_id": "median_resolution_hours",
+          "scope_label": "onboarding",
+          "current_value": 34.04,
+          "baseline_value": 7.32,
+          "delta": 26.72,
+          "stat_test_value": 26.72,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "support::onboarding::onboarding_sla_breach_rate",
+          "metric_id": "onboarding_sla_breach_rate",
+          "scope_label": "onboarding",
+          "current_value": 0.9098,
+          "baseline_value": 0.2119,
+          "delta": 0.6979,
+          "stat_test_value": 23.053,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "support::onboarding::onboarding_csat",
+          "metric_id": "onboarding_csat",
+          "scope_label": "onboarding",
+          "current_value": 2.6,
+          "baseline_value": 4.3457,
+          "delta": -1.7457,
+          "stat_test_value": -11.638,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "support::2026-02..2026-04 subs::early_90d_churn_rate",
+          "metric_id": "early_90d_churn_rate",
+          "scope_label": "2026-02..2026-04 subs",
+          "current_value": 0.5565,
+          "baseline_value": 0.0709,
+          "delta": 0.4856,
+          "stat_test_value": 14.928,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "support_tickets",
+          "ids": [
+            "TKT-0001907",
+            "TKT-0001995",
+            "TKT-0002121",
+            "TKT-0001877",
+            "TKT-0001881",
+            "TKT-0001906"
+          ],
+          "sample_count": 6
+        },
+        {
+          "table": "subscriptions",
+          "ids": [
+            "SUB-001132",
+            "SUB-001172",
+            "SUB-001157",
+            "SUB-001148",
+            "SUB-001167",
+            "SUB-001145"
+          ],
+          "sample_count": 6
+        }
+      ],
+      "recoverable_impact_bhd": 1796287.69
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "onboarding_cohort",
+      "entity_id": "ONB-202602-202604",
+      "department_id": "support",
+      "classification": "onboarding_sla_breakdown",
+      "coaching_or_action_feedback": "Expand onboarding implementation capacity and escalate breached critical/high tickets within 4h to halt 90-day early cohort churn.",
+      "recoverable_bhd": 1796287.69,
+      "cited_record_ids": [
+        "SUB-001132",
+        "SUB-001172",
+        "SUB-001157",
+        "SUB-001148",
+        "SUB-001167"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-02-01..2026-04-30",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in support."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: Central Banks Across GCC Maintain Elevated Benchmark Rates",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: macro headline lacks corroborating cross-region demand index contraction (contracted_regions=0/3, lead_z=0.048)."
+    },
+    {
+      "hypothesis_tested": "Cross-department upstream/downstream lag attribution verified",
+      "signal_or_entity_ref": "entity_spine_trace",
+      "check_category": "lag_attribution",
+      "verdict": "upheld",
+      "evidence_reason": "Temporal precedence aligns across linked entity cohorts."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "support",
+      "target_entity": "Onboarding Queue",
+      "action": "Add surge onboarding engineering capacity, auto-escalate tickets exceeding 50% of SLA target, and run proactive save calls on breached cohorts.",
+      "recoverable_impact_bhd": 1796287.69,
+      "expected_verification_metric": "onboarding_sla_breach_rate",
+      "expected_lag_days": 60
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 12,
+    "verified_record_ids": 12,
+    "total_metrics_checked": 4,
+    "verified_metrics": 4,
+    "violations": []
+  }
+}

@@ -1,0 +1,693 @@
+version: "1.0"
+currency: "BHD"
+gross_margin_assumption: 0.78
+min_sample_size: 20
+default_alpha: 0.01
+
+metrics:
+  # Company Financial Outcomes
+  - metric_id: mrr_ending
+    display_name: Ending MRR (BHD)
+    department_id: finance_outcomes
+    formula_description: "SUM(opening_seed + new_business + churn) cumulative through month end"
+    numerator: "ending_mrr_bhd"
+    denominator: "1"
+    grain: "month"
+    date_basis: "mrr_ledger.ledger_month"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 2000.0
+    min_rel_delta: 0.05
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: mrr_new_business
+    display_name: New Business MRR (BHD)
+    department_id: finance_outcomes
+    formula_description: "SUM(mrr_ledger.amount_bhd) WHERE movement_type = 'new_business'"
+    numerator: "new_business_mrr_bhd"
+    denominator: "1"
+    grain: "month"
+    date_basis: "mrr_ledger.ledger_month"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 3000.0
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: mrr_churn
+    display_name: Churned MRR (BHD)
+    department_id: finance_outcomes
+    formula_description: "ABS(SUM(mrr_ledger.amount_bhd)) WHERE movement_type = 'churn'"
+    numerator: "churn_mrr_bhd"
+    denominator: "1"
+    grain: "month"
+    date_basis: "mrr_ledger.ledger_month"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 2000.0
+    min_rel_delta: 0.25
+    higher_is_better: false
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: mrr_net_change
+    display_name: Net MRR Change (BHD)
+    department_id: finance_outcomes
+    formula_description: "new_business_mrr - churn_mrr"
+    numerator: "net_mrr_change_bhd"
+    denominator: "1"
+    grain: "month"
+    date_basis: "mrr_ledger.ledger_month"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 4000.0
+    min_rel_delta: 0.20
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: gross_revenue_retention
+    display_name: Gross Revenue Retention (GRR)
+    department_id: finance_outcomes
+    formula_description: "1 - (churn_mrr / starting_mrr)"
+    numerator: "starting_mrr - churn_mrr"
+    denominator: "starting_mrr"
+    grain: "month"
+    date_basis: "mrr_ledger.ledger_month"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.02
+    min_rel_delta: 0.02
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: booked_new_arr
+    display_name: Booked New ARR (BHD)
+    department_id: finance_outcomes
+    formula_description: "SUM(opportunities.acv_bhd) WHERE outcome = 'won'"
+    numerator: "booked_new_arr_bhd"
+    denominator: "1"
+    grain: "opportunity_close"
+    date_basis: "opportunities.closed_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 15000.0
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 15
+
+  # External Market
+  - metric_id: market_demand_index
+    display_name: Market Demand Index
+    department_id: external_market
+    formula_description: "AVG(market_daily_metrics.demand_index)"
+    numerator: "sum_demand_index"
+    denominator: "region_days"
+    grain: "region_day"
+    date_basis: "market_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 10.0
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: sector_search_index
+    display_name: Sector Search Index
+    department_id: external_market
+    formula_description: "AVG(market_daily_metrics.sector_search_index)"
+    numerator: "sum_search_index"
+    denominator: "region_days"
+    grain: "region_day"
+    date_basis: "market_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 10.0
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 60
+
+  # Marketing
+  - metric_id: spend_bhd
+    display_name: Media Spend (BHD)
+    department_id: marketing
+    formula_description: "SUM(campaign_daily_metrics.spend_bhd)"
+    numerator: "spend_bhd"
+    denominator: "1"
+    grain: "campaign_day"
+    date_basis: "campaign_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 500.0
+    min_rel_delta: 0.15
+    higher_is_better: false
+    typical_lag_days_to_mrr: 75
+
+  - metric_id: impressions
+    display_name: Impressions
+    department_id: marketing
+    formula_description: "SUM(campaign_daily_metrics.impressions)"
+    numerator: "impressions"
+    denominator: "1"
+    grain: "campaign_day"
+    date_basis: "campaign_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 5000.0
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 75
+
+  - metric_id: clicks
+    display_name: Clicks
+    department_id: marketing
+    formula_description: "SUM(campaign_daily_metrics.clicks)"
+    numerator: "clicks"
+    denominator: "1"
+    grain: "campaign_day"
+    date_basis: "campaign_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 100.0
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 75
+
+  - metric_id: ctr
+    display_name: Click-Through Rate (CTR)
+    department_id: marketing
+    formula_description: "SUM(clicks) / NULLIF(SUM(impressions), 0)"
+    numerator: "clicks"
+    denominator: "impressions"
+    grain: "campaign"
+    date_basis: "campaign_daily_metrics.metric_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.005
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 75
+
+  - metric_id: cpc_bhd
+    display_name: Cost Per Click (BHD)
+    department_id: marketing
+    formula_description: "SUM(spend_bhd) / NULLIF(SUM(clicks), 0)"
+    numerator: "spend_bhd"
+    denominator: "clicks"
+    grain: "campaign"
+    date_basis: "campaign_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.30
+    min_rel_delta: 0.15
+    higher_is_better: false
+    typical_lag_days_to_mrr: 75
+
+  - metric_id: cpm_bhd
+    display_name: Cost Per Mille (BHD)
+    department_id: marketing
+    formula_description: "(SUM(spend_bhd) / NULLIF(SUM(impressions), 0)) * 1000"
+    numerator: "spend_bhd * 1000"
+    denominator: "impressions"
+    grain: "campaign"
+    date_basis: "campaign_daily_metrics.metric_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 5.0
+    min_rel_delta: 0.15
+    higher_is_better: false
+    typical_lag_days_to_mrr: 75
+
+  - metric_id: leads_generated
+    display_name: Leads Generated
+    department_id: marketing
+    formula_description: "COUNT(leads.lead_id)"
+    numerator: "leads_count"
+    denominator: "1"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 20.0
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: cpl_bhd
+    display_name: Cost Per Lead (BHD)
+    department_id: marketing
+    formula_description: "SUM(spend_bhd) / NULLIF(COUNT(leads), 0)"
+    numerator: "spend_bhd"
+    denominator: "leads_count"
+    grain: "campaign"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 10.0
+    min_rel_delta: 0.15
+    higher_is_better: false
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: avg_icp_score
+    display_name: Average ICP Fit Score
+    department_id: marketing
+    formula_description: "AVG(leads.icp_score)"
+    numerator: "sum_icp_score"
+    denominator: "leads_count"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 8.0
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: mql_to_sql_rate
+    display_name: MQL to SQL Conversion Rate
+    department_id: marketing
+    formula_description: "COUNT(SQL stage event) / NULLIF(COUNT(MQL stage event), 0) from lead_stage_events"
+    numerator: "sql_event_leads"
+    denominator: "mql_event_leads"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.08
+    min_rel_delta: 0.20
+    higher_is_better: true
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: cost_per_sql_bhd
+    display_name: Cost Per SQL (BHD)
+    department_id: marketing
+    formula_description: "spend_bhd / NULLIF(sql_event_leads, 0)"
+    numerator: "spend_bhd"
+    denominator: "sql_event_leads"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 40.0
+    min_rel_delta: 0.20
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: attributed_pipeline_bhd
+    display_name: Attributed Pipeline (BHD)
+    department_id: marketing
+    formula_description: "SUM(opportunities.acv_bhd) linked to campaign lead cohort"
+    numerator: "pipeline_acv_bhd"
+    denominator: "1"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 20000.0
+    min_rel_delta: 0.20
+    higher_is_better: true
+    typical_lag_days_to_mrr: 35
+
+  - metric_id: pipeline_to_spend
+    display_name: Pipeline / Spend Multiple
+    department_id: marketing
+    formula_description: "attributed_pipeline_bhd / NULLIF(spend_bhd, 0)"
+    numerator: "attributed_pipeline_bhd"
+    denominator: "spend_bhd"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 1.5
+    min_rel_delta: 0.20
+    higher_is_better: true
+    typical_lag_days_to_mrr: 35
+
+  - metric_id: booked_new_arr_to_spend
+    display_name: Booked New ARR / Spend (Non-Recognized ROAS)
+    department_id: marketing
+    formula_description: "won_acv_bhd / NULLIF(spend_bhd, 0) — explicitly booked ARR, not GAAP recognized revenue ROAS"
+    numerator: "won_acv_bhd"
+    denominator: "spend_bhd"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.8
+    min_rel_delta: 0.20
+    higher_is_better: true
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: campaign_cac_bhd
+    display_name: Campaign CAC (BHD)
+    department_id: marketing
+    formula_description: "spend_bhd / NULLIF(won_customers_count, 0)"
+    numerator: "spend_bhd"
+    denominator: "won_customers_count"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 200.0
+    min_rel_delta: 0.20
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: cac_payback_months
+    display_name: CAC Payback Months (0.78 Gross Margin)
+    department_id: marketing
+    formula_description: "campaign_cac_bhd / NULLIF(avg_new_mrr_bhd * 0.78, 0)"
+    numerator: "campaign_cac_bhd"
+    denominator: "avg_new_mrr_bhd * 0.78"
+    grain: "campaign_cohort"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 2.0
+    min_rel_delta: 0.20
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: cohort_90d_retention
+    display_name: Cohort 90-Day Retention Rate
+    department_id: marketing
+    formula_description: "matured_active_at_90d / NULLIF(matured_subscriptions, 0)"
+    numerator: "retained_90d_subs"
+    denominator: "matured_subs"
+    grain: "campaign_cohort"
+    date_basis: "subscriptions.started_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.08
+    min_rel_delta: 0.10
+    higher_is_better: true
+    typical_lag_days_to_mrr: 90
+
+  # Sales
+  - metric_id: median_first_response_hours
+    display_name: Median First Response Time (Hours)
+    department_id: sales
+    formula_description: "PERCENTILE_CONT(0.5) of (first_response_at - created_at) in hours"
+    numerator: "first_response_hours"
+    denominator: "1"
+    grain: "rep_or_team"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 6.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 35
+
+  - metric_id: p90_first_response_hours
+    display_name: P90 First Response Time (Hours)
+    department_id: sales
+    formula_description: "PERCENTILE_CONT(0.9) of (first_response_at - created_at) in hours"
+    numerator: "first_response_hours_p90"
+    denominator: "1"
+    grain: "rep_or_team"
+    date_basis: "leads.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 10.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 35
+
+  - metric_id: sql_to_opp_rate
+    display_name: SQL to Opportunity Rate
+    department_id: sales
+    formula_description: "opportunities_created / NULLIF(sql_event_leads, 0)"
+    numerator: "opportunities_created"
+    denominator: "sql_event_leads"
+    grain: "rep_or_region_segment"
+    date_basis: "leads.created_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.08
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: demo_to_proposal_rate
+    display_name: Demo to Proposal Rate
+    department_id: sales
+    formula_description: "proposal_stage_opps / NULLIF(demo_stage_opps, 0) from opportunity_stage_events"
+    numerator: "proposal_stage_opps"
+    denominator: "demo_stage_opps"
+    grain: "rep_or_region_segment"
+    date_basis: "opportunities.closed_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.08
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 20
+
+  - metric_id: proposal_to_win_rate
+    display_name: Proposal to Closed-Won Rate
+    department_id: sales
+    formula_description: "won_opps / NULLIF(proposal_stage_closed_opps, 0) from opportunity_stage_events"
+    numerator: "won_opps"
+    denominator: "proposal_stage_closed_opps"
+    grain: "rep_or_region_segment"
+    date_basis: "opportunities.closed_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.12
+    min_rel_delta: 0.25
+    higher_is_better: true
+    typical_lag_days_to_mrr: 14
+
+  - metric_id: overall_win_rate
+    display_name: Overall Opportunity Win Rate
+    department_id: sales
+    formula_description: "won_opps / NULLIF(closed_opps, 0)"
+    numerator: "won_opps"
+    denominator: "closed_opps"
+    grain: "rep_or_region_segment"
+    date_basis: "opportunities.closed_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.10
+    min_rel_delta: 0.25
+    higher_is_better: true
+    typical_lag_days_to_mrr: 14
+
+  - metric_id: median_sales_cycle_days
+    display_name: Median Sales Cycle (Days)
+    department_id: sales
+    formula_description: "PERCENTILE_CONT(0.5) of (closed_at - created_at) in days for closed deals"
+    numerator: "cycle_days"
+    denominator: "1"
+    grain: "rep_or_region_segment"
+    date_basis: "opportunities.closed_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 5.0
+    min_rel_delta: 0.25
+    higher_is_better: false
+    typical_lag_days_to_mrr: 14
+
+  - metric_id: avg_won_acv_bhd
+    display_name: Average Won ACV (BHD)
+    department_id: sales
+    formula_description: "AVG(acv_bhd) WHERE outcome = 'won'"
+    numerator: "won_acv_sum"
+    denominator: "won_opps"
+    grain: "rep_or_region_segment"
+    date_basis: "opportunities.closed_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 1500.0
+    min_rel_delta: 0.18
+    higher_is_better: true
+    typical_lag_days_to_mrr: 14
+
+  - metric_id: competitor_mention_loss_share
+    display_name: Competitor Pricing Loss Share
+    department_id: sales
+    formula_description: "lost_opps_with_competitor_pricing / NULLIF(lost_opps, 0)"
+    numerator: "competitor_pricing_losses"
+    denominator: "lost_opps"
+    grain: "region_segment"
+    date_basis: "opportunities.closed_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 14
+
+  - metric_id: slow_follow_up_loss_share
+    display_name: Slow Follow-Up Loss Share
+    department_id: sales
+    formula_description: "lost_opps_with_slow_follow_up / NULLIF(lost_opps, 0)"
+    numerator: "slow_follow_up_losses"
+    denominator: "lost_opps"
+    grain: "rep_or_team"
+    date_basis: "opportunities.closed_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 14
+
+  # Support & Onboarding
+  - metric_id: ticket_volume
+    display_name: Support Ticket Volume
+    department_id: support
+    formula_description: "COUNT(support_tickets.ticket_id)"
+    numerator: "ticket_count"
+    denominator: "1"
+    grain: "category_month"
+    date_basis: "support_tickets.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 30.0
+    min_rel_delta: 0.25
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: median_resolution_hours
+    display_name: Median Ticket Resolution (Hours)
+    department_id: support
+    formula_description: "PERCENTILE_CONT(0.5) of support_tickets.resolution_hours"
+    numerator: "resolution_hours"
+    denominator: "1"
+    grain: "category_month"
+    date_basis: "support_tickets.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 6.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: p90_resolution_hours
+    display_name: P90 Ticket Resolution (Hours)
+    department_id: support
+    formula_description: "PERCENTILE_CONT(0.9) of support_tickets.resolution_hours"
+    numerator: "resolution_hours_p90"
+    denominator: "1"
+    grain: "category_month"
+    date_basis: "support_tickets.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 12.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: sla_breach_rate
+    display_name: Overall SLA Breach Rate
+    department_id: support
+    formula_description: "COUNT(sla_breached = true) / NULLIF(COUNT(tickets), 0)"
+    numerator: "sla_breached_tickets"
+    denominator: "total_tickets"
+    grain: "category_month"
+    date_basis: "support_tickets.created_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.10
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: onboarding_sla_breach_rate
+    display_name: Onboarding SLA Breach Rate
+    department_id: support
+    formula_description: "COUNT(sla_breached = true AND category='onboarding') / NULLIF(COUNT(onboarding_tickets), 0)"
+    numerator: "onboarding_breached_tickets"
+    denominator: "onboarding_tickets"
+    grain: "onboarding_cohort"
+    date_basis: "support_tickets.created_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: mean_csat
+    display_name: Mean CSAT Score
+    department_id: support
+    formula_description: "AVG(support_tickets.csat_score)"
+    numerator: "sum_csat"
+    denominator: "rated_tickets"
+    grain: "category_month"
+    date_basis: "support_tickets.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.5
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: onboarding_csat
+    display_name: Onboarding CSAT Score
+    department_id: support
+    formula_description: "AVG(csat_score) WHERE category = 'onboarding'"
+    numerator: "sum_onboarding_csat"
+    denominator: "rated_onboarding_tickets"
+    grain: "onboarding_cohort"
+    date_basis: "support_tickets.created_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.6
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: early_30d_churn_rate
+    display_name: Early 30-Day Churn Rate
+    department_id: support
+    formula_description: "churned_within_30d / NULLIF(matured_30d_subscriptions, 0)"
+    numerator: "churned_30d_subs"
+    denominator: "matured_30d_subs"
+    grain: "subscription_cohort"
+    date_basis: "subscriptions.started_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.05
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: early_90d_churn_rate
+    display_name: Early 90-Day Churn Rate
+    department_id: support
+    formula_description: "churned_within_90d / NULLIF(matured_90d_subscriptions, 0)"
+    numerator: "churned_90d_subs"
+    denominator: "matured_90d_subs"
+    grain: "subscription_cohort"
+    date_basis: "subscriptions.started_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.10
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: support_correlated_churn_lift
+    display_name: SLA-Breach Early Churn Lift
+    department_id: support
+    formula_description: "early_90d_churn_rate(breached) - early_90d_churn_rate(non_breached)"
+    numerator: "breached_churn_rate_diff"
+    denominator: "1"
+    grain: "subscription_cohort"
+    date_basis: "subscriptions.started_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.12
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 60
+
+lag_edges:
+  - from_metric: market_demand_index
+    to_metric: leads_generated
+    lag_min_days: 0
+    lag_max_days: 14
+    description: "Regional procurement demand shifts affect inbound search and campaign lead volume."
+  - from_metric: avg_icp_score
+    to_metric: mql_to_sql_rate
+    lag_min_days: 0
+    lag_max_days: 14
+    description: "Lead fit quality immediately governs qualification rate from MQL to SQL."
+  - from_metric: mql_to_sql_rate
+    to_metric: attributed_pipeline_bhd
+    lag_min_days: 7
+    lag_max_days: 35
+    description: "Collapsed SQL conversion reduces downstream opportunity pipeline created."
+  - from_metric: attributed_pipeline_bhd
+    to_metric: mrr_new_business
+    lag_min_days: 20
+    lag_max_days: 90
+    description: "Pipeline shortfalls propagate into closed-won bookings and new MRR after sales cycle lag."
+  - from_metric: median_first_response_hours
+    to_metric: proposal_to_win_rate
+    lag_min_days: 10
+    lag_max_days: 45
+    description: "Slow sales follow-up erodes engagement and lowers proposal close conversion."
+  - from_metric: proposal_to_win_rate
+    to_metric: booked_new_arr
+    lag_min_days: 0
+    lag_max_days: 30
+    description: "Proposal-stage drop-off directly reduces booked new ARR."
+  - from_metric: competitor_mention_loss_share
+    to_metric: overall_win_rate
+    lag_min_days: 0
+    lag_max_days: 30
+    description: "Aggressive competitor pricing pressures close rates in overlapping regions and segments."
+  - from_metric: onboarding_sla_breach_rate
+    to_metric: onboarding_csat
+    lag_min_days: 0
+    lag_max_days: 14
+    description: "Delayed onboarding ticket resolution immediately depresses CSAT."
+  - from_metric: onboarding_sla_breach_rate
+    to_metric: early_90d_churn_rate
+    lag_min_days: 25
+    lag_max_days: 90
+    description: "Unresolved onboarding friction drives 90-day early subscription cancellations."
+  - from_metric: early_90d_churn_rate
+    to_metric: mrr_churn
+    lag_min_days: 30
+    lag_max_days: 90
+    description: "Early cohort churn hits the MRR ledger as recurring attrition."

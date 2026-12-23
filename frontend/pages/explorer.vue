@@ -1,0 +1,877 @@
+<template>
+  <div class="space-y-6">
+    <!-- Metadata-Driven Sub-Navigation Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+      <div class="flex flex-wrap gap-1.5">
+        <button
+          v-for="dept in departments"
+          :key="dept.department_id"
+          type="button"
+          class="rounded-lg px-3.5 py-2 text-xs font-semibold transition"
+          :class="activeTab === dept.department_id
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+          @click="activeTab = dept.department_id"
+        >
+          {{ dept.display_name }}
+        </button>
+        <button
+          type="button"
+          class="rounded-lg px-3.5 py-2 text-xs font-semibold transition"
+          :class="activeTab === 'competitors'
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+          @click="activeTab = 'competitors'"
+        >
+          Competitors &amp; External Signals
+        </button>
+      </div>
+      <span class="font-mono text-xs text-slate-500">
+        Scenario: <strong class="text-slate-900">{{ selectedScenarioId }}</strong>
+      </span>
+    </div>
+
+    <SkeletonCards v-if="loading" variant="explorer" />
+
+    <div v-else-if="errorMsg" class="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+      {{ errorMsg }}
+    </div>
+
+    <!-- Competitors & External Signals Tab -->
+    <template v-else-if="activeTab === 'competitors' && compData">
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Regional Market Demand &amp; Search Indices</h2>
+            <p class="text-xs text-slate-500">YoY / seasonality-adjusted demand indices across BH, SA, and AE.</p>
+          </div>
+          <span
+            class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase"
+            :class="compData.cross_region_demand_shock
+              ? 'border-rose-200 bg-rose-50 text-rose-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800'"
+          >
+            {{ compData.cross_region_demand_shock ? 'Cross-Region Shock Detected' : 'Regional Demand Normal' }}
+          </span>
+        </div>
+        <EChartBox :option="marketChartOption" :height="280" />
+      </section>
+
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 class="mb-3 text-sm font-semibold text-slate-900">Selectable Competitor Watchlist</h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-50 text-left text-[11px] font-semibold uppercase text-slate-500">
+              <tr>
+                <th class="px-3 py-2">Competitor</th>
+                <th class="px-3 py-2">Regions</th>
+                <th class="px-3 py-2">Segments</th>
+                <th class="px-3 py-2">Positioning</th>
+                <th class="px-3 py-2 text-right">Watchlist</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="c in compData.competitors" :key="c.competitor_id" class="hover:bg-slate-50/70">
+                <td class="px-3 py-2.5">
+                  <div class="font-semibold text-slate-900">{{ c.name }}</div>
+                  <code class="text-[10px] text-slate-500">{{ c.competitor_id }}</code>
+                </td>
+                <td class="px-3 py-2.5 text-slate-700">{{ c.primary_regions }}</td>
+                <td class="px-3 py-2.5 text-slate-700">{{ c.target_segments }}</td>
+                <td class="max-w-md px-3 py-2.5 text-slate-600">{{ c.positioning }}</td>
+                <td class="px-3 py-2.5 text-right">
+                  <button
+                    type="button"
+                    class="rounded-md border px-3 py-1 text-[11px] font-semibold transition"
+                    :class="c.is_watched
+                      ? 'border-slate-900 bg-slate-900 text-white hover:bg-slate-700'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                    @click="handleToggleWatch(c)"
+                  >
+                    {{ c.is_watched ? 'Watching' : 'Watch' }}
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Active External Signals &amp; Deterministic Corroboration</h2>
+            <p class="text-xs text-slate-500">
+              External market and competitor headlines are tested against CRM loss mentions, region/segment overlap, and statistical lift.
+            </p>
+          </div>
+          <button
+            type="button"
+            :disabled="syncingSignals"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-900 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            @click="handleSyncLiveSignals"
+          >
+            <span>{{ syncingSignals ? 'Syncing GCC Feeds…' : 'Sync Live GCC & Competitor News' }}</span>
+          </button>
+        </div>
+
+        <!-- Live Sync Banner / Toast Feedback -->
+        <div
+          v-if="syncFeedback"
+          class="flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs"
+          :class="syncFeedback.tone === 'success'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : syncFeedback.tone === 'info'
+              ? 'border-amber-200 bg-amber-50 text-amber-900'
+              : 'border-rose-200 bg-rose-50 text-rose-800'"
+        >
+          <div class="space-y-0.5">
+            <p class="font-semibold">{{ syncFeedback.title }}</p>
+            <p class="leading-relaxed opacity-90">{{ syncFeedback.message }}</p>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 text-[11px] font-semibold opacity-70 hover:opacity-100"
+            @click="syncFeedback = null"
+          >
+            Dismiss
+          </button>
+        </div>
+
+        <div class="grid gap-3 md:grid-cols-2">
+          <article
+            v-for="sig in compData.signal_assessments"
+            :key="sig.signal_id"
+            class="rounded-xl border border-slate-200 bg-white p-4"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <code class="text-[11px] font-semibold text-slate-800">{{ sig.signal_id }}</code>
+                <span class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium uppercase text-slate-600">
+                  {{ sig.signal_scope.replace(/_/g, ' ') }}
+                </span>
+                <span class="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-600">
+                  {{ sig.region }} · {{ sig.segment }}
+                </span>
+              </div>
+              <span
+                class="rounded border px-2 py-0.5 text-[10px] font-bold uppercase"
+                :class="sig.corroboration_status === 'corroborated'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-slate-200 bg-slate-100 text-slate-600'"
+              >
+                {{ sig.corroboration_status.replace('_', ' ') }}
+              </span>
+            </div>
+            <h3 class="mt-2 text-xs font-semibold text-slate-900">{{ sig.title }}</h3>
+            <p class="mt-1 text-xs text-slate-600">{{ sig.summary }}</p>
+            <p class="mt-2 rounded bg-slate-50 p-2 text-[11px] text-slate-700">
+              {{ sig.corroboration_reason }}
+            </p>
+            <div class="mt-2 flex items-center justify-between text-[10px] text-slate-500">
+              <span>{{ sig.source_name }} · {{ sig.published_date }}</span>
+              <span v-if="sig.competitor_id" class="font-mono">{{ sig.competitor_id }}</span>
+            </div>
+          </article>
+        </div>
+      </section>
+    </template>
+
+    <!-- Dynamic Department Pack Views -->
+    <template v-else-if="deptData">
+      <!-- Marketing Pack -->
+      <template v-if="activeTab === 'marketing'">
+        <div class="rounded-lg border border-slate-200 bg-slate-100 px-4 py-2.5 text-xs text-slate-700">
+          <strong>Accounting Basis:</strong> Campaign return is labeled <strong>Booked New ARR / Spend (non-recognized ROAS)</strong>.
+          CAC payback uses explicit gross margin assumption <strong>{{ deptData.explorer.accounting_notes.gross_margin_assumption }}</strong>.
+        </div>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Campaign Media Spend vs. ICP Fit &amp; MQL→SQL Conversion</h2>
+            <p class="text-xs text-slate-500">Isolates media spend concentration against downstream lead qualification efficiency.</p>
+          </div>
+          <EChartBox :option="marketingChartOption" :height="320" />
+        </section>
+
+        <!-- Monthly Spend vs MQL->SQL Trend Chart (when backend monthly_trend is present) -->
+        <section v-if="marketingMonthlyTrend.length" class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">Monthly Spend vs. MQL→SQL Conversion Trend</h2>
+              <p class="text-xs text-slate-500">
+                Tracks monthly paid spend alongside MQL→SQL conversion rate and average lead ICP score across the scenario timeline.
+              </p>
+            </div>
+            <span class="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10.5px] font-medium text-slate-600 tabular-nums">
+              {{ marketingMonthlyTrend.length }} Months
+            </span>
+          </div>
+          <EChartBox :option="marketingTrendOption" :height="300" />
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Per-Campaign Performance Breakdown</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-2.5 py-2">Campaign</th>
+                  <th class="px-2.5 py-2">Channel</th>
+                  <th class="px-2.5 py-2 text-right">Spend</th>
+                  <th class="px-2.5 py-2 text-right">Clicks</th>
+                  <th class="px-2.5 py-2 text-right">Leads</th>
+                  <th class="px-2.5 py-2 text-right">Avg ICP</th>
+                  <th class="px-2.5 py-2 text-right">MQL→SQL</th>
+                  <th class="px-2.5 py-2 text-right">Cost/SQL</th>
+                  <th class="px-2.5 py-2 text-right">Pipeline</th>
+                  <th class="px-2.5 py-2 text-right">Booked ARR/Spend</th>
+                  <th class="px-2.5 py-2 text-right">CAC Payback</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 tabular-nums">
+                <tr
+                  v-for="c in deptData.explorer.campaigns"
+                  :key="c.campaign_id"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id === c.campaign_id) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-2.5 py-2">
+                    <div class="font-mono font-semibold text-slate-900">{{ c.campaign_id }}</div>
+                    <div class="max-w-[180px] truncate text-[10px] text-slate-500" :title="c.name">{{ c.name }}</div>
+                  </td>
+                  <td class="px-2.5 py-2 text-slate-600">{{ c.channel }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ formatBhd(c.spend_bhd) }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ c.clicks.toLocaleString() }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ c.leads_generated }}</td>
+                  <td class="px-2.5 py-2 text-right font-medium">{{ formatNum(c.avg_icp_score, 1) }}</td>
+                  <td class="px-2.5 py-2 text-right font-semibold">{{ formatPct(c.mql_to_sql_rate) }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ c.cost_per_sql_bhd ? formatBhd(c.cost_per_sql_bhd) : '—' }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ formatBhd(c.attributed_pipeline_bhd) }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ c.booked_new_arr_to_spend !== null ? `${formatNum(c.booked_new_arr_to_spend, 2)}x` : '—' }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ c.cac_payback_months !== null ? `${formatNum(c.cac_payback_months, 1)}m` : '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- Sales Pack -->
+      <template v-else-if="activeTab === 'sales'">
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-1 text-sm font-semibold text-slate-900">Rep First-Response Time vs. Proposal-to-Win Rate</h2>
+          <p class="mb-3 text-xs text-slate-500">Isolates controllable execution latency (high response hours) from external competitor pressure.</p>
+          <EChartBox :option="salesChartOption" :height="310" />
+        </section>
+
+        <!-- Regional Team Performance Summary (Team-BH, Team-KSA, Team-UAE) -->
+        <section v-if="salesTeams.length" class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">Regional Team Performance Summary</h2>
+              <p class="text-xs text-slate-500">
+                Rolls up GCC regional desks (Team-BH, Team-KSA, Team-UAE) side-by-side before inspecting individual rep outliers.
+              </p>
+            </div>
+            <span class="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10.5px] font-medium text-slate-600">
+              {{ salesTeams.length }} Regional Desks
+            </span>
+          </div>
+
+          <div class="grid gap-3 md:grid-cols-3">
+            <div
+              v-for="tm in salesTeams"
+              :key="tm.team"
+              class="rounded-xl border p-4 transition"
+              :class="isTeamFlagged(tm)
+                ? 'border-rose-200 bg-rose-50/40'
+                : 'border-slate-200 bg-slate-50/50'"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-sm font-bold text-slate-900">{{ tm.team }}</span>
+                  <span class="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 tabular-nums">
+                    {{ tm.rep_count }} Reps
+                  </span>
+                </div>
+                <span
+                  class="rounded border px-2 py-0.5 text-[10px] font-bold uppercase"
+                  :class="isTeamFlagged(tm)
+                    ? 'border-rose-200 bg-rose-50 text-rose-800'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800'"
+                >
+                  {{ isTeamFlagged(tm) ? 'Bottleneck Watch' : 'On Target' }}
+                </span>
+              </div>
+
+              <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs tabular-nums">
+                <div>
+                  <dt class="text-[10px] uppercase tracking-wide text-slate-500">Med / P90 Resp</dt>
+                  <dd
+                    class="font-mono font-semibold"
+                    :class="(tm.median_first_response_hours || 0) > 10 ? 'text-rose-700' : 'text-slate-900'"
+                  >
+                    {{ formatNum(tm.median_first_response_hours, 1) }}h / {{ formatNum(tm.p90_first_response_hours, 1) }}h
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-[10px] uppercase tracking-wide text-slate-500">Prop→Win / Overall</dt>
+                  <dd class="font-mono font-semibold text-slate-900">
+                    {{ formatPct(tm.proposal_to_win_rate) }} / {{ formatPct(tm.overall_win_rate) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-[10px] uppercase tracking-wide text-slate-500">Avg Lead ICP</dt>
+                  <dd class="font-mono font-medium text-slate-800">{{ formatNum(tm.avg_icp_score, 1) }} ({{ tm.leads_count }} leads)</dd>
+                </div>
+                <div>
+                  <dt class="text-[10px] uppercase tracking-wide text-slate-500">Booked New ARR</dt>
+                  <dd class="font-mono font-semibold text-slate-900">{{ formatBhd(tm.booked_new_arr_bhd) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-[10px] uppercase tracking-wide text-slate-500">Slow-Follow Loss</dt>
+                  <dd
+                    class="font-mono font-medium"
+                    :class="(tm.slow_follow_up_loss_share || 0) >= 0.25 ? 'text-rose-700 font-semibold' : 'text-slate-700'"
+                  >
+                    {{ formatPct(tm.slow_follow_up_loss_share) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-[10px] uppercase tracking-wide text-slate-500">Comp-Price Loss</dt>
+                  <dd
+                    class="font-mono font-medium"
+                    :class="(tm.competitor_pricing_loss_share || 0) >= 0.30 ? 'text-amber-700 font-semibold' : 'text-slate-700'"
+                  >
+                    {{ formatPct(tm.competitor_pricing_loss_share) }}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid gap-6 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Rep Execution &amp; Lead Quality Fairness Matrix</h2>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-2 py-2">Rep</th>
+                    <th class="px-2 py-2 text-right">Lead ICP</th>
+                    <th class="px-2 py-2 text-right">Med Resp</th>
+                    <th class="px-2 py-2 text-right">P90 Resp</th>
+                    <th class="px-2 py-2 text-right">Prop→Win</th>
+                    <th class="px-2 py-2 text-right">Slow Loss</th>
+                    <th class="px-2 py-2 text-right">Comp Loss</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  <tr
+                    v-for="r in deptData.explorer.reps"
+                    :key="r.rep_id"
+                    :class="(r.median_first_response_hours || 0) > 10 ? 'bg-rose-50/50' : 'hover:bg-slate-50/70'"
+                  >
+                    <td class="px-2 py-2 font-mono font-semibold text-slate-900">{{ r.rep_id }}</td>
+                    <td class="px-2 py-2 text-right">{{ formatNum(r.avg_icp_score, 1) }}</td>
+                    <td
+                      class="px-2 py-2 text-right font-medium"
+                      :class="(r.median_first_response_hours || 0) > 10 ? 'text-rose-700 font-semibold' : 'text-slate-800'"
+                    >
+                      {{ formatNum(r.median_first_response_hours, 1) }}h
+                    </td>
+                    <td class="px-2 py-2 text-right">{{ formatNum(r.p90_first_response_hours, 1) }}h</td>
+                    <td class="px-2 py-2 text-right font-semibold">{{ formatPct(r.proposal_to_win_rate) }}</td>
+                    <td class="px-2 py-2 text-right">{{ formatPct(r.slow_follow_up_loss_share) }}</td>
+                    <td class="px-2 py-2 text-right">{{ formatPct(r.competitor_pricing_loss_share) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Region × Segment Win Rate &amp; Pricing Pressure</h2>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-2 py-2">Region</th>
+                    <th class="px-2 py-2">Segment</th>
+                    <th class="px-2 py-2 text-right">Closed</th>
+                    <th class="px-2 py-2 text-right">Win Rate</th>
+                    <th class="px-2 py-2 text-right">Comp Price Loss</th>
+                    <th class="px-2 py-2 text-right">Won ARR</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  <tr
+                    v-for="s in deptData.explorer.region_segments"
+                    :key="`${s.region}-${s.segment}`"
+                    :class="(s.competitor_pricing_loss_share || 0) >= 0.35 ? 'bg-amber-50/50' : 'hover:bg-slate-50/70'"
+                  >
+                    <td class="px-2 py-2 font-mono font-semibold text-slate-900">{{ s.region }}</td>
+                    <td class="px-2 py-2 text-slate-700">{{ s.segment }}</td>
+                    <td class="px-2 py-2 text-right">{{ s.closed_opps }}</td>
+                    <td class="px-2 py-2 text-right font-semibold">{{ formatPct(s.overall_win_rate) }}</td>
+                    <td class="px-2 py-2 text-right">{{ formatPct(s.competitor_pricing_loss_share) }}</td>
+                    <td class="px-2 py-2 text-right">{{ formatBhd(s.booked_new_arr_bhd) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </template>
+
+      <!-- Support Pack -->
+      <template v-else-if="activeTab === 'support'">
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Monthly Onboarding SLA Breach Rate vs. CSAT</h2>
+          <EChartBox :option="supportChartOption" :height="300" />
+        </section>
+
+        <section class="grid gap-6 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Ticket Performance by Category</h2>
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th class="px-2.5 py-2">Category</th>
+                    <th class="px-2.5 py-2 text-right">Volume</th>
+                    <th class="px-2.5 py-2 text-right">Med Res</th>
+                    <th class="px-2.5 py-2 text-right">P90 Res</th>
+                    <th class="px-2.5 py-2 text-right">SLA Breach</th>
+                    <th class="px-2.5 py-2 text-right">CSAT</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  <tr v-for="cat in deptData.explorer.categories" :key="cat.category" class="hover:bg-slate-50/70">
+                    <td class="px-2.5 py-2 font-semibold capitalize text-slate-900">{{ cat.category.replace('_', ' ') }}</td>
+                    <td class="px-2.5 py-2 text-right">{{ cat.ticket_count }}</td>
+                    <td class="px-2.5 py-2 text-right">{{ formatNum(cat.median_resolution_hours, 1) }}h</td>
+                    <td class="px-2.5 py-2 text-right">{{ formatNum(cat.p90_resolution_hours, 1) }}h</td>
+                    <td class="px-2.5 py-2 text-right font-semibold">{{ formatPct(cat.sla_breach_rate) }}</td>
+                    <td class="px-2.5 py-2 text-right">{{ formatNum(cat.mean_csat, 2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Matured Cohort Early Churn Summary</h2>
+            <dl class="grid grid-cols-2 gap-3 text-xs tabular-nums">
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <dt class="text-slate-500">Early 30d Churn</dt>
+                <dd class="mt-1 text-lg font-semibold text-slate-900">{{ formatPct(deptData.diagnostics.summary_kpis.early_30d_churn_rate) }}</dd>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <dt class="text-slate-500">Early 90d Churn</dt>
+                <dd class="mt-1 text-lg font-semibold text-slate-900">{{ formatPct(deptData.diagnostics.summary_kpis.early_90d_churn_rate) }}</dd>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <dt class="text-slate-500">Early Churned Subs</dt>
+                <dd class="mt-1 text-lg font-semibold text-slate-900">{{ deptData.diagnostics.summary_kpis.early_90d_churned_subs }}</dd>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <dt class="text-slate-500">SLA-Breach Churn Lift</dt>
+                <dd class="mt-1 text-lg font-semibold text-slate-900">
+                  {{ deptData.diagnostics.summary_kpis.support_correlated_churn_lift >= 0 ? '+' : '' }}{{ formatPct(deptData.diagnostics.summary_kpis.support_correlated_churn_lift) }}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </template>
+
+      <!-- Generic Fallback for Future Pluggable Departments -->
+      <template v-else>
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="text-sm font-semibold text-slate-900">{{ deptData.metadata.display_name }}</h2>
+          <pre class="mt-3 overflow-x-auto rounded bg-slate-50 p-4 text-xs">{{ JSON.stringify(deptData.diagnostics.summary_kpis, null, 2) }}</pre>
+        </section>
+      </template>
+
+      <!-- Cross-Month Lagged Cohort Propagation Chart -->
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-slate-900">Lagged Cohort Propagation Timeline</h2>
+          <p class="text-xs text-slate-500">
+            Traces monthly cohorts across T-3..T0 so upstream shifts (e.g., campaign ICP or onboarding SLA) connect cleanly to downstream pipeline and churn.
+          </p>
+        </div>
+        <EChartBox :option="cohortChartOption" :height="280" />
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+const {
+  selectedScenarioId,
+  departments,
+  fetchDepartmentExplorer,
+  fetchCompetitors,
+  toggleCompetitorWatch,
+  syncLiveSignals,
+  formatBhd,
+  formatPct,
+  formatNum,
+} = useBdiApi()
+
+const activeTab = ref<string>('marketing')
+const deptData = ref<any>(null)
+const compData = ref<any>(null)
+const loading = ref(true)
+const errorMsg = ref('')
+const syncingSignals = ref(false)
+const syncFeedback = ref<{ tone: 'success' | 'info' | 'error'; title: string; message: string } | null>(null)
+
+const REP_TEAM_FALLBACK: Record<string, string> = {
+  'REP-01': 'Team-BH',
+  'REP-02': 'Team-BH',
+  'REP-03': 'Team-KSA',
+  'REP-04': 'Team-KSA',
+  'REP-05': 'Team-KSA',
+  'REP-06': 'Team-UAE',
+  'REP-07': 'Team-UAE',
+  'REP-08': 'Team-UAE',
+}
+
+const loadTab = async () => {
+  loading.value = true
+  errorMsg.value = ''
+  syncFeedback.value = null
+  try {
+    if (activeTab.value === 'competitors') {
+      compData.value = await fetchCompetitors(selectedScenarioId.value)
+      deptData.value = null
+    } else {
+      deptData.value = await fetchDepartmentExplorer(selectedScenarioId.value, activeTab.value)
+      compData.value = null
+    }
+  } catch (e: any) {
+    errorMsg.value = e?.data?.detail || e?.message || 'Failed to load explorer payload.'
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleToggleWatch = async (comp: any) => {
+  try {
+    const res = await toggleCompetitorWatch(selectedScenarioId.value, comp.competitor_id, !comp.is_watched)
+    comp.is_watched = res.competitor.is_watched
+  } catch (e: any) {
+    errorMsg.value = e?.data?.detail || e?.message || 'Failed to update competitor watchlist.'
+  }
+}
+
+const handleSyncLiveSignals = async () => {
+  syncingSignals.value = true
+  syncFeedback.value = null
+  try {
+    const res = await syncLiveSignals(selectedScenarioId.value, { rss_urls: [], max_items: 10 })
+    const inserted = res?.inserted_count ?? res?.synced_count ?? 0
+    syncFeedback.value = {
+      tone: 'success',
+      title: 'Live GCC & Competitor News Synced',
+      message: `Synchronized ${inserted} new external signal(s) into ${selectedScenarioId.value}. Re-evaluating CRM corroboration…`,
+    }
+    compData.value = await fetchCompetitors(selectedScenarioId.value)
+  } catch (e: any) {
+    const status = e?.response?.status || e?.statusCode || e?.status
+    const detail = e?.data?.detail || e?.message || 'Unable to sync live news feeds.'
+    if (status === 403 || String(detail).includes('ENABLE_LIVE_SIGNALS')) {
+      syncFeedback.value = {
+        tone: 'info',
+        title: 'Benchmark Replay Isolation Active (ENABLE_LIVE_SIGNALS=false)',
+        message: 'Live RSS/GDELT ingestion is intentionally disabled during structured benchmark replay to keep S1–S6 external signal corroboration deterministic. Set ENABLE_LIVE_SIGNALS=true on the FastAPI server to ingest live GCC feeds.',
+      }
+    } else {
+      syncFeedback.value = {
+        tone: 'error',
+        title: 'Live Signal Sync Failed',
+        message: detail,
+      }
+    }
+  } finally {
+    syncingSignals.value = false
+  }
+}
+
+watch([selectedScenarioId, activeTab], loadTab, { immediate: true })
+
+const salesTeams = computed<any[]>(() => {
+  const apiTeams = deptData.value?.explorer?.teams
+  if (Array.isArray(apiTeams) && apiTeams.length) {
+    return apiTeams
+  }
+  const reps: any[] = deptData.value?.explorer?.reps || []
+  if (!reps.length) return []
+  const buckets = new Map<string, any[]>()
+  for (const r of reps) {
+    const team = r.team || REP_TEAM_FALLBACK[r.rep_id] || 'GCC Desk'
+    if (!buckets.has(team)) buckets.set(team, [])
+    buckets.get(team)!.push(r)
+  }
+  const avg = (vals: number[]) => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null)
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([team, members]) => {
+      const leadsCount = members.reduce((s, m) => s + (Number(m.leads_count) || 0), 0)
+      const closedOpps = members.reduce((s, m) => s + (Number(m.closed_opps) || 0), 0)
+      const wonOpps = members.reduce((s, m) => s + (Number(m.won_opps) || 0), 0)
+      const bookedArr = members.reduce((s, m) => s + (Number(m.booked_new_arr_bhd) || 0), 0)
+      const icps = members.map(m => m.avg_icp_score).filter((v): v is number => v !== null && v !== undefined)
+      const medResps = members.map(m => m.median_first_response_hours).filter((v): v is number => v !== null && v !== undefined)
+      const p90Resps = members.map(m => m.p90_first_response_hours).filter((v): v is number => v !== null && v !== undefined)
+      const propWins = members.map(m => m.proposal_to_win_rate).filter((v): v is number => v !== null && v !== undefined)
+      const slowShares = members.map(m => m.slow_follow_up_loss_share).filter((v): v is number => v !== null && v !== undefined)
+      const compShares = members.map(m => m.competitor_pricing_loss_share).filter((v): v is number => v !== null && v !== undefined)
+      return {
+        team,
+        rep_count: members.length,
+        leads_count: leadsCount,
+        avg_icp_score: avg(icps),
+        median_first_response_hours: avg(medResps),
+        p90_first_response_hours: p90Resps.length ? Math.max(...p90Resps) : null,
+        closed_opps: closedOpps,
+        won_opps: wonOpps,
+        proposal_to_win_rate: avg(propWins),
+        overall_win_rate: closedOpps > 0 ? wonOpps / closedOpps : null,
+        slow_follow_up_loss_share: avg(slowShares),
+        competitor_pricing_loss_share: avg(compShares),
+        booked_new_arr_bhd: bookedArr,
+      }
+    })
+})
+
+const isTeamFlagged = (tm: any) => {
+  return (
+    (Number(tm.median_first_response_hours) || 0) > 10 ||
+    (Number(tm.slow_follow_up_loss_share) || 0) >= 0.25 ||
+    (Number(tm.competitor_pricing_loss_share) || 0) >= 0.35
+  )
+}
+
+const marketingMonthlyTrend = computed<any[]>(() => {
+  const rows = deptData.value?.explorer?.monthly_trend
+  return Array.isArray(rows) ? rows : []
+})
+
+const darkTooltip = {
+  confine: true,
+  backgroundColor: '#0f172a',
+  borderColor: '#1e293b',
+  textStyle: { color: '#f8fafc', fontSize: 11, fontFamily: 'Inter, system-ui, sans-serif' },
+}
+
+const marketingChartOption = computed(() => {
+  const rows = deptData.value?.explorer?.campaigns || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 44, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.campaign_id), axisLabel: { fontSize: 11, color: '#475569' } },
+    yAxis: [
+      { type: 'value', name: 'Spend (BHD)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { fontSize: 10, color: '#64748b' } },
+      { type: 'value', name: 'ICP / MQL→SQL %', min: 0, max: 100, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { fontSize: 10, color: '#64748b' }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Spend (BHD)', type: 'bar', data: rows.map((r: any) => r.spend_bhd), itemStyle: { color: '#cbd5e1', borderRadius: [3, 3, 0, 0] } },
+      { name: 'Avg ICP Score', type: 'line', yAxisIndex: 1, data: rows.map((r: any) => r.avg_icp_score), lineStyle: { color: '#0f172a', width: 2 }, itemStyle: { color: '#0f172a' } },
+      {
+        name: 'MQL→SQL (%)',
+        type: 'line',
+        yAxisIndex: 1,
+        data: rows.map((r: any) => r.mql_to_sql_rate !== null ? Number((r.mql_to_sql_rate * 100).toFixed(1)) : null),
+        lineStyle: { color: '#e11d48', width: 2 },
+        itemStyle: { color: '#e11d48' },
+      },
+    ],
+  }
+})
+
+const marketingTrendOption = computed(() => {
+  const rows = marketingMonthlyTrend.value
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 44, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { fontSize: 10, color: '#64748b' } },
+    yAxis: [
+      { type: 'value', name: 'Monthly Spend (BHD)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { fontSize: 10, color: '#64748b' } },
+      { type: 'value', name: 'Rate % / ICP', min: 0, max: 100, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { fontSize: 10, color: '#64748b' }, splitLine: { show: false } },
+    ],
+    series: [
+      {
+        name: 'Spend (BHD)',
+        type: 'bar',
+        data: rows.map((r: any) => r.spend_bhd),
+        itemStyle: { color: '#cbd5e1', borderRadius: [2, 2, 0, 0] },
+      },
+      {
+        name: 'MQL→SQL (%)',
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        data: rows.map((r: any) => r.mql_to_sql_rate !== null && r.mql_to_sql_rate !== undefined ? Number((r.mql_to_sql_rate * 100).toFixed(1)) : null),
+        lineStyle: { color: '#e11d48', width: 2.2 },
+        itemStyle: { color: '#e11d48' },
+      },
+      {
+        name: 'Avg ICP Score',
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        data: rows.map((r: any) => r.avg_icp_score),
+        lineStyle: { color: '#0f172a', width: 2, type: 'dashed' },
+        itemStyle: { color: '#0f172a' },
+      },
+    ],
+  }
+})
+
+const salesChartOption = computed(() => {
+  const reps = deptData.value?.explorer?.reps || []
+  return {
+    tooltip: {
+      ...darkTooltip,
+      trigger: 'item',
+      formatter: (p: any) => `<strong>${p.data[2]}</strong><br/>Med Response: ${p.data[0]}h<br/>Proposal→Win: ${p.data[1]}%`,
+    },
+    grid: { left: 20, right: 64, top: 32, bottom: 42, containLabel: true },
+    xAxis: { type: 'value', name: 'Median First Response (hrs)', nameLocation: 'middle', nameGap: 26, axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: {
+      type: 'value',
+      name: 'Proposal → Win (%)',
+      nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' },
+      min: 0,
+      max: 105,
+      interval: 20,
+      axisLabel: { color: '#64748b', fontSize: 10, formatter: (v: number) => (v <= 100 ? `${v}` : '') },
+    },
+    series: [
+      {
+        type: 'scatter',
+        symbolSize: 16,
+        data: reps.map((r: any) => [
+          r.median_first_response_hours || 0,
+          r.proposal_to_win_rate !== null ? Number((r.proposal_to_win_rate * 100).toFixed(1)) : 0,
+          r.rep_id,
+        ]),
+        label: {
+          show: true,
+          position: 'right',
+          distance: 7,
+          formatter: (p: any) => p.data[2],
+          fontSize: 10.5,
+          fontWeight: 600,
+          fontFamily: 'JetBrains Mono, monospace',
+          color: '#0f172a',
+          backgroundColor: 'rgba(255, 255, 255, 0.88)',
+          borderRadius: 3,
+          padding: [1, 4],
+        },
+        labelLayout: {
+          moveOverlap: 'shiftY',
+        },
+        itemStyle: {
+          color: (p: any) => (p.data[0] > 10 ? '#e11d48' : '#0f172a'),
+        },
+      },
+    ],
+  }
+})
+
+const supportChartOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_onboarding_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 44, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { fontSize: 10, color: '#64748b' } },
+    yAxis: [
+      { type: 'value', name: 'SLA Breach %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, min: 0, max: 100, axisLabel: { fontSize: 10, color: '#64748b' } },
+      { type: 'value', name: 'CSAT (1-5)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, min: 1, max: 5, axisLabel: { fontSize: 10, color: '#64748b' }, splitLine: { show: false } },
+    ],
+    series: [
+      {
+        name: 'Onboarding SLA Breach %',
+        type: 'bar',
+        data: rows.map((r: any) => Number((r.onb_sla_breach_rate * 100).toFixed(1))),
+        itemStyle: { color: '#e11d48', borderRadius: [2, 2, 0, 0] },
+      },
+      {
+        name: 'Onboarding CSAT',
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        data: rows.map((r: any) => r.onb_csat),
+        lineStyle: { color: '#0f172a', width: 2 },
+        itemStyle: { color: '#0f172a' },
+      },
+    ],
+  }
+})
+
+const marketChartOption = computed(() => {
+  const checks = compData.value?.regional_market_checks || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 20, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: checks.map((c: any) => c.region), axisLabel: { color: '#475569', fontSize: 11 } },
+    yAxis: { type: 'value', name: 'Index', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [
+      { name: 'Demand (Current)', type: 'bar', data: checks.map((c: any) => c.demand_test.current_value), itemStyle: { color: '#0f172a', borderRadius: [3, 3, 0, 0] } },
+      { name: 'Demand (Baseline)', type: 'bar', data: checks.map((c: any) => c.demand_test.baseline_value), itemStyle: { color: '#94a3b8', borderRadius: [3, 3, 0, 0] } },
+      { name: 'Search (Current)', type: 'bar', data: checks.map((c: any) => c.search_test.current_value), itemStyle: { color: '#e11d48', borderRadius: [3, 3, 0, 0] } },
+    ],
+  }
+})
+
+const cohortChartOption = computed(() => {
+  const ct = deptData.value?.cohort_traces
+  if (!ct) return {}
+  if (activeTab.value === 'support') {
+    const rows = ct.subscription_cohort_timeline || []
+    return {
+      tooltip: { ...darkTooltip, trigger: 'axis' },
+      legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+      grid: { left: 20, right: 32, top: 44, bottom: 16, containLabel: true },
+      xAxis: { type: 'category', data: rows.map((r: any) => r.cohort_month), axisLabel: { color: '#64748b', fontSize: 10 } },
+      yAxis: [
+        { type: 'value', name: 'Rate (%)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, min: 0, max: 100, axisLabel: { color: '#64748b', fontSize: 10 } },
+        { type: 'value', name: 'Churned MRR (BHD)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+      ],
+      series: [
+        { name: 'Onboarding SLA Breach %', type: 'bar', data: rows.map((r: any) => r.onboarding_sla_breach_rate !== null ? Number((r.onboarding_sla_breach_rate * 100).toFixed(1)) : 0), itemStyle: { color: '#cbd5e1', borderRadius: [2, 2, 0, 0] } },
+        { name: 'Early 90d Churn %', type: 'line', data: rows.map((r: any) => r.early_90d_churn_rate !== null ? Number((r.early_90d_churn_rate * 100).toFixed(1)) : 0), lineStyle: { color: '#e11d48', width: 2 }, itemStyle: { color: '#e11d48' } },
+        { name: 'Churned MRR (BHD)', type: 'line', yAxisIndex: 1, data: rows.map((r: any) => r.attributed_mrr_churn_bhd), lineStyle: { color: '#0f172a', width: 2 }, itemStyle: { color: '#0f172a' } },
+      ],
+    }
+  }
+  const rows = (ct.flagged_campaign_cohorts && ct.flagged_campaign_cohorts.length)
+    ? ct.flagged_campaign_cohorts
+    : (ct.acquisition_cohort_timeline || [])
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 44, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.cohort_month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'Pipeline / Won ARR (BHD)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'MQL→SQL %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, min: 0, max: 100, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Pipeline ACV (BHD)', type: 'bar', data: rows.map((r: any) => r.pipeline_acv_bhd), itemStyle: { color: '#94a3b8', borderRadius: [2, 2, 0, 0] } },
+      { name: 'Won ACV (BHD)', type: 'bar', data: rows.map((r: any) => r.won_acv_bhd), itemStyle: { color: '#0f172a', borderRadius: [2, 2, 0, 0] } },
+      { name: 'MQL→SQL %', type: 'line', yAxisIndex: 1, data: rows.map((r: any) => r.mql_to_sql_rate !== null ? Number((r.mql_to_sql_rate * 100).toFixed(1)) : 0), lineStyle: { color: '#e11d48', width: 2 }, itemStyle: { color: '#e11d48' } },
+    ],
+  }
+})
+</script>

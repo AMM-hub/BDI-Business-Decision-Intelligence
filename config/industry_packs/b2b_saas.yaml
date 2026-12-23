@@ -1,0 +1,22 @@
+pack_id: b2b_saas
+name: "GCC B2B SaaS Operations"
+status: active
+currency: BHD
+regions: ["BH", "SA", "AE"]
+segments: ["SMB", "Mid-Market", "Enterprise"]
+entity_roles:
+  marketing_unit: "Campaign & Channel"
+  sales_unit: "Sales Rep / Regional Team"
+  support_unit: "Support & Onboarding Cohort"
+  account_unit: "Business Account"
+  revenue_unit: "MRR / Booked New ARR"
+active_departments:
+  - marketing
+  - sales
+  - support
+planned_departments:
+  - finance
+  - product_engineering
+  - operations
+  - it_infrastructure
+  - hr_capacity

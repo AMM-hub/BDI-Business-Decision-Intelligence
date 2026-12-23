@@ -1,0 +1,42 @@
+# Business Decision Intelligence (BDI) — Nuxt 3 Frontend Container
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/app.vue frontend/nuxt.config.ts frontend/tsconfig.json ./
+COPY frontend/assets ./assets
+COPY frontend/components ./components
+COPY frontend/composables ./composables
+COPY frontend/layouts ./layouts
+COPY frontend/pages ./pages
+
+ARG NUXT_PUBLIC_API_BASE=http://localhost:8003
+ENV NUXT_PUBLIC_API_BASE=${NUXT_PUBLIC_API_BASE}
+
+RUN npm run build
+
+FROM node:22-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    TZ=Asia/Bahrain \
+    HOST=0.0.0.0 \
+    PORT=3003 \
+    NITRO_HOST=0.0.0.0 \
+    NITRO_PORT=3003 \
+    NUXT_PUBLIC_API_BASE=http://localhost:8003
+
+COPY --from=builder --chown=node:node /app/.output ./.output
+
+USER node
+
+EXPOSE 3003
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
+    CMD node -e "fetch('http://127.0.0.1:3003').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+CMD ["node", ".output/server/index.mjs"]

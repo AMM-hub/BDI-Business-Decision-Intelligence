@@ -1,0 +1,62 @@
+# Evaluation & Ablation Methodology — Business Decision Intelligence (BDI)
+
+## Evaluation Boundary & Anti-Leakage Controls
+
+Every scenario `S1–S6` carries an offline `data/generated/<scenario_id>/ground_truth.json` file containing `expected_anomaly`, `expected_root_causes`, `corroborated_signal_ids`, and `red_herring_signal_ids`.
+
+- `ground_truth.json` is **never** loaded into PostgreSQL, **never** read by `backend/`, **never** included in any AI prompt, and **never** returned by FastAPI.
+- External signals use opaque chronological IDs (`SIG-2025-001`, `SIG-2026-001`, `SIG-2026-002`) and neutral source URLs.
+- Loss and churn reason enums share one unified `snake_case` taxonomy across `BASELINE` and `S1–S6` with non-zero baseline shares.
+- `S6` runs identically to `BASELINE` in Year 2 Summer (`2026-07-01` to `2026-08-31`) evaluated against Year 1 Summer (`2025-07-01` to `2025-08-31`).
+
+## Scenario Suite (`S1–S6`)
+
+| Scenario | Primary Condition | Expected Root Cause Code | Distractor Signal | Expected Alert |
+| --- | --- | --- | --- | --- |
+| `S1` | Sales rep response delay & proposal drop (`REP-03`, `REP-04`) | `sales_execution_slow_followup` | `SIG-2026-001` (UAE Enterprise competitor pricing) | `true` |
+| `S2` | LinkedIn `CAM-02` flat media vs. collapsed ICP & MQL->SQL | `marketing_lead_quality_drop` | `SIG-2025-001` (Bahrain Enterprise feature launch) | `true` |
+| `S3` | Onboarding ticket SLA/CSAT breakdown & 90-day early churn | `support_onboarding_sla_churn` | `SIG-2026-001` (GCC interest-rate macro headline) | `true` |
+| `S4` | `COMP-ALPHA` Saudi Mid-Market pricing bundle & CRM spike | `competitor_pricing_pressure` | `SIG-2026-002` (UAE SMB regulatory update) | `true` |
+| `S5` | Cross-region (`BH`/`SA`/`AE`) demand & lead contraction | `external_market_demand_shock` | `SIG-2026-002` (Saudi Enterprise promo event) | `true` |
+| `S6` | Normal Summer 2026 GCC seasonal dip (baseline parity) | *(none)* | `SIG-2026-001` (UAE Enterprise pricing update) | `false` |
+
+## Latest Measured Benchmark Results
+
+Generated from `eval/results/latest_benchmark.json`:
+
+- **Provider Used:** `offline_deterministic` (`bdi-deterministic-3stage-v1`, `is_live_llm: false`)
+- **Timestamp:** `2026-12-23T15:36:01.966722+00:00`
+
+| Metric | Gate | `with_challenge` (Full 3-Stage) | `without_challenge` (Ablation) | Delta |
+| --- | --- | --- | --- | --- |
+| Root-Cause Recall (`S1–S5`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
+| Root-Cause Precision (`S1–S5`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
+| Citation Grounding Rate (`S1–S6`) | `100%` | **100.0%** (`37/37` IDs) | 100.0% (`44/44` IDs) | `0.0%` |
+| Arithmetic Match Rate (`S1–S6`) | `100%` | **100.0%** (`18/18` metrics) | 100.0% (`19/19` metrics) | `0.0%` |
+| Red-Herring Rejection (`S1–S6`) | `6 / 6` | **6 / 6 (100.0%)** | 0 / 6 (0.0%) | **`+100.0%`** |
+| `S6` False-Alarm Guard | Strict Pass | **Pass** (`false`) | Fail (`true`) | **`+1`** |
+| **All Hard Gates Passed** | — | **Yes** | No | — |
+
+> **Transparency Note:** The baseline scorecard above executes the full 3-stage pipeline contract (`Stage 1 Synthesizer -> Stage 2 Adversarial Challenge -> Stage 3 Formatter -> PostgreSQL Verifier`) in `offline_deterministic` mode because no remote LLM API key was configured in this environment. When evaluating a live model, `latest_benchmark.json` automatically updates `provider_used`, `model_used`, and `is_live_llm: true`.
+
+## Live Local Ollama Smoke Check Finding
+
+A real end-to-end check against local Ollama (`http://127.0.0.1:11434`, `qwen3:4b-instruct`) surfaced an important local-inference constraint and drove two hardening improvements in `backend/app/ai/`:
+
+1. Default Ollama `num_ctx` (`4096`) rejected the full structured prompt (`9,954` tokens with pretty-printed JSON). Updated `llm_client.py` to set `num_ctx: 16384` and serialize JSON schemas/bundles compactly (`separators=(",", ":")`).
+2. After fixing the context overflow, `qwen3:4b-instruct` exceeded the `180s` per-stage timeout on local hardware (`ReadTimeout` at `181.1s`). For production 3-stage runs, use a GPU-hosted local model (`>= 14B`) or a fast hosted API (`deepseek/deepseek-chat`, `gemini-2.5-flash`, `claude-sonnet-4`).
+
+## Re-Running Against Any Live LLM Provider
+
+```powershell
+# Local Ollama
+.\.venv\Scripts\python.exe -m eval.run_benchmark --provider ollama --base-url http://localhost:11434 --model qwen2.5:14b --modes with_challenge without_challenge --write-cache
+
+# OpenRouter / DeepSeek / OpenAI-compatible
+$env:LLM_API_KEY="sk-..."
+.\.venv\Scripts\python.exe -m eval.run_benchmark --provider openai_compatible --base-url https://openrouter.ai/api/v1 --model deepseek/deepseek-chat --modes with_challenge without_challenge --write-cache
+
+# Google Gemini
+$env:LLM_API_KEY="..."
+.\.venv\Scripts\python.exe -m eval.run_benchmark --provider gemini --model gemini-2.5-flash --modes with_challenge without_challenge --write-cache
+```

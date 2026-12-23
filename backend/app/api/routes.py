@@ -1,0 +1,628 @@
+"""Metadata-driven FastAPI REST endpoints for BDI.
+
+Iterates dynamically over DepartmentRegistry — zero hardcoded department branching.
+Never reads or exposes ground_truth.json.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel
+
+from backend.app.ai.llm_client import LLMConfig
+from backend.app.ai.pipeline import run_investigation_pipeline
+from backend.app.analytics.cohort_tracer import trace_cohorts
+from backend.app.analytics.db import ALLOWED_EVIDENCE_TABLES, fetch_all, fetch_evidence_rows, fetch_one, get_conn
+from backend.app.analytics.departments import create_default_registry
+from backend.app.analytics.investigator_bundle import DeterministicEvidenceBundle, build_evidence_bundle
+from backend.app.analytics.metrics_registry import load_industry_packs, load_metric_registry
+from backend.app.connectors.live_signals import is_live_signals_enabled, sync_live_signals_for_scenario
+
+router = APIRouter(prefix="/api")
+
+CACHE_DIR = Path("backend/app/cache")
+BENCHMARK_PATH = Path("eval/results/latest_benchmark.json")
+
+# All 14 operational PostgreSQL schema tables (allowlisted for health telemetry).
+OPERATIONAL_TABLES: tuple[str, ...] = (
+    "scenarios",
+    "competitors",
+    "accounts",
+    "campaigns",
+    "leads",
+    "lead_stage_events",
+    "opportunities",
+    "opportunity_stage_events",
+    "subscriptions",
+    "support_tickets",
+    "campaign_daily_metrics",
+    "market_daily_metrics",
+    "mrr_ledger",
+    "external_signals",
+)
+
+
+class CompetitorWatchUpdate(BaseModel):
+    is_watched: bool
+
+
+class InvestigateRequest(BaseModel):
+    entry_mode: str | None = None
+    analysis_start: date | None = None
+    analysis_end: date | None = None
+    baseline_start: date | None = None
+    baseline_end: date | None = None
+    provider: str | None = None
+    model: str | None = None
+    base_url: str | None = None
+    skip_challenge: bool = False
+
+
+class LiveSyncRequest(BaseModel):
+    rss_urls: list[str] = []
+    max_items: int = 10
+
+
+def _require_scenario(conn, scenario_id: str) -> dict[str, Any]:
+    sc = fetch_one(conn, "SELECT * FROM scenarios WHERE scenario_id = %s", (scenario_id,))
+    if not sc:
+        raise HTTPException(status_code=404, detail=f"Scenario '{scenario_id}' not found.")
+    return sc
+
+
+@router.get("/health")
+def health_check() -> dict[str, Any]:
+    with get_conn() as conn:
+        rows = fetch_all(conn, "SELECT scenario_id FROM scenarios ORDER BY scenario_id")
+    registry = create_default_registry()
+    return {
+        "status": "ok",
+        "database": "connected",
+        "loaded_scenarios": [r["scenario_id"] for r in rows],
+        "registered_departments": registry.list_ids(),
+        "live_llm_enabled": os.getenv("ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes"),
+        "live_signals_enabled": is_live_signals_enabled(),
+    }
+
+
+@router.get("/departments")
+def list_departments() -> dict[str, Any]:
+    registry = create_default_registry()
+    metric_reg = load_metric_registry()
+    return {
+        "departments": [m.model_dump(mode="json") for m in registry.list_departments()],
+        "currency": metric_reg.currency,
+        "gross_margin_assumption": metric_reg.gross_margin_assumption,
+        "lag_edges": [e.model_dump(mode="json") for e in metric_reg.lag_edges],
+    }
+
+
+@router.get("/industry-packs")
+def list_industry_packs() -> dict[str, Any]:
+    return {"industry_packs": load_industry_packs()}
+
+
+@router.get("/scenarios")
+def list_scenarios() -> dict[str, Any]:
+    with get_conn() as conn:
+        rows = fetch_all(
+            conn,
+            """
+            SELECT scenario_id, name, description, industry_pack, currency,
+                   window_start, window_end, analysis_start, analysis_end,
+                   baseline_start, baseline_end, default_entry_mode, trigger_question
+            FROM scenarios
+            WHERE scenario_id <> 'BASELINE'
+            ORDER BY scenario_id
+            """,
+        )
+    for r in rows:
+        for k in ("window_start", "window_end", "analysis_start", "analysis_end", "baseline_start", "baseline_end"):
+            if hasattr(r[k], "isoformat"):
+                r[k] = r[k].isoformat()
+    return {"scenarios": rows}
+
+
+def _md_cell(value: Any) -> str:
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def _fmt_bhd(value: float | None, currency: str = "BHD", signed: bool = False) -> str:
+    if value is None:
+        return "N/A"
+    num = float(value)
+    if num < 0:
+        return f"-{currency} {abs(num):,.2f}"
+    if signed and num > 0:
+        return f"+{currency} {num:,.2f}"
+    return f"{currency} {num:,.2f}"
+
+
+def _fmt_kpi_summary(kpis: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for key, val in kpis.items():
+        if val is None or isinstance(val, str):
+            continue
+        if isinstance(val, float):
+            if key.endswith("_rate") or key.endswith("_share") or key == "ctr":
+                parts.append(f"{key}={val:.1%}")
+            else:
+                parts.append(f"{key}={val:,.2f}")
+        else:
+            parts.append(f"{key}={val:,}")
+        if len(parts) >= 5:
+            break
+    return "; ".join(parts) if parts else "N/A"
+
+
+def _render_executive_brief_markdown(
+    brief: dict[str, Any],
+    bundle: DeterministicEvidenceBundle,
+) -> str:
+    """Render an executive boardroom Markdown brief directly from a verified brief and evidence bundle."""
+    scenario_id = brief.get("scenario_id", bundle.scenario_id)
+    currency = str(brief.get("currency") or bundle.currency).strip()
+    anomaly_confirmed = bool(brief.get("anomaly_confirmed"))
+    verdict = "INCIDENT CONFIRMED" if anomaly_confirmed else "NORMAL SEASONALITY — NO ACTION REQUIRED"
+    clean_name = bundle.scenario_name.removeprefix(f"{scenario_id} — ").removeprefix(f"{scenario_id}: ")
+
+    lines: list[str] = [
+        f"# BDI Executive Investigation Brief — {scenario_id}: {clean_name}",
+        "",
+        f"> **Verdict:** {verdict}",
+        f"> **Executive Summary:** {brief.get('headline_summary', '')}",
+        "",
+        "## Investigation Scope & Metadata",
+        "",
+        "| Field | Value |",
+        "| --- | --- |",
+        f"| Scenario | `{_md_cell(scenario_id)}` — {_md_cell(clean_name)} |",
+        f"| Trigger Question | {_md_cell(brief.get('trigger_question', bundle.trigger_question))} |",
+        f"| Entry Mode | `{_md_cell(brief.get('entry_mode', bundle.entry_mode))}` |",
+        f"| Analysis Window | `{_md_cell(brief.get('analysis_window', f'{bundle.analysis_start} to {bundle.analysis_end}'))}` |",
+        f"| Baseline Window | `{_md_cell(brief.get('baseline_window', f'{bundle.baseline_start} to {bundle.baseline_end}'))}` |",
+        f"| Currency / Timezone | `{_md_cell(currency)}` / `Asia/Bahrain` |",
+        f"| Pipeline / Engine | `{_md_cell(brief.get('pipeline_mode', 'with_challenge'))}` (`{_md_cell(brief.get('provider_used', 'offline_deterministic'))}` / `{_md_cell(brief.get('model_used', ''))}`) |",
+        "",
+        "## Executive KPI Snapshot",
+        "",
+        "### Financial Outcome Bridge (MRR Ledger)",
+        "",
+        "| Metric | Analysis Window | Baseline Window | Delta |",
+        "| --- | ---: | ---: | ---: |",
+        f"| Avg New Business MRR | {_fmt_bhd(bundle.mrr_bridge.analysis_avg_new_business_bhd, currency)} | {_fmt_bhd(bundle.mrr_bridge.baseline_avg_new_business_bhd, currency)} | {_fmt_bhd(bundle.mrr_bridge.analysis_avg_new_business_bhd - bundle.mrr_bridge.baseline_avg_new_business_bhd, currency, signed=True)} |",
+        f"| Avg Churned MRR | {_fmt_bhd(bundle.mrr_bridge.analysis_avg_churn_bhd, currency)} | {_fmt_bhd(bundle.mrr_bridge.baseline_avg_churn_bhd, currency)} | {_fmt_bhd(bundle.mrr_bridge.analysis_avg_churn_bhd - bundle.mrr_bridge.baseline_avg_churn_bhd, currency, signed=True)} |",
+        f"| Avg Gross Revenue Retention (GRR) | {f'{bundle.mrr_bridge.analysis_avg_grr:.2%}' if bundle.mrr_bridge.analysis_avg_grr is not None else 'N/A'} | {f'{bundle.mrr_bridge.baseline_avg_grr:.2%}' if bundle.mrr_bridge.baseline_avg_grr is not None else 'N/A'} | {f'{(bundle.mrr_bridge.analysis_avg_grr - bundle.mrr_bridge.baseline_avg_grr):+.2%}' if (bundle.mrr_bridge.analysis_avg_grr is not None and bundle.mrr_bridge.baseline_avg_grr is not None) else 'N/A'} |",
+        f"| Cumulative Net MRR Change | {_fmt_bhd(bundle.mrr_bridge.analysis_net_change_bhd, currency)} | {_fmt_bhd(bundle.mrr_bridge.baseline_net_change_bhd, currency)} | {_fmt_bhd(bundle.mrr_bridge.analysis_net_change_bhd - bundle.mrr_bridge.baseline_net_change_bhd, currency, signed=True)} |",
+        "",
+        "### Department Health & Diagnostics",
+        "",
+        "| Department | Status | Bottlenecks | Recoverable Impact | Key Summary Metrics |",
+        "| --- | --- | ---: | ---: | --- |",
+    ]
+
+    for res in bundle.department_diagnostics.values():
+        lines.append(
+            f"| {_md_cell(res.display_name)} | `{_md_cell(res.health_status.upper())}` | {len(res.bottlenecks)} | "
+            f"{_fmt_bhd(res.recoverable_impact_bhd, currency)} | {_md_cell(_fmt_kpi_summary(res.summary_kpis))} |"
+        )
+
+    lines.extend(["", "## Confirmed Claims & Root-Cause Evidence", ""])
+    claims = brief.get("claims") or []
+    if not claims:
+        lines.append("No operational incident claims confirmed. All monitored departments remained within YoY / seasonal control bounds.")
+        lines.append("")
+    else:
+        for claim in claims:
+            rec_bhd = claim.get("recoverable_impact_bhd")
+            lines.append(
+                f"### {claim.get('claim_id', 'CLM')} — `{claim.get('root_cause_code', '')}` "
+                f"({claim.get('evidence_tier', '')} | Scope: `{claim.get('department_scope', '')}`)"
+            )
+            lines.append("")
+            lines.append(str(claim.get("statement", "")))
+            if rec_bhd is not None:
+                lines.append(f"\n- **Estimated Recoverable / At-Risk Impact:** {_fmt_bhd(rec_bhd, currency)}")
+            lines.append("")
+
+            metric_cites = claim.get("metric_citations") or []
+            if metric_cites:
+                lines.extend([
+                    "#### Exact Metric Deltas",
+                    "",
+                    "| Metric | Scope | Current | Baseline | Delta | Stat Test (z) | p-value |",
+                    "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+                ])
+                for mc in metric_cites:
+                    z_str = f"{mc['stat_test_value']}" if mc.get("stat_test_value") is not None else "N/A"
+                    p_str = f"{mc['p_value']}" if mc.get("p_value") is not None else "N/A"
+                    lines.append(
+                        f"| `{_md_cell(mc.get('metric_id', ''))}` | {_md_cell(mc.get('scope_label', ''))} | "
+                        f"{mc.get('current_value')} | {mc.get('baseline_value')} | {mc.get('delta')} | {z_str} | {p_str} |"
+                    )
+                lines.append("")
+
+            rec_cites = claim.get("record_citations") or []
+            if rec_cites:
+                lines.append("#### Cited PostgreSQL Record IDs")
+                lines.append("")
+                for rc in rec_cites:
+                    id_tokens = ", ".join(f"`{rid}`" for rid in (rc.get("ids") or []))
+                    lines.append(f"- **`{rc.get('table', '')}`** ({rc.get('sample_count', len(rc.get('ids') or []))}): {id_tokens}")
+                lines.append("")
+
+    feedback = brief.get("team_execution_feedback") or []
+    if feedback:
+        lines.extend([
+            "## Fair Team & Entity Execution Feedback",
+            "",
+            "| Entity | Department | Classification | Recoverable Impact | Guidance & Cited Records |",
+            "| --- | --- | --- | ---: | --- |",
+        ])
+        for fb in feedback:
+            rec_ids = ", ".join(f"`{rid}`" for rid in (fb.get("cited_record_ids") or []))
+            guidance = str(fb.get("coaching_or_action_feedback", ""))
+            if rec_ids:
+                guidance = f"{guidance} (Records: {rec_ids})"
+            lines.append(
+                f"| `{_md_cell(fb.get('entity_id', ''))}` ({_md_cell(fb.get('entity_type', ''))}) | "
+                f"`{_md_cell(fb.get('department_id', ''))}` | `{_md_cell(fb.get('classification', ''))}` | "
+                f"{_fmt_bhd(fb.get('recoverable_bhd'), currency)} | {_md_cell(guidance)} |"
+            )
+        lines.append("")
+
+    lines.extend(["## Competitor Counter-Move Playbook", ""])
+    counter_moves = brief.get("competitor_counter_moves") or []
+    if not counter_moves:
+        lines.append("No corroborated competitor pricing or feature moves require counter-action in this window.")
+        lines.append("")
+    else:
+        for cm in counter_moves:
+            loss_share = cm.get("corroborated_loss_share")
+            loss_str = f"{float(loss_share):.1%}" if loss_share is not None else "N/A"
+            lines.extend([
+                f"- **Competitor:** `{cm.get('competitor_id', '')}` | **Signal:** `{cm.get('signal_id', '')}` | "
+                f"**Scope:** {cm.get('affected_region', '')} / {cm.get('affected_segment', '')} | "
+                f"**Corroborated Loss Share:** {loss_str}",
+                f"  - **Owner Department:** `{cm.get('owner_dept', '')}` | **Verification KPI:** `{cm.get('verification_kpi', '')}`",
+                f"  - **Counter-Strategy:** {cm.get('counter_strategy', '')}",
+            ])
+        lines.append("")
+
+    lines.extend(["## Adversarial Challenge Log", ""])
+    challenge_log = brief.get("challenge_log") or []
+    if not challenge_log:
+        lines.append("No adversarial challenge checks recorded.")
+        lines.append("")
+    else:
+        lines.extend([
+            "| Category | Reference | Verdict | Hypothesis Tested | Evidence Reason |",
+            "| --- | --- | --- | --- | --- |",
+        ])
+        for ch in challenge_log:
+            lines.append(
+                f"| `{_md_cell(ch.get('check_category', ''))}` | `{_md_cell(ch.get('signal_or_entity_ref', ''))}` | "
+                f"**{_md_cell(str(ch.get('verdict', '')).upper())}** | {_md_cell(ch.get('hypothesis_tested', ''))} | "
+                f"{_md_cell(ch.get('evidence_reason', ''))} |"
+            )
+        lines.append("")
+
+    lines.extend(["## Recommended Executive Actions", ""])
+    actions = brief.get("recommended_actions") or []
+    if not actions:
+        lines.append("No corrective actions required.")
+        lines.append("")
+    else:
+        lines.extend([
+            "| Priority | Owner Dept | Target Entity | Action | Recoverable Impact | Verification KPI | Expected Lag |",
+            "| --- | --- | --- | --- | ---: | --- | ---: |",
+        ])
+        for act in actions:
+            lines.append(
+                f"| **{str(act.get('priority', '')).upper()}** | `{_md_cell(act.get('owner_dept', ''))}` | "
+                f"{_md_cell(act.get('target_entity', ''))} | {_md_cell(act.get('action', ''))} | "
+                f"{_fmt_bhd(act.get('recoverable_impact_bhd'), currency)} | "
+                f"`{_md_cell(act.get('expected_verification_metric', ''))}` | {act.get('expected_lag_days', 0)}d |"
+            )
+        lines.append("")
+
+    unknowns = brief.get("unknowns_and_limitations") or []
+    if unknowns:
+        lines.extend(["## Unknowns & Accounting Disclosures", ""])
+        for item in unknowns:
+            lines.append(f"- {item}")
+        lines.append("")
+
+    vr = brief.get("verification_report") or {}
+    vr_passed = bool(vr.get("passed"))
+    cit_rate = vr.get("citation_grounding_rate")
+    arith_rate = vr.get("arithmetic_match_rate")
+    violations = vr.get("violations") or []
+    lines.extend([
+        "## PostgreSQL Verification Summary",
+        "",
+        "| Verification Check | Result |",
+        "| --- | --- |",
+        f"| Overall Verification Gate | **{'PASSED' if vr_passed else 'FAILED'}** |",
+        f"| Citation Grounding Rate | {f'{float(cit_rate):.1%}' if cit_rate is not None else 'N/A'} ({vr.get('verified_record_ids', 0)}/{vr.get('total_record_ids_checked', 0)} record IDs) |",
+        f"| Arithmetic Match Rate | {f'{float(arith_rate):.1%}' if arith_rate is not None else 'N/A'} ({vr.get('verified_metrics', 0)}/{vr.get('total_metrics_checked', 0)} metrics) |",
+        f"| Policy / Grounding Violations | {len(violations)} |",
+        "",
+    ])
+    return "\n".join(lines)
+
+
+@router.get("/scenarios/{scenario_id}/overview")
+def scenario_overview(scenario_id: str) -> dict[str, Any]:
+    try:
+        bundle = build_evidence_bundle(scenario_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {
+        "scenario_id": bundle.scenario_id,
+        "name": bundle.scenario_name,
+        "currency": bundle.currency,
+        "analysis_window": f"{bundle.analysis_start} to {bundle.analysis_end}",
+        "baseline_window": f"{bundle.baseline_start} to {bundle.baseline_end}",
+        "mrr_bridge": bundle.mrr_bridge.model_dump(mode="json"),
+        "departments": {
+            dept_id: {
+                "department_id": res.department_id,
+                "display_name": res.display_name,
+                "health_status": res.health_status,
+                "summary_kpis": res.summary_kpis,
+                "bottleneck_count": len(res.bottlenecks),
+                "recoverable_impact_bhd": res.recoverable_impact_bhd,
+            }
+            for dept_id, res in bundle.department_diagnostics.items()
+        },
+        "active_causal_path": bundle.active_causal_path,
+    }
+
+
+@router.get("/scenarios/{scenario_id}/brief.md", response_class=PlainTextResponse)
+def scenario_brief_markdown(scenario_id: str) -> PlainTextResponse:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+    cache_path = CACHE_DIR / f"{scenario_id}.json"
+    if not cache_path.exists():
+        raise HTTPException(status_code=404, detail=f"No cached investigation brief for '{scenario_id}'.")
+    brief = json.loads(cache_path.read_text(encoding="utf-8"))
+    bundle = build_evidence_bundle(scenario_id)
+    markdown_body = _render_executive_brief_markdown(brief, bundle)
+    return PlainTextResponse(
+        content=markdown_body,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="BDI_Brief_{scenario_id}.md"'},
+    )
+
+
+@router.get("/scenarios/{scenario_id}/data-health")
+def scenario_data_health(scenario_id: str) -> dict[str, Any]:
+    with get_conn() as conn:
+        sc = _require_scenario(conn, scenario_id)
+        union_sql = " UNION ALL ".join(
+            f"SELECT '{tbl}' AS table_name, COUNT(*)::bigint AS row_count FROM {tbl} WHERE scenario_id = %s"
+            for tbl in OPERATIONAL_TABLES
+        )
+        count_rows = fetch_all(conn, union_sql, tuple([scenario_id] * len(OPERATIONAL_TABLES)))
+        table_counts = {str(r["table_name"]): int(r["row_count"]) for r in count_rows}
+
+        sub_row = fetch_one(
+            conn,
+            """
+            SELECT ROUND(COALESCE(SUM(mrr_bhd), 0), 2) AS active_mrr
+            FROM subscriptions
+            WHERE scenario_id = %s AND churned_at IS NULL
+            """,
+            (scenario_id,),
+        )
+        ledger_row = fetch_one(
+            conn,
+            """
+            SELECT ROUND(COALESCE(SUM(amount_bhd), 0), 2) AS net_mrr
+            FROM mrr_ledger
+            WHERE scenario_id = %s
+              AND movement_type IN ('opening_seed', 'new_business', 'churn')
+            """,
+            (scenario_id,),
+        )
+
+    sub_active_mrr = float(sub_row["active_mrr"]) if sub_row and sub_row["active_mrr"] is not None else 0.0
+    ledger_net_mrr = float(ledger_row["net_mrr"]) if ledger_row and ledger_row["net_mrr"] is not None else 0.0
+    variance = round(abs(ledger_net_mrr - sub_active_mrr), 2)
+    maturity_cutoff = sc["window_end"] - timedelta(days=90)
+    stage_events_active = bool(
+        table_counts.get("lead_stage_events", 0) > 0
+        and table_counts.get("opportunity_stage_events", 0) > 0
+    )
+
+    return {
+        "scenario_id": scenario_id,
+        "window": f"{sc['window_start'].isoformat()} to {sc['window_end'].isoformat()}",
+        "analysis_window": f"{sc['analysis_start'].isoformat()} to {sc['analysis_end'].isoformat()}",
+        "baseline_window": f"{sc['baseline_start'].isoformat()} to {sc['baseline_end'].isoformat()}",
+        "timezone": "Asia/Bahrain",
+        "currency": str(sc["currency"]).strip(),
+        "table_counts": table_counts,
+        "total_rows": sum(table_counts.values()),
+        "mrr_ledger_variance_bhd": variance,
+        "mrr_reconciled": variance <= 0.05,
+        "cohort_90d_maturity_cutoff": maturity_cutoff.isoformat(),
+        "stage_event_tables_active": stage_events_active,
+    }
+
+
+@router.get("/scenarios/{scenario_id}/departments/{dept_slug}")
+def department_explorer(scenario_id: str, dept_slug: str) -> dict[str, Any]:
+    registry = create_default_registry()
+    try:
+        module = registry.get(dept_slug)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    with get_conn() as conn:
+        sc = _require_scenario(conn, scenario_id)
+        diagnostics = module.run_diagnostics(
+            conn,
+            scenario_id=scenario_id,
+            analysis_start=sc["analysis_start"],
+            analysis_end=sc["analysis_end"],
+            baseline_start=sc["baseline_start"],
+            baseline_end=sc["baseline_end"],
+        )
+        explorer = module.get_explorer_payload(
+            conn,
+            scenario_id=scenario_id,
+            analysis_start=sc["analysis_start"],
+            analysis_end=sc["analysis_end"],
+            baseline_start=sc["baseline_start"],
+            baseline_end=sc["baseline_end"],
+        )
+        flagged_campaigns = [b.entity_id for b in diagnostics.bottlenecks if b.entity_type == "campaign"]
+        cohorts = trace_cohorts(conn, scenario_id, sc["analysis_start"], sc["analysis_end"], flagged_campaign_ids=flagged_campaigns)
+
+    return {
+        "scenario_id": scenario_id,
+        "metadata": module.metadata().model_dump(mode="json"),
+        "diagnostics": diagnostics.model_dump(mode="json"),
+        "explorer": explorer,
+        "cohort_traces": cohorts.model_dump(mode="json"),
+    }
+
+
+@router.get("/scenarios/{scenario_id}/competitors")
+def scenario_competitors(scenario_id: str) -> dict[str, Any]:
+    bundle = build_evidence_bundle(scenario_id)
+    ext = bundle.external_corroboration
+    return {
+        "scenario_id": scenario_id,
+        "competitors": ext.competitors,
+        "cross_region_demand_shock": ext.cross_region_demand_shock,
+        "regional_market_checks": [r.model_dump(mode="json") for r in ext.regional_market_checks],
+        "lead_volume_test": ext.lead_volume_test.model_dump(mode="json"),
+        "signal_assessments": [s.model_dump(mode="json") for s in ext.signal_assessments],
+    }
+
+
+@router.patch("/scenarios/{scenario_id}/competitors/{competitor_id}")
+def update_competitor_watchlist(scenario_id: str, competitor_id: str, body: CompetitorWatchUpdate) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE competitors
+                    SET is_watched = %s
+                    WHERE scenario_id = %s AND competitor_id = %s
+                    """,
+                    (body.is_watched, scenario_id, competitor_id),
+                )
+                if cur.rowcount == 0:
+                    raise HTTPException(status_code=404, detail=f"Competitor '{competitor_id}' not found in '{scenario_id}'.")
+        row = fetch_one(
+            conn,
+            "SELECT * FROM competitors WHERE scenario_id = %s AND competitor_id = %s",
+            (scenario_id, competitor_id),
+        )
+    return {"competitor": row}
+
+
+@router.post("/scenarios/{scenario_id}/signals/sync-live")
+def sync_live_signals(scenario_id: str, body: LiveSyncRequest) -> dict[str, Any]:
+    if not is_live_signals_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Live signal ingestion is disabled. Set ENABLE_LIVE_SIGNALS=true to enable live RSS/GDELT sync.",
+        )
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+        result = sync_live_signals_for_scenario(
+            conn,
+            scenario_id,
+            rss_urls=body.rss_urls,
+            max_items=max(1, min(body.max_items, 25)),
+        )
+    return result
+
+
+@router.get("/scenarios/{scenario_id}/investigation")
+def get_cached_investigation(scenario_id: str) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+    cache_path = CACHE_DIR / f"{scenario_id}.json"
+    if not cache_path.exists():
+        raise HTTPException(status_code=404, detail=f"No cached investigation brief for '{scenario_id}'.")
+    return json.loads(cache_path.read_text(encoding="utf-8"))
+
+
+@router.post("/scenarios/{scenario_id}/investigate")
+def run_investigation(scenario_id: str, body: InvestigateRequest) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+
+    requested_provider = (body.provider or os.getenv("LLM_PROVIDER") or "offline_deterministic").strip().lower()
+    live_allowed = os.getenv("ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes")
+    if requested_provider not in ("offline_deterministic", "cache") and not live_allowed:
+        raise HTTPException(
+            status_code=403,
+            detail="Live LLM execution is disabled. Set ENABLE_LIVE_LLM=true or use provider='offline_deterministic'.",
+        )
+
+    cfg = LLMConfig.from_env(
+        provider="offline_deterministic" if requested_provider == "cache" else requested_provider,
+        model=body.model,
+        base_url=body.base_url,
+    )
+    brief, _ = run_investigation_pipeline(
+        scenario_id,
+        entry_mode=body.entry_mode,
+        analysis_start=body.analysis_start,
+        analysis_end=body.analysis_end,
+        baseline_start=body.baseline_start,
+        baseline_end=body.baseline_end,
+        llm_config=cfg,
+        skip_challenge=body.skip_challenge,
+    )
+    return brief.model_dump(mode="json")
+
+
+@router.get("/scenarios/{scenario_id}/evidence/{table}")
+def get_evidence_records(
+    scenario_id: str,
+    table: str,
+    ids: str = Query(..., description="Comma-separated entity IDs to inspect"),
+) -> dict[str, Any]:
+    if table not in ALLOWED_EVIDENCE_TABLES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Table '{table}' is not allowlisted for evidence inspection.",
+        )
+    id_list = [i.strip() for i in ids.split(",") if i.strip()]
+    if not id_list:
+        raise HTTPException(status_code=400, detail="At least one record ID is required.")
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+        rows = fetch_evidence_rows(conn, scenario_id, table, id_list, limit=100)
+    return {
+        "scenario_id": scenario_id,
+        "table": table,
+        "requested_ids": id_list,
+        "returned_count": len(rows),
+        "rows": rows,
+    }
+
+
+@router.get("/benchmark")
+def get_benchmark_results() -> dict[str, Any]:
+    if not BENCHMARK_PATH.exists():
+        raise HTTPException(status_code=404, detail="Benchmark scorecard not generated yet.")
+    return json.loads(BENCHMARK_PATH.read_text(encoding="utf-8"))

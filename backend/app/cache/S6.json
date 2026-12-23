@@ -1,0 +1,80 @@
+{
+  "scenario_id": "S6",
+  "entry_mode": "outcome_first",
+  "trigger_question": "Does the Jul-Aug 2026 revenue and lead slowdown indicate an operational incident or normal GCC seasonality?",
+  "analysis_window": "2026-07-01 to 2026-08-31",
+  "baseline_window": "2025-07-01 to 2025-08-31",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": false,
+  "headline_summary": "Normal GCC summer seasonality confirmed (2026-07-01 to 2026-08-31 vs. prior year) \u2014 no operational incident detected and no corrective intervention required.",
+  "claims": [],
+  "team_execution_feedback": [],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Summer slowdown reflects an operational incident",
+      "signal_or_entity_ref": "2026-07-01..2026-08-31 vs 2025-07-01..2025-08-31",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "YoY comparison confirms normal recurring GCC summer seasonality: no department triggered anomalies and GRR stayed stable (analysis=0.9886, baseline=0.9904, z=-0.209)."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: BetaOps Adjusts Annual Enterprise Tier Pricing in UAE",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['none']); segment mismatch (signal=Enterprise, affected=['none']); no significant CRM mention surge for COMP-BETA (10.3% -> 10.5%, p=1.0)."
+    },
+    {
+      "hypothesis_tested": "Cross-department upstream/downstream lag attribution verified",
+      "signal_or_entity_ref": "entity_spine_trace",
+      "check_category": "lag_attribution",
+      "verdict": "upheld",
+      "evidence_reason": "Temporal precedence aligns across linked entity cohorts."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "low",
+      "owner_dept": "finance_outcomes",
+      "target_entity": "GCC Seasonal Baseline",
+      "action": "Maintain current operating plan and review Q3/Q4 post-summer demand recovery against YoY benchmarks.",
+      "recoverable_impact_bhd": 0.0,
+      "expected_verification_metric": "gross_revenue_retention",
+      "expected_lag_days": 30
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 0,
+    "verified_record_ids": 0,
+    "total_metrics_checked": 0,
+    "verified_metrics": 0,
+    "violations": []
+  }
+}

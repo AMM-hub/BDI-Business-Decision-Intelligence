@@ -1,0 +1,35 @@
+# Business Decision Intelligence (BDI) — FastAPI Backend Container
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TZ=Asia/Bahrain
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt pyproject.toml ./
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+COPY backend ./backend
+COPY config ./config
+COPY data_gen ./data_gen
+COPY database ./database
+COPY eval ./eval
+
+RUN find /app -type d -name "__pycache__" -exec rm -rf {} + \
+    && adduser --disabled-password --gecos "" bdi \
+    && chown -R bdi:bdi /app
+
+USER bdi
+
+EXPOSE 8003
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/api/health', timeout=3)"
+
+CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8003"]

@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bdi-postgres
+    restart: unless-stopped
+    ports:
+      - "5435:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bdi_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bdi_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-bdi_db}
+      TZ: Asia/Bahrain
+      PGTZ: Asia/Bahrain
+    volumes:
+      - bdi_pgdata:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bdi_user} -d ${POSTGRES_DB:-bdi_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: bdi-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8003}:8003"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bdi_user}:${POSTGRES_PASSWORD:-bdi_pass}@postgres:5432/${POSTGRES_DB:-bdi_db}
+      LLM_PROVIDER: ${LLM_PROVIDER:-cache}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://openrouter.ai/api/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek/deepseek-chat}
+      ENABLE_LIVE_LLM: ${ENABLE_LIVE_LLM:-false}
+      ENABLE_LIVE_SIGNALS: ${ENABLE_LIVE_SIGNALS:-false}
+      TZ: Asia/Bahrain
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  frontend:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8003}
+    container_name: bdi-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3003}:3003"
+    environment:
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8003}
+      HOST: 0.0.0.0
+      PORT: 3003
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: 3003
+      TZ: Asia/Bahrain
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  bdi_pgdata:

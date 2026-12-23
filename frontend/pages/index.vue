@@ -1,0 +1,731 @@
+<template>
+  <div class="space-y-6">
+    <SkeletonCards v-if="loading" variant="brief" />
+
+    <div v-else-if="errorMsg" class="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+      {{ errorMsg }}
+    </div>
+
+    <template v-else-if="brief && overview">
+      <!-- Verdict Header & Executive Export / Audit Controls -->
+      <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-3xl space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide"
+                :class="brief.anomaly_confirmed
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-800'"
+              >
+                <span
+                  class="h-2 w-2 rounded-full"
+                  :class="brief.anomaly_confirmed ? 'bg-rose-600' : 'bg-emerald-600'"
+                />
+                {{ brief.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required' }}
+              </span>
+              <span
+                v-if="brief.verification_report?.passed"
+                class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 tabular-nums"
+              >
+                ✓ {{ formatPct(brief.verification_report.citation_grounding_rate, 0) }} Postgres Grounded
+                ({{ brief.verification_report.verified_record_ids }}/{{ brief.verification_report.total_record_ids_checked }} IDs ·
+                {{ brief.verification_report.verified_metrics }}/{{ brief.verification_report.total_metrics_checked }} Metrics)
+              </span>
+              <span class="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600">
+                {{ brief.provider_used }} · {{ brief.model_used }}
+              </span>
+            </div>
+
+            <h1 class="text-xl font-semibold tracking-tight text-slate-900">
+              {{ overview.name }}
+            </h1>
+            <p class="text-sm font-medium text-slate-700">{{ brief.trigger_question }}</p>
+            <p class="text-sm leading-relaxed text-slate-600">{{ brief.headline_summary }}</p>
+            <div class="flex flex-wrap gap-4 pt-1 text-xs text-slate-500 tabular-nums">
+              <span><strong class="text-slate-700">Analysis Window:</strong> <code class="text-[11px]">{{ brief.analysis_window }}</code></span>
+              <span><strong class="text-slate-700">Baseline Window:</strong> <code class="text-[11px]">{{ brief.baseline_window }}</code></span>
+              <span><strong class="text-slate-700">Entry Mode:</strong> <code class="text-[11px]">{{ brief.entry_mode }}</code></span>
+            </div>
+          </div>
+
+          <!-- Export & Print Actions -->
+          <div class="no-print flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              :disabled="exportingMd"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 disabled:opacity-60"
+              @click="handleExportMarkdown"
+            >
+              <span>{{ exportedMd ? 'Exported .md ✓' : (exportingMd ? 'Exporting…' : 'Export Brief (.md)') }}</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+              @click="handlePrintPdf"
+            >
+              <span>Print / Save PDF</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+              @click="controlsExpanded = !controlsExpanded"
+            >
+              <span>{{ controlsExpanded ? 'Hide Audit Controls ▲' : 'Audit Controls ▼' }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Entry Mode & Custom Audit Controls Toolbar -->
+        <div
+          v-if="controlsExpanded"
+          class="no-print mt-4 rounded-lg border border-slate-200 bg-slate-50/80 p-3.5"
+        >
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="min-w-[180px] flex-1 sm:flex-initial">
+              <label for="bdi-entry-mode" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Entry Mode
+              </label>
+              <select
+                id="bdi-entry-mode"
+                v-model="selectedEntryMode"
+                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-500 focus:outline-none"
+              >
+                <option value="outcome_first">outcome_first (MRR Bridge)</option>
+                <option value="marketing">marketing (Acquisition Pack)</option>
+                <option value="sales">sales (Funnel &amp; Rep Pack)</option>
+                <option value="support">support (Onboarding &amp; Churn)</option>
+              </select>
+            </div>
+
+            <div class="min-w-[210px] flex-1 sm:flex-initial">
+              <label for="bdi-provider" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Synthesis Provider
+              </label>
+              <select
+                id="bdi-provider"
+                v-model="selectedProvider"
+                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-500 focus:outline-none"
+              >
+                <option value="offline_deterministic">offline_deterministic (3-Stage Verified)</option>
+                <option value="ollama">ollama (Local Open-Weights)</option>
+                <option value="openai_compatible">openai_compatible (Custom Endpoint)</option>
+                <option value="gemini">gemini (Google Gemini)</option>
+                <option value="anthropic">anthropic (Anthropic Claude)</option>
+              </select>
+            </div>
+
+            <div v-if="selectedProvider !== 'offline_deterministic'" class="min-w-[180px] flex-1 sm:flex-initial">
+              <label for="bdi-model-override" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Model Override (Optional)
+              </label>
+              <input
+                id="bdi-model-override"
+                v-model="modelOverride"
+                type="text"
+                placeholder="e.g. llama3.1:8b / gemini-2.5-pro"
+                class="mt-1 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 placeholder-slate-400 focus:border-slate-500 focus:outline-none"
+              >
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                :disabled="rerunning"
+                class="rounded-lg border border-slate-900 bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                @click="handleRunCustomAudit"
+              >
+                {{ rerunning ? 'Running Verification…' : 'Run On-Demand Audit' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Inline Audit Status / Live-LLM Gate Notice -->
+          <div
+            v-if="auditStatus"
+            class="mt-3 flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-xs"
+            :class="auditStatus.tone === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : auditStatus.tone === 'warning'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-rose-200 bg-rose-50 text-rose-800'"
+          >
+            <span>{{ auditStatus.message }}</span>
+            <button
+              type="button"
+              class="shrink-0 text-[11px] font-semibold opacity-70 hover:opacity-100"
+              @click="auditStatus = null"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Executive KPI Strip -->
+      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border border-slate-200 bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg New Business MRR / Mo</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+            {{ formatBhd(overview.mrr_bridge.analysis_avg_new_business_bhd) }}
+          </p>
+          <p class="mt-1 text-xs text-slate-500 tabular-nums">
+            vs {{ formatBhd(overview.mrr_bridge.baseline_avg_new_business_bhd) }} baseline
+            <span
+              class="font-semibold"
+              :class="overview.mrr_bridge.new_business_test.delta < 0 ? 'text-rose-700' : 'text-emerald-700'"
+            >
+              ({{ overview.mrr_bridge.new_business_test.delta >= 0 ? '+' : '' }}{{ formatBhd(overview.mrr_bridge.new_business_test.delta) }})
+            </span>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Churn MRR &amp; GRR</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+            {{ formatBhd(overview.mrr_bridge.analysis_avg_churn_bhd) }}
+          </p>
+          <p class="mt-1 text-xs text-slate-500 tabular-nums">
+            GRR <strong class="text-slate-700">{{ formatPct(overview.mrr_bridge.analysis_avg_grr, 2) }}</strong>
+            (baseline {{ formatPct(overview.mrr_bridge.baseline_avg_grr, 2) }})
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Net MRR Change (Window)</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+            {{ overview.mrr_bridge.analysis_net_change_bhd >= 0 ? '+' : '' }}{{ formatBhd(overview.mrr_bridge.analysis_net_change_bhd) }}
+          </p>
+          <p class="mt-1 text-xs text-slate-500 tabular-nums">
+            Reconciled from PostgreSQL <code>mrr_ledger</code>
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">SQL Recoverable ARR Impact</p>
+          <p class="mt-2 text-2xl font-semibold text-slate-900 tabular-nums">
+            {{ formatBhd(totalRecoverableArr) }}
+          </p>
+          <p class="mt-1 text-xs text-slate-500">
+            {{ brief.anomaly_confirmed ? 'Quantified across confirmed bottlenecks' : 'Zero actionable shortfall' }}
+          </p>
+        </div>
+      </section>
+
+      <!-- MRR Movement Waterfall Chart -->
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">24-Month MRR Movement Bridge (BHD)</h2>
+            <p class="text-xs text-slate-500">Shaded region highlights the active investigation window ({{ brief.analysis_window }}).</p>
+          </div>
+          <span class="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+            Ending MRR + Monthly New Business / Churn
+          </span>
+        </div>
+        <EChartBox :option="mrrChartOption" :height="320" />
+      </section>
+
+      <!-- Interactive Causal Metric-Tree & Lag Propagation Graph -->
+      <CausalLagGraph
+        :active-causal-path="overview.active_causal_path"
+        :lag-edges="lagEdges"
+        :anomaly-confirmed="brief.anomaly_confirmed"
+      />
+
+      <!-- Evidence-Tiered Findings -->
+      <section class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-slate-900">Evidence-Tiered Root-Cause Findings</h2>
+          <span class="text-xs text-slate-500">Click any finding to inspect raw PostgreSQL rows</span>
+        </div>
+
+        <div
+          v-if="!brief.claims.length"
+          class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-6"
+        >
+          <h3 class="text-sm font-semibold text-emerald-900">No Operational Fault Detected</h3>
+          <p class="mt-1 text-xs leading-relaxed text-emerald-800">
+            Year-over-year and seasonality-adjusted tests across Marketing, Sales, Support &amp; Onboarding, and External Market indices stayed inside normal recurring GCC summer ranges. All distracting external headlines were explicitly tested and rejected below.
+          </p>
+        </div>
+
+        <div v-else class="grid gap-4">
+          <article
+            v-for="claim in brief.claims"
+            :key="claim.claim_id"
+            class="cursor-pointer rounded-xl border border-slate-200 bg-white p-5 transition hover:border-slate-400 hover:shadow-sm"
+            @click="openEvidenceDrawer(claim, formatRootCauseLabel(claim.root_cause_code))"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                    :class="claimTierClass(claim.evidence_tier)"
+                  >
+                    {{ claim.evidence_tier.replace('_', ' ') }}
+                  </span>
+                  <span class="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                    {{ claim.department_scope }}
+                  </span>
+                  <code class="text-[11px] text-slate-500">{{ claim.root_cause_code }}</code>
+                </div>
+                <h3 class="text-sm font-semibold text-slate-900">
+                  {{ formatRootCauseLabel(claim.root_cause_code) }}
+                </h3>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span
+                  v-if="claim.recoverable_impact_bhd"
+                  class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-900 tabular-nums"
+                >
+                  Impact: {{ formatBhd(claim.recoverable_impact_bhd) }}
+                </span>
+                <button
+                  type="button"
+                  class="no-print rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-900 hover:text-white"
+                  @click.stop="openEvidenceDrawer(claim, formatRootCauseLabel(claim.root_cause_code))"
+                >
+                  Inspect Evidence ({{ countRecords(claim) }} rows)
+                </button>
+              </div>
+            </div>
+
+            <p class="mt-2 text-xs leading-relaxed text-slate-700">{{ claim.statement }}</p>
+
+            <div v-if="claim.metric_citations?.length" class="mt-3 flex flex-wrap gap-2">
+              <span
+                v-for="m in claim.metric_citations"
+                :key="m.metric_key"
+                class="rounded border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[10px] text-slate-700 tabular-nums"
+              >
+                {{ m.scope_label }} · {{ m.metric_id }}: {{ formatNum(m.baseline_value, 3) }} → {{ formatNum(m.current_value, 3) }}
+                <template v-if="m.stat_test_value !== null"> (z={{ formatNum(m.stat_test_value, 2) }})</template>
+              </span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Competitor Counter-Move Playbook (shown when corroborated) -->
+      <section v-if="brief.competitor_counter_moves?.length" class="rounded-xl border border-amber-200 bg-amber-50/50 p-5">
+        <h2 class="text-sm font-semibold text-slate-900">Corroborated Competitor Counter-Move Playbook</h2>
+        <div class="mt-3 grid gap-4">
+          <div
+            v-for="cm in brief.competitor_counter_moves"
+            :key="cm.signal_id"
+            class="rounded-lg border border-amber-200 bg-white p-4"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">{{ cm.competitor_id }}</span>
+                <span class="text-xs font-semibold text-slate-800">{{ cm.affected_region }} · {{ cm.affected_segment }}</span>
+                <span class="rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800 tabular-nums">
+                  Corroborated Loss Share: {{ formatPct(cm.corroborated_loss_share) }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="no-print rounded border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-900 hover:text-white"
+                @click="inspectSignal(cm)"
+              >
+                Inspect Signal {{ cm.signal_id }}
+              </button>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-slate-700">{{ cm.counter_strategy }}</p>
+            <p class="mt-2 text-[11px] text-slate-500">
+              Owner: <strong class="text-slate-700">{{ cm.owner_dept }}</strong> · Verification KPI: <code>{{ cm.verification_kpi }}</code>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Team & Entity Execution Feedback -->
+      <section v-if="brief.team_execution_feedback?.length" class="space-y-3">
+        <h2 class="text-sm font-semibold text-slate-900">Fair Team &amp; Entity Bottleneck Feedback</h2>
+        <div class="grid gap-3 md:grid-cols-2">
+          <div
+            v-for="fb in brief.team_execution_feedback"
+            :key="`${fb.department_id}-${fb.entity_id}`"
+            class="rounded-xl border border-slate-200 bg-white p-4"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-sm font-semibold text-slate-900">{{ fb.entity_id }}</span>
+                <span class="rounded border px-2 py-0.5 text-[10px] font-semibold uppercase" :class="feedbackClass(fb.classification)">
+                  {{ fb.classification.replace(/_/g, ' ') }}
+                </span>
+              </div>
+              <span v-if="fb.recoverable_bhd" class="text-xs font-semibold text-slate-700 tabular-nums">
+                {{ formatBhd(fb.recoverable_bhd) }}
+              </span>
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-slate-600">{{ fb.coaching_or_action_feedback }}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Adversarial Challenge Log -->
+      <ChallengeLogPanel :items="brief.challenge_log || []" />
+
+      <!-- Recommended Actions -->
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 class="mb-3 text-sm font-semibold text-slate-900">Prioritized Management Actions</h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-50 text-left text-[11px] font-semibold uppercase text-slate-500">
+              <tr>
+                <th class="px-3 py-2">Priority</th>
+                <th class="px-3 py-2">Owner</th>
+                <th class="px-3 py-2">Target</th>
+                <th class="px-3 py-2">Action</th>
+                <th class="px-3 py-2 text-right">Recoverable ARR</th>
+                <th class="px-3 py-2">Verify KPI</th>
+                <th class="px-3 py-2 text-right">Lag (Days)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 tabular-nums">
+              <tr v-for="(act, idx) in brief.recommended_actions" :key="idx">
+                <td class="px-3 py-2.5">
+                  <span
+                    class="rounded border px-2 py-0.5 text-[10px] font-bold uppercase"
+                    :class="act.priority === 'high'
+                      ? 'border-rose-200 bg-rose-50 text-rose-800'
+                      : act.priority === 'medium'
+                        ? 'border-amber-200 bg-amber-50 text-amber-800'
+                        : 'border-slate-200 bg-slate-100 text-slate-700'"
+                  >
+                    {{ act.priority }}
+                  </span>
+                </td>
+                <td class="px-3 py-2.5 font-medium uppercase text-slate-700">{{ act.owner_dept }}</td>
+                <td class="px-3 py-2.5 font-medium text-slate-900">{{ act.target_entity }}</td>
+                <td class="max-w-md px-3 py-2.5 text-slate-700">{{ act.action }}</td>
+                <td class="px-3 py-2.5 text-right font-medium text-slate-900">
+                  {{ act.recoverable_impact_bhd ? formatBhd(act.recoverable_impact_bhd) : '—' }}
+                </td>
+                <td class="px-3 py-2.5 font-mono text-[11px] text-slate-600">{{ act.expected_verification_metric }}</td>
+                <td class="px-3 py-2.5 text-right text-slate-700">{{ act.expected_lag_days }}d</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Unknowns & Limitations -->
+      <section v-if="brief.unknowns_and_limitations?.length" class="rounded-xl border border-slate-200 bg-slate-100/70 p-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">
+          Unknowns, Assumptions &amp; Accounting Disclosures
+        </h3>
+        <ul class="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600">
+          <li v-for="(u, i) in brief.unknowns_and_limitations" :key="i">{{ u }}</li>
+        </ul>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+const {
+  selectedScenarioId,
+  lagEdges,
+  fetchOverview,
+  fetchInvestigation,
+  fetchBriefMarkdown,
+  runAudit,
+  openEvidenceDrawer,
+  formatBhd,
+  formatPct,
+  formatNum,
+  formatRootCauseLabel,
+} = useBdiApi()
+
+const overview = ref<any>(null)
+const brief = ref<any>(null)
+const loading = ref(true)
+const rerunning = ref(false)
+const exportingMd = ref(false)
+const exportedMd = ref(false)
+const errorMsg = ref('')
+const controlsExpanded = ref(true)
+
+const selectedEntryMode = ref<string>('outcome_first')
+const selectedProvider = ref<string>('offline_deterministic')
+const modelOverride = ref<string>('')
+const auditStatus = ref<{ tone: 'success' | 'warning' | 'error'; message: string } | null>(null)
+
+const loadData = async () => {
+  loading.value = true
+  errorMsg.value = ''
+  auditStatus.value = null
+  try {
+    const [ov, br] = await Promise.all([
+      fetchOverview(selectedScenarioId.value),
+      fetchInvestigation(selectedScenarioId.value),
+    ])
+    overview.value = ov
+    brief.value = br
+    selectedEntryMode.value = br?.entry_mode || 'outcome_first'
+  } catch (e: any) {
+    errorMsg.value = e?.data?.detail || e?.message || 'Unable to load scenario data from FastAPI (port 8003).'
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleRunCustomAudit = async () => {
+  rerunning.value = true
+  auditStatus.value = null
+  try {
+    const payload: Record<string, any> = {
+      entry_mode: selectedEntryMode.value,
+      provider: selectedProvider.value,
+    }
+    if (selectedProvider.value !== 'offline_deterministic' && modelOverride.value.trim()) {
+      payload.model = modelOverride.value.trim()
+    }
+    const updated = await runAudit(selectedScenarioId.value, payload)
+    brief.value = updated
+    auditStatus.value = {
+      tone: 'success',
+      message: `Verified on-demand audit completed for ${selectedScenarioId.value} (${updated.entry_mode} · ${updated.provider_used}).`,
+    }
+  } catch (e: any) {
+    const status = e?.response?.status || e?.statusCode || e?.status
+    const detail = e?.data?.detail || e?.message || 'On-demand audit failed.'
+    if (status === 403 || String(detail).includes('ENABLE_LIVE_LLM')) {
+      auditStatus.value = {
+        tone: 'warning',
+        message: 'Live LLM synthesis is disabled (ENABLE_LIVE_LLM=false) to guarantee reproducible offline audits. Select offline_deterministic or enable ENABLE_LIVE_LLM=true in the API environment.',
+      }
+    } else {
+      auditStatus.value = {
+        tone: 'error',
+        message: detail,
+      }
+    }
+  } finally {
+    rerunning.value = false
+  }
+}
+
+const buildFallbackMarkdown = (): string => {
+  const b = brief.value
+  const ov = overview.value
+  if (!b) return ''
+  const lines: string[] = [
+    `# BDI Executive Investigation Brief — ${b.scenario_id}: ${ov?.name || b.scenario_id}`,
+    '',
+    `- **Verdict:** ${b.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required'}`,
+    `- **Analysis Window:** ${b.analysis_window}`,
+    `- **Baseline Window:** ${b.baseline_window}`,
+    `- **Entry Mode:** ${b.entry_mode}`,
+    `- **Engine:** ${b.provider_used} (${b.model_used})`,
+    `- **Trigger Question:** ${b.trigger_question}`,
+    '',
+    '## Executive Summary',
+    b.headline_summary || '',
+    '',
+    '## Evidence-Tiered Findings',
+  ]
+  if (!b.claims?.length) {
+    lines.push('No operational fault detected. All cross-department metrics remain inside normal seasonal baseline variance.')
+  } else {
+    for (const c of b.claims) {
+      lines.push(`### [${c.evidence_tier.toUpperCase()}] ${formatRootCauseLabel(c.root_cause_code)} (\`${c.root_cause_code}\`)`)
+      lines.push(c.statement)
+      if (c.recoverable_impact_bhd) {
+        lines.push(`- **Estimated Recoverable ARR Impact:** ${formatBhd(c.recoverable_impact_bhd)}`)
+      }
+      for (const m of c.metric_citations || []) {
+        lines.push(`- Metric \`${m.metric_id}\` (${m.scope_label}): ${formatNum(m.baseline_value, 4)} -> ${formatNum(m.current_value, 4)} (delta ${m.delta >= 0 ? '+' : ''}${formatNum(m.delta, 4)})`)
+      }
+      for (const rc of c.record_citations || []) {
+        lines.push(`- PostgreSQL \`${rc.table}\` cited IDs: ${(rc.ids || []).join(', ')}`)
+      }
+      lines.push('')
+    }
+  }
+  if (b.competitor_counter_moves?.length) {
+    lines.push('## Corroborated Competitor Counter-Move Playbook')
+    for (const cm of b.competitor_counter_moves) {
+      lines.push(`- **${cm.competitor_id}** (${cm.affected_region} · ${cm.affected_segment}, Signal \`${cm.signal_id}\`): ${cm.counter_strategy}`)
+    }
+    lines.push('')
+  }
+  if (b.challenge_log?.length) {
+    lines.push('## Adversarial Challenge Log')
+    for (const ch of b.challenge_log) {
+      lines.push(`- **[${String(ch.verdict).toUpperCase()}]** (${ch.check_category}) ${ch.hypothesis_tested} — ${ch.evidence_reason}`)
+    }
+    lines.push('')
+  }
+  if (b.recommended_actions?.length) {
+    lines.push('## Prioritized Management Actions')
+    for (const act of b.recommended_actions) {
+      lines.push(`- **[${String(act.priority).toUpperCase()}]** ${act.owner_dept} -> ${act.target_entity}: ${act.action} (Verify via \`${act.expected_verification_metric}\`, lag ${act.expected_lag_days}d)`)
+    }
+    lines.push('')
+  }
+  if (b.verification_report) {
+    const vr = b.verification_report
+    lines.push('## PostgreSQL Verification Report')
+    lines.push(`- Passed: ${vr.passed ? 'YES' : 'NO'} | Grounding: ${formatPct(vr.citation_grounding_rate, 0)} | IDs Verified: ${vr.verified_record_ids}/${vr.total_record_ids_checked} | Metrics Verified: ${vr.verified_metrics}/${vr.total_metrics_checked}`)
+  }
+  return lines.join('\n')
+}
+
+const triggerDownload = (filename: string, content: string) => {
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+const handleExportMarkdown = async () => {
+  exportingMd.value = true
+  exportedMd.value = false
+  try {
+    let mdContent = ''
+    try {
+      mdContent = await fetchBriefMarkdown(selectedScenarioId.value)
+    } catch {
+      mdContent = buildFallbackMarkdown()
+    }
+    triggerDownload(`BDI_Executive_Brief_${selectedScenarioId.value}.md`, mdContent)
+    exportedMd.value = true
+    setTimeout(() => {
+      exportedMd.value = false
+    }, 2400)
+  } finally {
+    exportingMd.value = false
+  }
+}
+
+const handlePrintPdf = () => {
+  window.print()
+}
+
+watch(selectedScenarioId, loadData, { immediate: true })
+
+const totalRecoverableArr = computed(() => {
+  if (!brief.value?.anomaly_confirmed) return 0
+  return (brief.value?.claims || []).reduce((acc: number, c: any) => acc + (Number(c.recoverable_impact_bhd) || 0), 0)
+})
+
+const countRecords = (claim: any) =>
+  (claim.record_citations || []).reduce((sum: number, rc: any) => sum + (rc.ids?.length || 0), 0)
+
+const inspectSignal = (cm: any) => {
+  openEvidenceDrawer(
+    {
+      evidence_tier: 'confirmed_cause',
+      root_cause_code: 'competitor_pricing_pressure',
+      statement: `${cm.competitor_id} corroborated pricing signal impacting ${cm.affected_region} ${cm.affected_segment}.`,
+      metric_citations: [],
+      record_citations: [
+        { table: 'external_signals', ids: [cm.signal_id], sample_count: 1 },
+        { table: 'competitors', ids: [cm.competitor_id], sample_count: 1 },
+      ],
+    },
+    `External Signal — ${cm.signal_id}`,
+  )
+}
+
+const claimTierClass = (tier: string) => {
+  if (tier === 'confirmed_cause') return 'border-rose-200 bg-rose-50 text-rose-800'
+  if (tier === 'contributing_factor') return 'border-amber-200 bg-amber-50 text-amber-800'
+  if (tier === 'hypothesis') return 'border-sky-200 bg-sky-50 text-sky-800'
+  return 'border-slate-200 bg-slate-100 text-slate-700'
+}
+
+const feedbackClass = (cls: string) => {
+  if (cls === 'execution_gap') return 'border-rose-200 bg-rose-50 text-rose-800'
+  if (cls === 'external_competitor_drag') return 'border-amber-200 bg-amber-50 text-amber-800'
+  if (cls === 'media_quality_divergence' || cls === 'onboarding_sla_breakdown') return 'border-indigo-200 bg-indigo-50 text-indigo-800'
+  return 'border-slate-200 bg-slate-100 text-slate-700'
+}
+
+const mrrChartOption = computed(() => {
+  const wf = overview.value?.mrr_bridge?.monthly_waterfall || []
+  const months = wf.map((r: any) => r.month)
+  const newBiz = wf.map((r: any) => r.new_business_mrr_bhd)
+  const churn = wf.map((r: any) => -Math.abs(r.churn_mrr_bhd))
+  const ending = wf.map((r: any) => r.ending_mrr_bhd)
+
+  const winText: string = brief.value?.analysis_window || ''
+  const [startRaw, endRaw] = winText.split(' to ')
+  const startMo = startRaw?.slice(0, 7)
+  const endMo = endRaw?.slice(0, 7)
+
+  return {
+    tooltip: {
+      trigger: 'axis',
+      confine: true,
+      axisPointer: { type: 'shadow' },
+      backgroundColor: '#0f172a',
+      borderColor: '#1e293b',
+      textStyle: { color: '#f8fafc', fontSize: 11, fontFamily: 'Inter, system-ui, sans-serif' },
+      valueFormatter: (val: any) => (val !== null && val !== undefined ? `BHD ${Number(val).toLocaleString('en-US')}` : '—'),
+    },
+    legend: { top: 0, textStyle: { color: '#475569', fontSize: 11 } },
+    grid: { left: 20, right: 28, top: 44, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: months, axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      {
+        type: 'value',
+        name: 'Monthly Δ (BHD)',
+        nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' },
+        axisLabel: { color: '#64748b', fontSize: 10 },
+      },
+      {
+        type: 'value',
+        name: 'Ending MRR (BHD)',
+        nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' },
+        axisLabel: { color: '#64748b', fontSize: 10 },
+        splitLine: { show: false },
+      },
+    ],
+    series: [
+      {
+        name: 'New Business MRR',
+        type: 'bar',
+        stack: 'flow',
+        data: newBiz,
+        itemStyle: { color: '#0f172a', borderRadius: [2, 2, 0, 0] },
+        markArea: startMo && endMo
+          ? {
+              silent: true,
+              itemStyle: { color: 'rgba(225, 29, 72, 0.08)' },
+              data: [[{ xAxis: startMo }, { xAxis: endMo }]],
+            }
+          : undefined,
+      },
+      {
+        name: 'Churn MRR',
+        type: 'bar',
+        stack: 'flow',
+        data: churn,
+        itemStyle: { color: '#e11d48', borderRadius: [0, 0, 2, 2] },
+      },
+      {
+        name: 'Ending MRR',
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        data: ending,
+        symbolSize: 5,
+        lineStyle: { color: '#475569', width: 2 },
+        itemStyle: { color: '#475569' },
+      },
+    ],
+  }
+})
+</script>

@@ -1,0 +1,147 @@
+{
+  "scenario_id": "S5",
+  "entry_mode": "outcome_first",
+  "trigger_question": "Why did lead volume decline across all regions and channels in May-Jun 2026?",
+  "analysis_window": "2026-05-01 to 2026-06-30",
+  "baseline_window": "2025-05-01 to 2025-06-30",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in external_market (2026-05-01 to 2026-06-30); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "external_market",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "external_market_demand_shock",
+      "statement": "Cross-region market demand and search indices contracted across BH, SA, and AE alongside a statistically significant drop in daily lead volume while internal Marketing quality, Sales conversion, and Support SLA metrics stayed within healthy baselines.",
+      "metric_citations": [
+        {
+          "metric_key": "external::leads_generated",
+          "metric_id": "leads_generated",
+          "scope_label": "all_regions",
+          "current_value": 13.5738,
+          "baseline_value": 17.4286,
+          "delta": -3.8548,
+          "stat_test_value": -4.819,
+          "p_value": 1e-06
+        },
+        {
+          "metric_key": "external::BH::market_demand_index",
+          "metric_id": "market_demand_index",
+          "scope_label": "BH",
+          "current_value": 68.9109,
+          "baseline_value": 97.608,
+          "delta": -28.6971,
+          "stat_test_value": -7.511,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "external::SA::market_demand_index",
+          "metric_id": "market_demand_index",
+          "scope_label": "SA",
+          "current_value": 68.3203,
+          "baseline_value": 98.2,
+          "delta": -29.8797,
+          "stat_test_value": -8.785,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "external::AE::market_demand_index",
+          "metric_id": "market_demand_index",
+          "scope_label": "AE",
+          "current_value": 68.3592,
+          "baseline_value": 97.286,
+          "delta": -28.9268,
+          "stat_test_value": -9.668,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "external_signals",
+          "ids": [
+            "SIG-2026-001"
+          ],
+          "sample_count": 1
+        }
+      ],
+      "recoverable_impact_bhd": null
+    }
+  ],
+  "team_execution_feedback": [],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-05-01..2026-06-30",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in external_market."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: BetaOps Sponsors Riyadh Enterprise Operations Forum",
+      "signal_or_entity_ref": "SIG-2026-002",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=SA, affected=['none']); segment mismatch (signal=Enterprise, affected=['none']); no significant CRM mention surge for COMP-BETA (5.3% -> 0.0%, p=1.0)."
+    },
+    {
+      "hypothesis_tested": "External signal corroboration check: GCC Field-Service Procurement Index Contracts Sharply in Q2",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "upheld",
+      "evidence_reason": "Macro demand signal (2026-05-02) is corroborated by multi-region market index contraction (3/3 regions, avg z=-8.655) and lead volume drop (z=-4.819)."
+    },
+    {
+      "hypothesis_tested": "Internal department execution caused multi-region lead drop",
+      "signal_or_entity_ref": "internal_depts_vs_market_demand",
+      "check_category": "lag_attribution",
+      "verdict": "rejected",
+      "evidence_reason": "Marketing quality, Sales conversion, and Support SLA reported zero bottlenecks; lead volume contracted uniformly alongside BH, SA, and AE market indices."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "medium",
+      "owner_dept": "marketing",
+      "target_entity": "GCC Demand Gen",
+      "action": "Avoid penalizing internal teams or channels for macro contraction; shift near-term spend toward high-intent retention and expansion while tracking market indices.",
+      "recoverable_impact_bhd": null,
+      "expected_verification_metric": "leads_generated",
+      "expected_lag_days": 45
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 1,
+    "verified_record_ids": 1,
+    "total_metrics_checked": 4,
+    "verified_metrics": 4,
+    "violations": []
+  }
+}

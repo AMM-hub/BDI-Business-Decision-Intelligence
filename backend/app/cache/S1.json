@@ -1,0 +1,196 @@
+{
+  "scenario_id": "S1",
+  "entry_mode": "sales",
+  "trigger_question": "Why did Sales win rate and booked new ARR drop sharply in Mar-Apr 2026?",
+  "analysis_window": "2026-03-01 to 2026-04-30",
+  "baseline_window": "2025-09-01 to 2026-02-28",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in sales (2026-03-01 to 2026-04-30); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "sales",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "sales_execution_slow_followup",
+      "statement": "Sales execution deteriorated for REP-03, REP-04: lead first-response latency spiked and proposal-to-win conversion collapsed with elevated slow_follow_up losses despite unchanged upstream lead ICP (estimated recoverable ARR: BHD 663,220.12).",
+      "metric_citations": [
+        {
+          "metric_key": "sales::REP-03::median_first_response_hours",
+          "metric_id": "median_first_response_hours",
+          "scope_label": "REP-03",
+          "current_value": 26.55,
+          "baseline_value": 3.48,
+          "delta": 23.07,
+          "stat_test_value": 28.837,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "sales::REP-03::proposal_to_win_rate",
+          "metric_id": "proposal_to_win_rate",
+          "scope_label": "REP-03",
+          "current_value": 0.1795,
+          "baseline_value": 0.7288,
+          "delta": -0.5493,
+          "stat_test_value": -6.052,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "sales::REP-03::slow_follow_up_loss_share",
+          "metric_id": "slow_follow_up_loss_share",
+          "scope_label": "REP-03",
+          "current_value": 0.3621,
+          "baseline_value": 0.0973,
+          "delta": 0.2647,
+          "stat_test_value": 4.202,
+          "p_value": 2.6e-05
+        },
+        {
+          "metric_key": "sales::REP-04::median_first_response_hours",
+          "metric_id": "median_first_response_hours",
+          "scope_label": "REP-04",
+          "current_value": 29.22,
+          "baseline_value": 3.2825,
+          "delta": 25.9375,
+          "stat_test_value": 32.422,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "sales::REP-04::proposal_to_win_rate",
+          "metric_id": "proposal_to_win_rate",
+          "scope_label": "REP-04",
+          "current_value": 0.1458,
+          "baseline_value": 0.6897,
+          "delta": -0.5438,
+          "stat_test_value": -6.349,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "sales::REP-04::slow_follow_up_loss_share",
+          "metric_id": "slow_follow_up_loss_share",
+          "scope_label": "REP-04",
+          "current_value": 0.4848,
+          "baseline_value": 0.1271,
+          "delta": 0.3577,
+          "stat_test_value": 5.337,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "opportunities",
+          "ids": [
+            "OPP-003009",
+            "OPP-002950",
+            "OPP-003018",
+            "OPP-002924",
+            "OPP-002938",
+            "OPP-002986",
+            "OPP-002965",
+            "OPP-002960"
+          ],
+          "sample_count": 8
+        }
+      ],
+      "recoverable_impact_bhd": 663220.12
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "rep",
+      "entity_id": "REP-03",
+      "department_id": "sales",
+      "classification": "execution_gap",
+      "coaching_or_action_feedback": "REP-03 shows controllable execution lag: median response 3.47h -> 26.55h (assigned lead ICP remained healthy at 74.95). Enforce <4h first-response SLA routing and proposal-stage deal coaching.",
+      "recoverable_bhd": 306554.15,
+      "cited_record_ids": [
+        "OPP-003009",
+        "OPP-002950",
+        "OPP-003018",
+        "OPP-002924"
+      ]
+    },
+    {
+      "entity_type": "rep",
+      "entity_id": "REP-04",
+      "department_id": "sales",
+      "classification": "execution_gap",
+      "coaching_or_action_feedback": "REP-04 shows controllable execution lag: median response 3.42h -> 29.22h (assigned lead ICP remained healthy at 72.92). Enforce <4h first-response SLA routing and proposal-stage deal coaching.",
+      "recoverable_bhd": 356665.97,
+      "cited_record_ids": [
+        "OPP-002938",
+        "OPP-002986",
+        "OPP-002965",
+        "OPP-002960"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-03-01..2026-04-30",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in sales."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: BetaOps Introduces Multi-Year Enterprise Discounting in UAE",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['SA']); segment mismatch (signal=Enterprise, affected=['Mid-Market', 'SMB']); no significant CRM mention surge for COMP-BETA (10.6% -> 14.8%, p=0.724423)."
+    },
+    {
+      "hypothesis_tested": "Cross-department upstream/downstream lag attribution verified",
+      "signal_or_entity_ref": "entity_spine_trace",
+      "check_category": "lag_attribution",
+      "verdict": "upheld",
+      "evidence_reason": "Temporal precedence aligns across linked entity cohorts."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "sales",
+      "target_entity": "REP-03, REP-04",
+      "action": "Institute automated <4h lead response escalation and weekly proposal-stage deal reviews for Team-KSA.",
+      "recoverable_impact_bhd": 663220.12,
+      "expected_verification_metric": "median_first_response_hours",
+      "expected_lag_days": 30
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 8,
+    "verified_record_ids": 8,
+    "total_metrics_checked": 6,
+    "verified_metrics": 6,
+    "violations": []
+  }
+}

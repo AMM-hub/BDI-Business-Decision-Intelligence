@@ -1,0 +1,36 @@
+# Governed Metric Tree — Business Decision Intelligence (BDI)
+
+All KPI definitions, grain rules, practical thresholds, and directed cross-department lag edges are stored declaratively in [`config/metric_tree.yaml`](../config/metric_tree.yaml) and loaded by `backend/app/analytics/metrics_registry.py`.
+
+## Accounting Conventions
+
+- **Currency:** All monetary columns and KPIs are denominated strictly in **BHD**.
+- **Campaign Return Label:** `booked_new_arr_to_spend` is strictly labeled **Booked New ARR / Spend (non-recognized ROAS)**. It must never be reported as recognized-revenue ROAS.
+- **CAC Payback Gross Margin Assumption:** `cac_payback_months = campaign_cac_bhd / (avg_new_mrr_bhd * 0.78)`, explicitly documenting the **`0.78`** gross margin assumption.
+- **Cohort Maturity Rule:** `cohort_90d_retention`, `early_30d_churn_rate`, and `early_90d_churn_rate` restrict denominators strictly to subscriptions where `started_at <= data_end - horizon_days`.
+
+## Causal Lifecycle Spine & Lag Edges
+
+```mermaid
+flowchart LR
+    MD["market_demand_index"] -->|"0-14d"| LG["leads_generated"]
+    ICP["avg_icp_score"] -->|"0-14d"| MS["mql_to_sql_rate"]
+    MS -->|"7-35d"| AP["attributed_pipeline_bhd"]
+    AP -->|"20-90d"| NM["mrr_new_business"]
+    FR["median_first_response_hours"] -->|"10-45d"| PW["proposal_to_win_rate"]
+    PW -->|"0-30d"| BA["booked_new_arr"]
+    CP["competitor_mention_loss_share"] -->|"0-30d"| WR["overall_win_rate"]
+    OSLA["onboarding_sla_breach_rate"] -->|"0-14d"| CSAT["onboarding_csat"]
+    OSLA -->|"25-90d"| EC["early_90d_churn_rate"]
+    EC -->|"30-90d"| MC["mrr_churn"]
+```
+
+## Metric Groups
+
+| Group | Governed Metrics | Event / Source Table | Statistical Test |
+| --- | --- | --- | --- |
+| Financial Outcomes | `mrr_ending`, `mrr_new_business`, `mrr_churn`, `mrr_net_change`, `gross_revenue_retention`, `booked_new_arr` | `mrr_ledger`, `opportunities` | `yoy_robust_z` |
+| External Market | `market_demand_index`, `sector_search_index` | `market_daily_metrics` | `yoy_robust_z` / `seasonal_robust_z` |
+| Marketing | `spend_bhd`, `impressions`, `clicks`, `ctr`, `cpc_bhd`, `cpm_bhd`, `leads_generated`, `cpl_bhd`, `avg_icp_score`, `mql_to_sql_rate`, `cost_per_sql_bhd`, `attributed_pipeline_bhd`, `pipeline_to_spend`, `booked_new_arr_to_spend`, `campaign_cac_bhd`, `cac_payback_months`, `cohort_90d_retention` | `campaign_daily_metrics`, `leads`, `lead_stage_events`, `opportunities`, `subscriptions` | `yoy_robust_z` / `two_proportion_z` |
+| Sales | `median_first_response_hours`, `p90_first_response_hours`, `sql_to_opp_rate`, `demo_to_proposal_rate`, `proposal_to_win_rate`, `overall_win_rate`, `median_sales_cycle_days`, `avg_won_acv_bhd`, `competitor_mention_loss_share`, `slow_follow_up_loss_share` | `leads`, `opportunities`, `opportunity_stage_events` | `yoy_robust_z` / `two_proportion_z` |
+| Support & Onboarding | `ticket_volume`, `median_resolution_hours`, `p90_resolution_hours`, `sla_breach_rate`, `onboarding_sla_breach_rate`, `mean_csat`, `onboarding_csat`, `early_30d_churn_rate`, `early_90d_churn_rate`, `support_correlated_churn_lift` | `support_tickets`, `subscriptions` | `yoy_robust_z` / `two_proportion_z` |

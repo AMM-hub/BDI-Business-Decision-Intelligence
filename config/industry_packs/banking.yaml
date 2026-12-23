@@ -1,0 +1,23 @@
+pack_id: banking
+name: "GCC Commercial & Retail Banking"
+status: blueprint
+currency: BHD
+regions: ["BH", "SA", "AE"]
+segments: ["Retail", "SME", "Corporate"]
+entity_roles:
+  marketing_unit: "Digital & Branch Acquisition Channel"
+  sales_unit: "Relationship Banker / Branch Team"
+  support_unit: "Credit Operations & Client Servicing"
+  account_unit: "Banking Client / CIF"
+  revenue_unit: "Net Interest & Fee Income (BHD)"
+active_departments: []
+mapped_department_contracts:
+  - id: marketing
+    label: "Digital & Branch Acquisition"
+    kpis: ["cost_per_qualified_application", "application_to_kyc_rate", "booked_facility_value_to_spend"]
+  - id: sales
+    label: "Relationship Bankers & Credit Sales"
+    kpis: ["median_response_hours", "credit_proposal_to_approval_rate", "competitor_rate_loss_share"]
+  - id: support
+    label: "Client Servicing & Onboarding"
+    kpis: ["kyc_turnaround_hours", "sla_breach_rate", "early_90d_account_attrition"]

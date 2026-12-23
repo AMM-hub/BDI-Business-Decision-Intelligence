@@ -1,0 +1,23 @@
+pack_id: manufacturing
+name: "GCC Industrial & Manufacturing Distribution"
+status: blueprint
+currency: BHD
+regions: ["BH", "SA", "AE"]
+segments: ["Distributor", "Mid-Market Contractor", "Enterprise Plant"]
+entity_roles:
+  marketing_unit: "Trade Show, Catalog & Digital Demand"
+  sales_unit: "Regional Distributor / Dealer / Sales Engineer"
+  support_unit: "Fulfillment, Dispatch & Field Service"
+  account_unit: "Distributor / Industrial Buyer"
+  revenue_unit: "Booked Order Value / Gross Margin (BHD)"
+active_departments: []
+mapped_department_contracts:
+  - id: marketing
+    label: "Industrial Demand Generation"
+    kpis: ["rfq_cost_bhd", "rfq_qualification_rate", "pipeline_to_spend"]
+  - id: sales
+    label: "Distributors & Sales Engineers"
+    kpis: ["rfq_response_hours", "quote_to_po_rate", "competitor_price_loss_share"]
+  - id: support
+    label: "Fulfillment & Warranty Service"
+    kpis: ["on_time_dispatch_sla_breach", "warranty_resolution_hours", "repeat_order_retention_90d"]

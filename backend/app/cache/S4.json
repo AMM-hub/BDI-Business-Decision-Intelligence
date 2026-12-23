@@ -1,0 +1,193 @@
+{
+  "scenario_id": "S4",
+  "entry_mode": "outcome_first",
+  "trigger_question": "Why did Saudi Mid-Market win rate fall sharply in Q2 2026 despite healthy sales execution?",
+  "analysis_window": "2026-04-01 to 2026-06-30",
+  "baseline_window": "2025-10-01 to 2026-03-31",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in sales (2026-04-01 to 2026-06-30); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "sales",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "competitor_pricing_pressure",
+      "statement": "SA Mid-Market win rate dropped 44.9% -> 16.2% while competitor_pricing losses surged 8.3% -> 56.7%, corroborated by external pricing activity (estimated ARR at risk: BHD 650,749.54).",
+      "metric_citations": [
+        {
+          "metric_key": "sales::SA Mid-Market::overall_win_rate",
+          "metric_id": "overall_win_rate",
+          "scope_label": "SA Mid-Market",
+          "current_value": 0.162,
+          "baseline_value": 0.4486,
+          "delta": -0.2866,
+          "stat_test_value": -6.531,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "sales::SA Mid-Market::competitor_mention_loss_share",
+          "metric_id": "competitor_mention_loss_share",
+          "scope_label": "SA Mid-Market",
+          "current_value": 0.5667,
+          "baseline_value": 0.0829,
+          "delta": 0.4838,
+          "stat_test_value": 9.751,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "opportunities",
+          "ids": [
+            "OPP-003424",
+            "OPP-003360",
+            "OPP-003266",
+            "OPP-003337",
+            "OPP-003340",
+            "OPP-003372"
+          ],
+          "sample_count": 6
+        },
+        {
+          "table": "external_signals",
+          "ids": [
+            "SIG-2026-001"
+          ],
+          "sample_count": 1
+        }
+      ],
+      "recoverable_impact_bhd": 650749.54
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "rep",
+      "entity_id": "REP-03",
+      "department_id": "sales",
+      "classification": "external_competitor_drag",
+      "coaching_or_action_feedback": "REP-03 maintained normal lead response (3.48h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
+      "recoverable_bhd": 0.0,
+      "cited_record_ids": [
+        "OPP-003266",
+        "OPP-003337",
+        "OPP-003372",
+        "OPP-003406"
+      ]
+    },
+    {
+      "entity_type": "rep",
+      "entity_id": "REP-04",
+      "department_id": "sales",
+      "classification": "external_competitor_drag",
+      "coaching_or_action_feedback": "REP-04 maintained normal lead response (3.56h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
+      "recoverable_bhd": 0.0,
+      "cited_record_ids": [
+        "OPP-003424",
+        "OPP-003414",
+        "OPP-003340",
+        "OPP-003289"
+      ]
+    },
+    {
+      "entity_type": "rep",
+      "entity_id": "REP-05",
+      "department_id": "sales",
+      "classification": "external_competitor_drag",
+      "coaching_or_action_feedback": "REP-05 maintained normal lead response (3.55h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
+      "recoverable_bhd": 0.0,
+      "cited_record_ids": [
+        "OPP-003360",
+        "OPP-003387",
+        "OPP-003353",
+        "OPP-003331"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [
+    {
+      "competitor_id": "COMP-ALPHA",
+      "signal_id": "SIG-2026-001",
+      "affected_region": "SA",
+      "affected_segment": "Mid-Market",
+      "corroborated_loss_share": 0.5667,
+      "counter_strategy": "Deploy targeted SA Mid-Market pricing guardrails, refresh COMP-ALPHA competitive battlecards emphasizing implementation SLA and TCO, and introduce pre-approved multi-year discount authority exclusively for competitive mid-market deals.",
+      "owner_dept": "sales",
+      "verification_kpi": "overall_win_rate"
+    }
+  ],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-04-01..2026-06-30",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in sales."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: UAE Updates Small-Business E-Invoicing Readiness Timeline",
+      "signal_or_entity_ref": "SIG-2026-002",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: macro headline lacks corroborating cross-region demand index contraction (contracted_regions=0/3, lead_z=0.778)."
+    },
+    {
+      "hypothesis_tested": "External signal corroboration check: AlphaField GCC Launches 28% Price Cut on Saudi Mid-Market Bundle",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "upheld",
+      "evidence_reason": "Matches affected scope (SA / Mid-Market) and timing (2026-04-01); CRM lost-deal mentions for COMP-ALPHA surged from 11.4% to 58.7% (z=9.304)."
+    },
+    {
+      "hypothesis_tested": "Sales rep follow-up delays caused SA Mid-Market win-rate drop",
+      "signal_or_entity_ref": "rep_response_vs_competitor_pricing",
+      "check_category": "lag_attribution",
+      "verdict": "rejected",
+      "evidence_reason": "Team-KSA reps maintained normal response times (~3.5h); losses concentrated specifically in SA Mid-Market with surging COMP-ALPHA competitor_pricing mentions."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "sales",
+      "target_entity": "SA Mid-Market",
+      "action": "Activate competitive deal-desk guardrails against COMP-ALPHA pricing, update TCO battlecards, and track weekly win rate recovery.",
+      "recoverable_impact_bhd": 650749.54,
+      "expected_verification_metric": "overall_win_rate",
+      "expected_lag_days": 30
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 9,
+    "verified_record_ids": 9,
+    "total_metrics_checked": 2,
+    "verified_metrics": 2,
+    "violations": []
+  }
+}

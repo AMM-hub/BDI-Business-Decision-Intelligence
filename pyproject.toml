@@ -1,0 +1,10 @@
+[project]
+name = "bdi-platform"
+version = "1.0.0"
+description = "Business Decision Intelligence — Cross-department, evidence-grounded root-cause investigation platform."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

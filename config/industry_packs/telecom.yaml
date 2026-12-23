@@ -1,0 +1,23 @@
+pack_id: telecom
+name: "GCC Telecom & Enterprise Connectivity"
+status: blueprint
+currency: BHD
+regions: ["BH", "SA", "AE"]
+segments: ["Consumer", "SME", "Enterprise"]
+entity_roles:
+  marketing_unit: "Paid, Retail & Partner Campaign"
+  sales_unit: "Dealer / Retail Store / Account Rep"
+  support_unit: "Provisioning, Network & Care"
+  account_unit: "Subscriber / Corporate Contract"
+  revenue_unit: "ARPU / Net Subscriber MRR (BHD)"
+active_departments: []
+mapped_department_contracts:
+  - id: marketing
+    label: "Subscriber Acquisition Channels"
+    kpis: ["cost_per_gross_add", "lead_quality_score", "activation_rate"]
+  - id: sales
+    label: "Dealers & Enterprise Sales"
+    kpis: ["dealer_activation_conversion", "quote_to_order_rate", "competitor_bundle_loss_share"]
+  - id: support
+    label: "Provisioning & Customer Care"
+    kpis: ["installation_sla_breach_rate", "mean_csat", "early_90d_line_churn_rate"]
