@@ -31,7 +31,9 @@ def load_scenario(
     with conn.transaction():
         with conn.cursor() as cur:
             if replace:
-                cur.execute("DELETE FROM scenarios WHERE scenario_id = %s", (scenario_id,))
+                # Delete bottom-up in reverse topological FK order to avoid slow row-by-row cascades.
+                for tbl in reversed(TABLE_ORDER):
+                    cur.execute(f"DELETE FROM {tbl} WHERE scenario_id = %s", (scenario_id,))
 
             for table in TABLE_ORDER:
                 csv_path = scenario_dir / f"{table}.csv"
@@ -63,7 +65,7 @@ def main() -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="Load BDI scenario CSVs into PostgreSQL.")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--all", action="store_true", help="Load BASELINE and S1-S6")
+    group.add_argument("--all", action="store_true", help="Load BASELINE and S1-S9")
     group.add_argument("--scenario", type=str, help="Load a single scenario_id")
     parser.add_argument("--replace", action="store_true", help="Delete existing rows for target scenario_id before loading")
     parser.add_argument("--data-dir", type=Path, default=GENERATED_ROOT, help="Generated data root")
@@ -75,11 +77,21 @@ def main() -> None:
 
     targets = list(DEFAULT_SCENARIO_IDS) if args.all else [args.scenario]
     with psycopg.connect(args.database_url) as conn:
+        if args.all and args.replace:
+            # Fast single-shot wipe of scenario tables; persistent governance tables do not FK scenarios.
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("TRUNCATE TABLE scenarios CASCADE")
+            per_scenario_replace = False
+        else:
+            per_scenario_replace = args.replace
+
         for sid in targets:
-            counts = load_scenario(conn, args.data_dir / sid, sid, replace=args.replace)
+            counts = load_scenario(conn, args.data_dir / sid, sid, replace=per_scenario_replace)
             print(
                 f"Loaded {sid:8s} | leads={counts['leads']:5d} opps={counts['opportunities']:5d} "
-                f"subs={counts['subscriptions']:4d} tickets={counts['support_tickets']:5d} "
+                f"subs={counts['subscriptions']:4d} inv={counts['finance_invoices']:5d} "
+                f"del={counts['service_deliveries']:4d} cap={counts['team_capacity_monthly']:3d} "
                 f"ledger={counts['mrr_ledger']:5d} signals={counts['external_signals']:2d}"
             )
 

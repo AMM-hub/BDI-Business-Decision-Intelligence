@@ -640,6 +640,261 @@ metrics:
     higher_is_better: false
     typical_lag_days_to_mrr: 60
 
+  # Finance & Margin
+  - metric_id: avg_discount_pct
+    display_name: Average Invoice Discount (%)
+    department_id: finance
+    formula_description: "AVG(finance_invoices.discount_pct)"
+    numerator: "sum_discount_pct"
+    denominator: "invoice_count"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 5.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 15
+
+  - metric_id: gross_margin_pct
+    display_name: Invoice Gross Margin (%)
+    department_id: finance
+    formula_description: "((SUM(recognized_revenue_bhd) - SUM(cogs_bhd)) / NULLIF(SUM(recognized_revenue_bhd), 0)) * 100"
+    numerator: "gross_profit_bhd * 100"
+    denominator: "recognized_revenue_bhd"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 3.5
+    min_rel_delta: 0.04
+    higher_is_better: true
+    typical_lag_days_to_mrr: 15
+
+  - metric_id: recognized_revenue_bhd
+    display_name: Recognized Revenue (BHD)
+    department_id: finance
+    formula_description: "SUM(finance_invoices.recognized_revenue_bhd)"
+    numerator: "recognized_revenue_bhd"
+    denominator: "1"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 5000.0
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: bookings_to_recognized_ratio
+    display_name: Net Billed / List Billing Ratio
+    department_id: finance
+    formula_description: "SUM(net_billed_bhd) / NULLIF(SUM(list_amount_bhd), 0)"
+    numerator: "net_billed_bhd"
+    denominator: "list_amount_bhd"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.05
+    min_rel_delta: 0.05
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  - metric_id: dso_days
+    display_name: Days Sales Outstanding (DSO)
+    department_id: finance
+    formula_description: "AVG(finance_invoices.days_to_pay) for paid invoices"
+    numerator: "sum_days_to_pay"
+    denominator: "paid_invoice_count"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 10.0
+    min_rel_delta: 0.30
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: ar_overdue_60d_pct
+    display_name: AR Overdue 60+ Days Rate
+    department_id: finance
+    formula_description: "COUNT(ar_status = 'overdue_60d_plus') / NULLIF(COUNT(*), 0)"
+    numerator: "overdue_60d_invoices"
+    denominator: "invoice_count"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.12
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: gross_profit_bhd
+    display_name: Gross Profit (BHD)
+    department_id: finance
+    formula_description: "SUM(recognized_revenue_bhd - cogs_bhd)"
+    numerator: "gross_profit_bhd"
+    denominator: "1"
+    grain: "region_segment"
+    date_basis: "finance_invoices.issued_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 5000.0
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 0
+
+  # Operations & Fulfillment
+  - metric_id: delivery_volume
+    display_name: Service Delivery Volume
+    department_id: operations
+    formula_description: "COUNT(service_deliveries.delivery_id)"
+    numerator: "delivery_count"
+    denominator: "1"
+    grain: "region"
+    date_basis: "service_deliveries.ordered_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 10.0
+    min_rel_delta: 0.20
+    higher_is_better: true
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: median_fulfillment_days
+    display_name: Median Fulfillment Time (Days)
+    department_id: operations
+    formula_description: "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY fulfillment_days)"
+    numerator: "median_fulfillment_days"
+    denominator: "1"
+    grain: "region"
+    date_basis: "service_deliveries.ordered_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 2.5
+    min_rel_delta: 0.35
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: p90_fulfillment_days
+    display_name: P90 Fulfillment Time (Days)
+    department_id: operations
+    formula_description: "PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY fulfillment_days)"
+    numerator: "p90_fulfillment_days"
+    denominator: "1"
+    grain: "region"
+    date_basis: "service_deliveries.ordered_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 4.0
+    min_rel_delta: 0.35
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: on_time_delivery_rate
+    display_name: On-Time Delivery Rate
+    department_id: operations
+    formula_description: "COUNT(on_time = true) / NULLIF(COUNT(*), 0)"
+    numerator: "on_time_deliveries"
+    denominator: "delivery_count"
+    grain: "region"
+    date_basis: "service_deliveries.ordered_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: stockout_or_delay_rate
+    display_name: Stockout / Delivery Delay Rate
+    department_id: operations
+    formula_description: "COUNT(on_time = false) / NULLIF(COUNT(*), 0)"
+    numerator: "delayed_deliveries"
+    denominator: "delivery_count"
+    grain: "region"
+    date_basis: "service_deliveries.ordered_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: delayed_delivery_early_churn_rate
+    display_name: Delayed-Delivery 90d Churn Rate
+    department_id: operations
+    formula_description: "churned_within_90d_delayed / NULLIF(matured_90d_delayed_subscriptions, 0)"
+    numerator: "delayed_churned_90d_subs"
+    denominator: "delayed_matured_90d_subs"
+    grain: "region"
+    date_basis: "subscriptions.started_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.10
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 60
+
+  # HR & Workforce Capacity (strictly team/desk-level)
+  - metric_id: vacancy_rate
+    display_name: Desk Vacancy Rate
+    department_id: hr_capacity
+    formula_description: "SUM(open_vacancies) / NULLIF(SUM(planned_headcount), 0)"
+    numerator: "open_vacancies"
+    denominator: "planned_headcount"
+    grain: "team_month"
+    date_basis: "team_capacity_monthly.month_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.12
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: workload_to_capacity_ratio
+    display_name: Workload / Capacity Ratio
+    department_id: hr_capacity
+    formula_description: "SUM(monthly_workload_units) / NULLIF(SUM(monthly_capacity_units), 0)"
+    numerator: "monthly_workload_units"
+    denominator: "monthly_capacity_units"
+    grain: "team_month"
+    date_basis: "team_capacity_monthly.month_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.18
+    min_rel_delta: 0.18
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: avg_ramp_months
+    display_name: Average Desk Ramp Time (Months)
+    department_id: hr_capacity
+    formula_description: "AVG(team_capacity_monthly.avg_ramp_months)"
+    numerator: "sum_ramp_months"
+    denominator: "team_months"
+    grain: "team_month"
+    date_basis: "team_capacity_monthly.month_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.8
+    min_rel_delta: 0.25
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: team_attrition_rate
+    display_name: Team Attrition Rate
+    department_id: hr_capacity
+    formula_description: "SUM(team_attrition_events) / NULLIF(SUM(planned_headcount), 0)"
+    numerator: "team_attrition_events"
+    denominator: "planned_headcount"
+    grain: "team_month"
+    date_basis: "team_capacity_monthly.month_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.08
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: active_vs_planned_headcount_ratio
+    display_name: Active / Planned Headcount Ratio
+    department_id: hr_capacity
+    formula_description: "SUM(active_headcount) / NULLIF(SUM(planned_headcount), 0)"
+    numerator: "active_headcount"
+    denominator: "planned_headcount"
+    grain: "team_month"
+    date_basis: "team_capacity_monthly.month_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 0.12
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 30
+
 lag_edges:
   - from_metric: market_demand_index
     to_metric: leads_generated
@@ -691,3 +946,38 @@ lag_edges:
     lag_min_days: 30
     lag_max_days: 90
     description: "Early cohort churn hits the MRR ledger as recurring attrition."
+  - from_metric: avg_discount_pct
+    to_metric: gross_margin_pct
+    lag_min_days: 0
+    lag_max_days: 15
+    description: "Excessive invoice discounting immediately compresses realized gross margin percentage."
+  - from_metric: dso_days
+    to_metric: ar_overdue_60d_pct
+    lag_min_days: 30
+    lag_max_days: 60
+    description: "Slower invoice collection cycles push enterprise receivables into 60+ day overdue buckets."
+  - from_metric: stockout_or_delay_rate
+    to_metric: median_fulfillment_days
+    lag_min_days: 0
+    lag_max_days: 14
+    description: "Hardware stockouts and dispatch backlogs lengthen median delivery cycle times."
+  - from_metric: median_fulfillment_days
+    to_metric: delayed_delivery_early_churn_rate
+    lag_min_days: 15
+    lag_max_days: 60
+    description: "Extended fulfillment delays trigger technical escalations and 90-day customer churn."
+  - from_metric: delayed_delivery_early_churn_rate
+    to_metric: mrr_churn
+    lag_min_days: 30
+    lag_max_days: 90
+    description: "Fulfillment-driven early cancellations surface as recurring churn in the MRR ledger."
+  - from_metric: vacancy_rate
+    to_metric: workload_to_capacity_ratio
+    lag_min_days: 0
+    lag_max_days: 30
+    description: "Open desk vacancies concentrate workload across active staff and inflate utilization."
+  - from_metric: workload_to_capacity_ratio
+    to_metric: median_first_response_hours
+    lag_min_days: 0
+    lag_max_days: 30
+    description: "Overloaded regional desks lengthen response times uniformly across team members."

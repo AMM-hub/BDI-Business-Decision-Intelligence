@@ -174,6 +174,27 @@ def _build_follow_ups(bundle: DeterministicEvidenceBundle, topic: str) -> list[s
             "Why was the Saudi Enterprise promo signal rejected?",
             "What should leadership do during a broad macro demand contraction?",
         ]
+    elif sid == "S7":
+        pool = [
+            "Which region/segment drove invoice discount erosion and margin loss?",
+            "Show SA Enterprise DSO and 60+ day overdue AR exposure",
+            "Why was the Bahrain SMB promo signal rejected?",
+            "Draft a CFO margin-recovery and collections action plan",
+        ]
+    elif sid == "S8":
+        pool = [
+            "Show Saudi delivery delays vs. on-time fulfillment SLA",
+            "How strongly did fulfillment delays drive 90-day early churn?",
+            "Why was the UAE ERP feature-launch signal rejected?",
+            "Draft an operations replenishment and retention recovery plan",
+        ]
+    elif sid == "S9":
+        pool = [
+            "Which regional desks show vacancy and workload-to-capacity deficits?",
+            "Why were active Team-KSA reps shielded from individual execution blame?",
+            "Why was the UAE interest-rate headline rejected?",
+            "Draft a capacity backfill and cross-desk load-balancing plan",
+        ]
     else:
         pool = [
             "Why is Summer 2026 classified as normal seasonality instead of an incident?",
@@ -594,6 +615,136 @@ def _answer_actions(
     return "\n".join(lines), tier, metrics, refs
 
 
+def _answer_finance(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    fin = bundle.department_diagnostics.get("finance")
+    if not fin:
+        return "Finance diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = fin.summary_kpis
+    lines = [
+        f"**Finance, Margin & AR Summary (`{bundle.scenario_id}` — Status: `{fin.health_status.upper()}`):**",
+        f"- **Recognized Revenue:** {_fmt_bhd(kpis.get('recognized_revenue_bhd'))} | **Gross Profit:** {_fmt_bhd(kpis.get('gross_profit_bhd'))} | **Gross Margin:** {kpis.get('gross_margin_pct')}%",
+        f"- **Avg Discount:** {kpis.get('avg_discount_pct')}% | **DSO:** {kpis.get('dso_days')}d | **AR Overdue 60d+:** {_fmt_pct(kpis.get('ar_overdue_60d_pct'))} ({_fmt_bhd(kpis.get('overdue_60d_bhd'))})",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if fin.bottlenecks else "diagnostic_context"
+    if fin.bottlenecks:
+        lines.append("")
+        lines.append("**Detected Finance & Working-Capital Bottlenecks:**")
+        for bn in fin.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+            if bn.evidence_ids:
+                refs.append(CaseChatRecordRef(table="finance_invoices", ids=bn.evidence_ids[:6]))
+        for f in fin.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.2f}",
+                    baseline=f"{st.baseline_value:.2f}",
+                    delta=f"{st.delta:+.2f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Discounting, realized gross margin, DSO, and AR aging stayed within baseline control bands.")
+        metrics.append(
+            CaseChatMetric(
+                label="Gross Margin %",
+                current=f"{kpis.get('gross_margin_pct')}%",
+                baseline="78.0%",
+                delta="—",
+                stat=None,
+            )
+        )
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
+def _answer_operations(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    ops = bundle.department_diagnostics.get("operations")
+    if not ops:
+        return "Operations diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = ops.summary_kpis
+    lines = [
+        f"**Operations & Fulfillment Summary (`{bundle.scenario_id}` — Status: `{ops.health_status.upper()}`):**",
+        f"- **Deliveries:** {kpis.get('delivery_volume')} | **On-Time Rate:** {_fmt_pct(kpis.get('on_time_delivery_rate'))} | **Delay Rate:** {_fmt_pct(kpis.get('stockout_or_delay_rate'))}",
+        f"- **Median Fulfillment Cycle:** {kpis.get('median_fulfillment_days')}d | **Delayed-Cohort 90d Churn:** {_fmt_pct(kpis.get('delayed_delivery_early_churn_rate'))}",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if ops.bottlenecks else "diagnostic_context"
+    if ops.bottlenecks:
+        lines.append("")
+        lines.append("**Fulfillment Bottlenecks Linked to Downstream Churn:**")
+        for bn in ops.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+        del_ids = ops.sample_evidence.get("service_deliveries", [])[:6]
+        sub_ids = ops.sample_evidence.get("subscriptions", [])[:6]
+        if del_ids:
+            refs.append(CaseChatRecordRef(table="service_deliveries", ids=del_ids))
+        if sub_ids:
+            refs.append(CaseChatRecordRef(table="subscriptions", ids=sub_ids))
+        for f in ops.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.3f}",
+                    baseline=f"{st.baseline_value:.3f}",
+                    delta=f"{st.delta:+.3f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Regional delivery SLAs and fulfillment cycle times remained within historical baselines.")
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
+def _answer_hr_capacity(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    hr = bundle.department_diagnostics.get("hr_capacity")
+    if not hr:
+        return "HR Workforce Capacity diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = hr.summary_kpis
+    lines = [
+        f"**HR & Workforce Capacity Summary (`{bundle.scenario_id}` — Status: `{hr.health_status.upper()}`):**",
+        f"- **Vacancy Rate:** {_fmt_pct(kpis.get('vacancy_rate'))} | **Active/Planned Ratio:** {_fmt_pct(kpis.get('active_vs_planned_headcount_ratio'))} | **Workload/Capacity:** {kpis.get('workload_to_capacity_ratio')}x",
+        "- *Governance:* Strictly aggregate regional desk/team metrics — zero individual employee surveillance.",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if hr.bottlenecks else "diagnostic_context"
+    if hr.bottlenecks:
+        lines.append("")
+        lines.append("**Understaffed Regional Desks:**")
+        for bn in hr.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+            if bn.evidence_ids:
+                refs.append(CaseChatRecordRef(table="team_capacity_monthly", ids=bn.evidence_ids[:4]))
+        for f in hr.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.3f}",
+                    baseline=f"{st.baseline_value:.3f}",
+                    delta=f"{st.delta:+.3f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Desk vacancies and utilization stayed balanced across all GCC teams.")
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
 def _answer_overview(
     bundle: DeterministicEvidenceBundle,
     brief: dict[str, Any],
@@ -720,6 +871,15 @@ def answer_case_question(
     elif any(k in ql for k in ("marketing", "campaign", "cam-02", "linkedin", "spend", "click", "icp", "mql", "sql", "cac", "roas", "payback", "channel", "lag")):
         answer, tier, metrics, refs = _answer_marketing(bundle)
         topic = "marketing"
+    elif any(k in ql for k in ("finance", "margin", "discount", "invoice", "dso", "overdue", "receivable", "ar ", "gross profit", "recognized")):
+        answer, tier, metrics, refs = _answer_finance(bundle)
+        topic = "finance"
+    elif any(k in ql for k in ("operation", "fulfillment", "delivery", "deliveries", "stockout", "dispatch", "backlog", "on-time", "hardware")):
+        answer, tier, metrics, refs = _answer_operations(bundle)
+        topic = "operations"
+    elif any(k in ql for k in ("hr", "headcount", "vacancy", "vacancies", "capacity", "staff", "hiring", "ramp", "utilization", "workload")):
+        answer, tier, metrics, refs = _answer_hr_capacity(bundle)
+        topic = "hr_capacity"
     elif any(k in ql for k in ("support", "onboard", "ticket", "sla", "csat", "churn", "retention", "grr")):
         answer, tier, metrics, refs = _answer_support(bundle)
         topic = "support"
@@ -729,6 +889,15 @@ def answer_case_question(
     elif scope == "competitors":
         answer, tier, metrics, refs = _answer_external_signals(bundle, brief)
         topic = "signal"
+    elif scope == "finance":
+        answer, tier, metrics, refs = _answer_finance(bundle)
+        topic = "finance"
+    elif scope == "operations":
+        answer, tier, metrics, refs = _answer_operations(bundle)
+        topic = "operations"
+    elif scope == "hr_capacity":
+        answer, tier, metrics, refs = _answer_hr_capacity(bundle)
+        topic = "hr_capacity"
     elif scope == "sales":
         answer, tier, metrics, refs = _answer_sales(bundle)
         topic = "sales"

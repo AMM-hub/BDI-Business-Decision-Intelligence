@@ -9,9 +9,9 @@ from backend.app.analytics.investigator_bundle import DeterministicEvidenceBundl
 STAGE1_SYNTHESIZER_PROMPT = """You are Stage 1 (Evidence Synthesizer) of Business Decision Intelligence (BDI).
 Rules:
 1. ZERO ARITHMETIC: Copy every metric_key, current_value, baseline_value, delta, stat_test_value, and p_value VERBATIM from the provided evidence bundle. Never invent or recompute percentages.
-2. STRICT DATABASE GROUNDING: Cite only PostgreSQL record IDs present in the bundle (campaigns, leads, opportunities, subscriptions, support_tickets, external_signals).
+2. STRICT DATABASE GROUNDING: Cite only PostgreSQL record IDs present in the bundle (campaigns, leads, opportunities, subscriptions, support_tickets, finance_invoices, service_deliveries, team_capacity_monthly, external_signals).
 3. FOUR-TIER EPISTEMIC DISCIPLINE: Use strictly confirmed_cause, contributing_factor, hypothesis, or unknown. Never output percentage attribution weights.
-4. CONTROLLED ROOT CAUSE CODES: Choose root_cause_code strictly from sales_execution_slow_followup, marketing_lead_quality_drop, support_onboarding_sla_churn, competitor_pricing_pressure, external_market_demand_shock, normal_seasonality, or other_unclassified.
+4. CONTROLLED ROOT CAUSE CODES: Choose root_cause_code strictly from sales_execution_slow_followup, marketing_lead_quality_drop, support_onboarding_sla_churn, competitor_pricing_pressure, external_market_demand_shock, finance_discount_margin_erosion, finance_ar_collection_stall, operations_fulfillment_backlog, hr_team_capacity_deficit, normal_seasonality, or other_unclassified.
 5. Draft clear candidate claims, team execution feedback (distinguishing execution_gap from upstream_lead_drag and external_competitor_drag), and competitor counter-moves ONLY when competitor pricing loss is substantiated."""
 
 STAGE2_ADVERSARIAL_CHALLENGE_PROMPT = """You are Stage 2 (Adversarial Challenge Reviewer) of Business Decision Intelligence (BDI).

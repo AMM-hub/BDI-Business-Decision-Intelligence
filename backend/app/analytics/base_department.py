@@ -50,6 +50,10 @@ class EntityBottleneck(BaseModel):
         "external_competitor_drag",
         "media_quality_divergence",
         "onboarding_sla_breakdown",
+        "discount_margin_erosion",
+        "ar_collection_stall",
+        "fulfillment_backlog_delay",
+        "team_capacity_deficit",
         "healthy",
     ]
     summary: str

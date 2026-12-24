@@ -12,26 +12,37 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
+from backend.app.actions_engine import create_action, list_actions, update_action, verify_action_impact
 from backend.app.ai.case_chat import answer_case_question
 from backend.app.ai.llm_client import LLMConfig
 from backend.app.ai.pipeline import run_investigation_pipeline
+from backend.app.alerts_engine import (
+    acknowledge_alert_event,
+    list_alert_events,
+    list_alert_rules,
+    scan_alerts,
+    update_alert_rule,
+)
 from backend.app.analytics.cohort_tracer import trace_cohorts
 from backend.app.analytics.db import ALLOWED_EVIDENCE_TABLES, fetch_all, fetch_evidence_rows, fetch_one, get_conn
 from backend.app.analytics.departments import create_default_registry
 from backend.app.analytics.investigator_bundle import DeterministicEvidenceBundle, build_evidence_bundle
 from backend.app.analytics.metrics_registry import load_industry_packs, load_metric_registry
 from backend.app.connectors.live_signals import is_live_signals_enabled, sync_live_signals_for_scenario
+from backend.app.governance import list_audit_log, list_roles, log_audit_event, normalize_role
+from backend.app.simulator import run_simulation
+from backend.app.uploader import get_csv_template, ingest_csv_upload, list_uploadable_tables, validate_csv_upload
 
 router = APIRouter(prefix="/api")
 
 CACHE_DIR = Path("backend/app/cache")
 BENCHMARK_PATH = Path("eval/results/latest_benchmark.json")
 
-# All 14 operational PostgreSQL schema tables (allowlisted for health telemetry).
+# All 17 operational PostgreSQL scenario tables (allowlisted for health telemetry).
 OPERATIONAL_TABLES: tuple[str, ...] = (
     "scenarios",
     "competitors",
@@ -47,7 +58,12 @@ OPERATIONAL_TABLES: tuple[str, ...] = (
     "market_daily_metrics",
     "mrr_ledger",
     "external_signals",
+    "finance_invoices",
+    "service_deliveries",
+    "team_capacity_monthly",
 )
+
+GOVERNANCE_TABLES: tuple[str, ...] = ("action_items", "alert_rules", "alert_events", "audit_log")
 
 
 class CompetitorWatchUpdate(BaseModel):
@@ -370,9 +386,21 @@ def _render_executive_brief_markdown(
 
 
 @router.get("/scenarios/{scenario_id}/overview")
-def scenario_overview(scenario_id: str) -> dict[str, Any]:
+def scenario_overview(
+    scenario_id: str,
+    analysis_start: date | None = Query(default=None),
+    analysis_end: date | None = Query(default=None),
+    baseline_start: date | None = Query(default=None),
+    baseline_end: date | None = Query(default=None),
+) -> dict[str, Any]:
     try:
-        bundle = build_evidence_bundle(scenario_id)
+        bundle = build_evidence_bundle(
+            scenario_id,
+            analysis_start=analysis_start,
+            analysis_end=analysis_end,
+            baseline_start=baseline_start,
+            baseline_end=baseline_end,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
@@ -445,6 +473,13 @@ def scenario_data_health(scenario_id: str) -> dict[str, Any]:
             (scenario_id,),
         )
 
+        gov_union = " UNION ALL ".join(
+            f"SELECT '{tbl}' AS table_name, COUNT(*)::bigint AS row_count FROM {tbl}"
+            for tbl in GOVERNANCE_TABLES
+        )
+        gov_rows = fetch_all(conn, gov_union)
+        governance_counts = {str(r["table_name"]): int(r["row_count"]) for r in gov_rows}
+
     sub_active_mrr = float(sub_row["active_mrr"]) if sub_row and sub_row["active_mrr"] is not None else 0.0
     ledger_net_mrr = float(ledger_row["net_mrr"]) if ledger_row and ledger_row["net_mrr"] is not None else 0.0
     variance = round(abs(ledger_net_mrr - sub_active_mrr), 2)
@@ -462,6 +497,7 @@ def scenario_data_health(scenario_id: str) -> dict[str, Any]:
         "timezone": "Asia/Bahrain",
         "currency": str(sc["currency"]).strip(),
         "table_counts": table_counts,
+        "governance_counts": governance_counts,
         "total_rows": sum(table_counts.values()),
         "mrr_ledger_variance_bhd": variance,
         "mrr_reconciled": variance <= 0.05,
@@ -569,9 +605,14 @@ def get_cached_investigation(scenario_id: str) -> dict[str, Any]:
     with get_conn() as conn:
         _require_scenario(conn, scenario_id)
     cache_path = CACHE_DIR / f"{scenario_id}.json"
-    if not cache_path.exists():
-        raise HTTPException(status_code=404, detail=f"No cached investigation brief for '{scenario_id}'.")
-    return json.loads(cache_path.read_text(encoding="utf-8"))
+    if cache_path.exists():
+        return json.loads(cache_path.read_text(encoding="utf-8"))
+    # Live deterministic fallback for newly uploaded workspaces (e.g., LIVE_*).
+    brief, _ = run_investigation_pipeline(
+        scenario_id,
+        llm_config=LLMConfig(provider="offline_deterministic"),
+    )
+    return brief.model_dump(mode="json")
 
 
 @router.post("/scenarios/{scenario_id}/investigate")
@@ -663,3 +704,237 @@ def get_benchmark_results() -> dict[str, Any]:
     if not BENCHMARK_PATH.exists():
         raise HTTPException(status_code=404, detail="Benchmark scorecard not generated yet.")
     return json.loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------------------
+# V2 Manager Command Center: RBAC, Action Tracker, Simulator, CSV Upload, Alerts & Audit
+# ---------------------------------------------------------------------------
+
+
+class ActionCreateRequest(BaseModel):
+    scenario_id: str
+    claim_id: str | None = None
+    title: str
+    description: str | None = None
+    owner_dept: str = "sales"
+    owner_role: str | None = None
+    target_entity: str = "Company"
+    priority: str = "high"
+    status: str = "open"
+    due_date: date | None = None
+    target_metric_id: str | None = None
+    baseline_metric_value: float | None = None
+    target_metric_value: float | None = None
+    estimated_impact_bhd: float | None = None
+
+
+class ActionUpdateRequest(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    priority: str | None = None
+    status: str | None = None
+    due_date: date | None = None
+    owner_role: str | None = None
+    target_metric_id: str | None = None
+    target_metric_value: float | None = None
+
+
+class SimulationRequest(BaseModel):
+    sim_type: str = "pricing_discount"
+    params: dict[str, Any] = {}
+
+
+class CsvValidateRequest(BaseModel):
+    table: str
+    csv_text: str
+    workspace_id: str | None = None
+
+
+class CsvIngestRequest(BaseModel):
+    table: str
+    csv_text: str
+    workspace_id: str
+    workspace_name: str = ""
+    analysis_start: date | None = None
+    analysis_end: date | None = None
+
+
+class AlertRuleUpdateRequest(BaseModel):
+    threshold_value: float | None = None
+    operator: str | None = None
+    channel: str | None = None
+    recipient_role: str | None = None
+    enabled: bool | None = None
+
+
+class AlertScanRequest(BaseModel):
+    scenario_id: str = "S7"
+
+
+@router.get("/roles")
+def get_roles() -> dict[str, Any]:
+    return {"roles": list_roles()}
+
+
+@router.get("/actions")
+def api_list_actions(
+    scenario_id: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        items = list_actions(conn, scenario_id=scenario_id, status=status)
+    return {"actions": items}
+
+
+@router.post("/actions")
+def api_create_action(
+    body: ActionCreateRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, body.scenario_id)
+        item = create_action(conn, body.model_dump(mode="json"), actor_role=x_bdi_role)
+        conn.commit()
+    return {"action": item}
+
+
+@router.patch("/actions/{action_id}")
+def api_update_action(
+    action_id: str,
+    body: ActionUpdateRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        item = update_action(conn, action_id, body.model_dump(mode="json", exclude_none=True), actor_role=x_bdi_role)
+        conn.commit()
+    return {"action": item}
+
+
+@router.post("/actions/{action_id}/verify")
+def api_verify_action(
+    action_id: str,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        item = verify_action_impact(conn, action_id, actor_role=x_bdi_role)
+        conn.commit()
+    return {"action": item}
+
+
+@router.post("/scenarios/{scenario_id}/simulate")
+def api_simulate_scenario(
+    scenario_id: str,
+    body: SimulationRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+        result = run_simulation(scenario_id, body.sim_type, body.params)
+        log_audit_event(
+            conn,
+            actor_role=normalize_role(x_bdi_role),
+            action_type="run_simulation",
+            scenario_id=scenario_id,
+            resource_ref=body.sim_type,
+            details=body.params,
+        )
+        conn.commit()
+    return result
+
+
+@router.get("/upload/tables")
+def api_upload_tables() -> dict[str, Any]:
+    return {"tables": list_uploadable_tables()}
+
+
+@router.get("/upload/template/{table}", response_class=PlainTextResponse)
+def api_upload_template(table: str) -> PlainTextResponse:
+    with get_conn() as conn:
+        csv_body = get_csv_template(conn, table)
+    return PlainTextResponse(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="bdi_template_{table}.csv"'},
+    )
+
+
+@router.post("/upload/validate")
+def api_upload_validate(body: CsvValidateRequest) -> dict[str, Any]:
+    with get_conn() as conn:
+        return validate_csv_upload(conn, body.table, body.csv_text, workspace_id=body.workspace_id)
+
+
+@router.post("/upload/ingest")
+def api_upload_ingest(
+    body: CsvIngestRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        res = ingest_csv_upload(
+            conn,
+            body.table,
+            body.csv_text,
+            body.workspace_id,
+            body.workspace_name,
+            analysis_start=body.analysis_start,
+            analysis_end=body.analysis_end,
+            actor_role=x_bdi_role,
+        )
+        conn.commit()
+    return res
+
+
+@router.get("/alerts/rules")
+def api_list_alert_rules() -> dict[str, Any]:
+    with get_conn() as conn:
+        return {"rules": list_alert_rules(conn)}
+
+
+@router.patch("/alerts/rules/{rule_id}")
+def api_update_alert_rule(
+    rule_id: str,
+    body: AlertRuleUpdateRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        rule = update_alert_rule(conn, rule_id, body.model_dump(mode="json", exclude_none=True), actor_role=x_bdi_role)
+        conn.commit()
+    return {"rule": rule}
+
+
+@router.post("/alerts/scan")
+def api_scan_alerts(
+    body: AlertScanRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, body.scenario_id)
+        res = scan_alerts(conn, body.scenario_id, actor_role=x_bdi_role)
+        conn.commit()
+    return res
+
+
+@router.get("/alerts/events")
+def api_list_alert_events(
+    scenario_id: str | None = Query(default=None),
+    limit: int = Query(default=50),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        return {"events": list_alert_events(conn, scenario_id=scenario_id, limit=limit)}
+
+
+@router.patch("/alerts/events/{event_id}/ack")
+def api_ack_alert_event(
+    event_id: str,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        ev = acknowledge_alert_event(conn, event_id, actor_role=x_bdi_role)
+        conn.commit()
+    return {"event": ev}
+
+
+@router.get("/audit-log")
+def api_audit_log(limit: int = Query(default=80)) -> dict[str, Any]:
+    with get_conn() as conn:
+        return {"entries": list_audit_log(conn, limit=limit)}

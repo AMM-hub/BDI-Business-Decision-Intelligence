@@ -19,12 +19,14 @@ def test_health_and_dynamic_metadata_endpoints(client: TestClient) -> None:
     assert h.status_code == 200
     body = h.json()
     assert body["database"] == "connected"
-    assert set(["BASELINE", "S1", "S2", "S3", "S4", "S5", "S6"]).issubset(body["loaded_scenarios"])
-    assert body["registered_departments"] == ["marketing", "sales", "support"]
+    assert set(["BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]).issubset(body["loaded_scenarios"])
+    assert body["registered_departments"] == ["marketing", "sales", "support", "finance", "operations", "hr_capacity"]
 
     depts = client.get("/api/departments")
     assert depts.status_code == 200
-    assert [d["department_id"] for d in depts.json()["departments"]] == ["marketing", "sales", "support"]
+    assert [d["department_id"] for d in depts.json()["departments"]] == [
+        "marketing", "sales", "support", "finance", "operations", "hr_capacity"
+    ]
 
     packs = client.get("/api/industry-packs")
     assert packs.status_code == 200
@@ -35,7 +37,8 @@ def test_scenarios_endpoint_excludes_ground_truth(client: TestClient) -> None:
     res = client.get("/api/scenarios")
     assert res.status_code == 200
     scenarios = res.json()["scenarios"]
-    assert [s["scenario_id"] for s in scenarios] == ["S1", "S2", "S3", "S4", "S5", "S6"]
+    ids = [s["scenario_id"] for s in scenarios]
+    assert ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"] == [i for i in ids if i.startswith("S")]
     forbidden = {"expected_anomaly", "expected_root_causes", "red_herring_signal_ids", "corroborated_signal_ids"}
     for sc in scenarios:
         assert forbidden.isdisjoint(sc.keys())
@@ -46,7 +49,7 @@ def test_overview_and_department_explorer_endpoints(client: TestClient) -> None:
     assert ov.status_code == 200
     assert ov.json()["departments"]["marketing"]["health_status"] == "critical"
 
-    for slug in ("marketing", "sales", "support"):
+    for slug in ("marketing", "sales", "support", "finance", "operations", "hr_capacity"):
         resp = client.get(f"/api/scenarios/S1/departments/{slug}")
         assert resp.status_code == 200
         assert resp.json()["metadata"]["department_id"] == slug
@@ -189,8 +192,11 @@ def test_data_health_endpoint_all_scenarios(client: TestClient) -> None:
         "market_daily_metrics",
         "mrr_ledger",
         "external_signals",
+        "finance_invoices",
+        "service_deliveries",
+        "team_capacity_monthly",
     }
-    for sid in ("S1", "S2", "S3", "S4", "S5", "S6"):
+    for sid in ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"):
         resp = client.get(f"/api/scenarios/{sid}/data-health")
         assert resp.status_code == 200
         data = resp.json()
@@ -199,7 +205,8 @@ def test_data_health_endpoint_all_scenarios(client: TestClient) -> None:
         assert data["timezone"] == "Asia/Bahrain"
         assert data["currency"] == "BHD"
         assert set(data["table_counts"].keys()) == expected_tables
-        assert len(data["table_counts"]) == 14
+        assert len(data["table_counts"]) == 17
+        assert set(data["governance_counts"].keys()) == {"action_items", "alert_rules", "alert_events", "audit_log"}
         assert all(v > 0 for v in data["table_counts"].values())
         assert "ground_truth" not in data["table_counts"]
         assert isinstance(data["mrr_ledger_variance_bhd"], float)
@@ -248,3 +255,135 @@ def test_case_ai_ask_endpoint_grounded_across_scenarios(client: TestClient) -> N
     assert client.post("/api/scenarios/S1/ask", json={"question": "   "}).status_code == 400
     assert client.post("/api/scenarios/S1/ask", json={"question": "Why?", "provider": "openai_compatible"}).status_code == 403
     assert client.post("/api/scenarios/UNKNOWN/ask", json={"question": "Why?"}).status_code == 404
+
+
+def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: TestClient) -> None:
+    # 1. Roles endpoint
+    roles = client.get("/api/roles")
+    assert roles.status_code == 200
+    assert {r["role_id"] for r in roles.json()["roles"]} >= {"CEO", "CFO", "VP_SALES", "CHRO"}
+
+    # 2. Actions CRUD + Post-window SQL verification
+    created = client.post(
+        "/api/actions",
+        headers={"X-BDI-Role": "CFO"},
+        json={
+            "scenario_id": "S7",
+            "title": "Test CFO discount gate",
+            "owner_dept": "finance",
+            "target_entity": "AE Mid-Market",
+            "target_metric_id": "gross_margin_pct",
+            "baseline_metric_value": 71.5,
+            "target_metric_value": 77.0,
+            "estimated_impact_bhd": 15000,
+        },
+    )
+    assert created.status_code == 200
+    act_id = created.json()["action"]["action_id"]
+
+    # RBAC check: VP_MARKETING cannot modify finance actions.
+    forbidden = client.patch(
+        f"/api/actions/{act_id}",
+        headers={"X-BDI-Role": "VP_MARKETING"},
+        json={"status": "implemented"},
+    )
+    assert forbidden.status_code == 403
+
+    verified = client.post(f"/api/actions/{act_id}/verify", headers={"X-BDI-Role": "CFO"})
+    assert verified.status_code == 200
+    assert verified.json()["action"]["verified_metric_value"] is not None
+
+    # Clean up test action row.
+    from backend.app.analytics.db import get_conn
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM action_items WHERE action_id = %s", (act_id,))
+        conn.commit()
+
+    # 3. All 4 What-If deterministic simulations
+    for sim_type, params in (
+        ("pricing_discount", {"discount_pct": 12, "win_rate_lift_pp": 5}),
+        ("headcount_capacity", {"added_ftes": 2, "monthly_cost_bhd": 1600, "ramp_months": 3}),
+        ("marketing_reallocation", {"shift_pct": 30}),
+        ("working_capital_ops", {"dso_reduction_days": 15, "delay_reduction_pct": 50}),
+    ):
+        sim = client.post("/api/scenarios/S7/simulate", json={"sim_type": sim_type, "params": params})
+        assert sim.status_code == 200
+        assert len(sim.json()["formula_disclosures"]) >= 1
+
+    # 4. Alert rule RBAC (VP_SALES denied, CEO allowed) + S6 seasonality suppression
+    assert client.patch("/api/alerts/rules/ALR-FIN-01", headers={"X-BDI-Role": "VP_SALES"}, json={"enabled": False}).status_code == 403
+    s6_scan = client.post("/api/alerts/scan", json={"scenario_id": "S6"})
+    assert s6_scan.status_code == 200
+    assert s6_scan.json()["suppressed_by_seasonality_guard"] is True
+    assert s6_scan.json()["alerts_triggered"] == 0
+
+    # 5. CSV template, validate (never overwriting S1-S9), ingest into LIVE_TEST_WS, verify live fallback, and clean up.
+    tpl = client.get("/api/upload/template/finance_invoices")
+    assert tpl.status_code == 200
+    val = client.post("/api/upload/validate", json={"table": "finance_invoices", "csv_text": tpl.text})
+    assert val.status_code == 200
+    assert val.json()["valid"] is True
+    assert client.post(
+        "/api/upload/ingest",
+        json={"table": "finance_invoices", "csv_text": tpl.text, "workspace_id": "S1", "workspace_name": "bad"},
+    ).status_code == 400
+
+    ing = client.post(
+        "/api/upload/ingest",
+        headers={"X-BDI-Role": "CFO"},
+        json={
+            "table": "finance_invoices",
+            "csv_text": tpl.text,
+            "workspace_id": "LIVE_TEST_WS",
+            "workspace_name": "Temporary Upload Verification",
+        },
+    )
+    assert ing.status_code == 200
+    assert ing.json()["scenario_id"] == "LIVE_TEST_WS"
+    assert ing.json()["rows_loaded"] == 3
+
+    try:
+        live_inv = client.get("/api/scenarios/LIVE_TEST_WS/investigation")
+        assert live_inv.status_code == 200
+        assert live_inv.json()["verification_report"]["passed"] is True
+    finally:
+        from data_gen.generator import TABLE_ORDER
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                for tbl in reversed(TABLE_ORDER):
+                    cur.execute(f"DELETE FROM {tbl} WHERE scenario_id = %s", ("LIVE_TEST_WS",))
+            conn.commit()
+
+    # 6. Audit log populated
+    aud = client.get("/api/audit-log?limit=20")
+    assert aud.status_code == 200
+    assert len(aud.json()["entries"]) > 0
+
+    # 7. New S7-S9 cached investigations, brief.md exports & Case AI Q&A grounded in Postgres
+    for sid, expected_tok in (
+        ("S7", "finance_discount_margin_erosion"),
+        ("S8", "operations_fulfillment_backlog"),
+        ("S9", "hr_team_capacity_deficit"),
+    ):
+        inv = client.get(f"/api/scenarios/{sid}/investigation")
+        assert inv.status_code == 200
+        assert inv.json()["verification_report"]["passed"] is True
+        md = client.get(f"/api/scenarios/{sid}/brief.md")
+        assert md.status_code == 200
+        assert expected_tok in md.text
+
+    s7_ai = client.post("/api/scenarios/S7/ask", json={"question": "Show finance margin erosion and DSO"})
+    assert s7_ai.status_code == 200
+    assert s7_ai.json()["verified_postgres"] is True
+    assert any(r["table"] == "finance_invoices" for r in s7_ai.json()["cited_records"])
+
+    s8_ai = client.post("/api/scenarios/S8/ask", json={"question": "Show Saudi fulfillment delays and early churn"})
+    assert s8_ai.status_code == 200
+    assert s8_ai.json()["verified_postgres"] is True
+    assert any(r["table"] == "service_deliveries" for r in s8_ai.json()["cited_records"])
+
+    s9_ai = client.post("/api/scenarios/S9/ask", json={"question": "Which desks show vacancy and workload deficits?"})
+    assert s9_ai.status_code == 200
+    assert s9_ai.json()["verified_postgres"] is True
+    assert any(r["table"] == "team_capacity_monthly" for r in s9_ai.json()["cited_records"])

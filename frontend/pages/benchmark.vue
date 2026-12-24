@@ -27,7 +27,7 @@
               </span>
             </div>
             <h1 class="mt-2.5 text-2xl font-semibold tracking-tight text-white">
-              6-Scenario Evaluation &amp; Adversarial Ablation Scorecard
+              {{ (bm.scenarios_evaluated || []).length }}-Scenario Evaluation &amp; Adversarial Ablation Scorecard
             </h1>
             <p class="mt-1 text-xs text-slate-300">
               Model: <code class="text-indigo-200">{{ bm.model_used }}</code> · Evaluated: <span class="font-mono tabular-nums text-slate-200">{{ formatTimestamp(bm.generated_at) }}</span> · Strictly isolated offline <code class="text-slate-200">ground_truth.json</code> grading.
@@ -155,7 +155,7 @@
       <section class="rounded-xl border border-slate-200 bg-white p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-semibold text-slate-900">Per-Scenario Verification Matrix (<code>with_challenge</code>)</h2>
-          <span class="text-xs text-slate-500">All 6 replay scenarios checked against PostgreSQL operational tables</span>
+          <span class="text-xs text-slate-500">All {{ (bm.scenarios_evaluated || []).length }} replay scenarios checked against PostgreSQL operational tables</span>
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-xs">

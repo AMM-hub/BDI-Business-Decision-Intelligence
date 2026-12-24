@@ -23,6 +23,13 @@ flowchart LR
     OSLA["onboarding_sla_breach_rate"] -->|"0-14d"| CSAT["onboarding_csat"]
     OSLA -->|"25-90d"| EC["early_90d_churn_rate"]
     EC -->|"30-90d"| MC["mrr_churn"]
+    DISC["avg_discount_pct"] -->|"0-15d"| GM["gross_margin_pct"]
+    DSO["dso_days"] -->|"30-60d"| OV60["ar_overdue_60d_pct"]
+    ST["stockout_or_delay_rate"] -->|"0-14d"| FD["median_fulfillment_days"]
+    FD -->|"15-60d"| DEC["delayed_delivery_early_churn_rate"]
+    DEC -->|"30-90d"| MC
+    VAC["vacancy_rate"] -->|"0-30d"| WC["workload_to_capacity_ratio"]
+    WC -->|"0-30d"| FR
 ```
 
 ## Metric Groups
@@ -34,3 +41,6 @@ flowchart LR
 | Marketing | `spend_bhd`, `impressions`, `clicks`, `ctr`, `cpc_bhd`, `cpm_bhd`, `leads_generated`, `cpl_bhd`, `avg_icp_score`, `mql_to_sql_rate`, `cost_per_sql_bhd`, `attributed_pipeline_bhd`, `pipeline_to_spend`, `booked_new_arr_to_spend`, `campaign_cac_bhd`, `cac_payback_months`, `cohort_90d_retention` | `campaign_daily_metrics`, `leads`, `lead_stage_events`, `opportunities`, `subscriptions` | `yoy_robust_z` / `two_proportion_z` |
 | Sales | `median_first_response_hours`, `p90_first_response_hours`, `sql_to_opp_rate`, `demo_to_proposal_rate`, `proposal_to_win_rate`, `overall_win_rate`, `median_sales_cycle_days`, `avg_won_acv_bhd`, `competitor_mention_loss_share`, `slow_follow_up_loss_share` | `leads`, `opportunities`, `opportunity_stage_events` | `yoy_robust_z` / `two_proportion_z` |
 | Support & Onboarding | `ticket_volume`, `median_resolution_hours`, `p90_resolution_hours`, `sla_breach_rate`, `onboarding_sla_breach_rate`, `mean_csat`, `onboarding_csat`, `early_30d_churn_rate`, `early_90d_churn_rate`, `support_correlated_churn_lift` | `support_tickets`, `subscriptions` | `yoy_robust_z` / `two_proportion_z` |
+| Finance, Margin & AR | `avg_discount_pct`, `gross_margin_pct`, `recognized_revenue_bhd`, `bookings_to_recognized_ratio`, `dso_days`, `ar_overdue_60d_pct`, `gross_profit_bhd` | `finance_invoices`, `mrr_ledger` | `yoy_robust_z` / `two_proportion_z` |
+| Operations & Fulfillment | `delivery_volume`, `median_fulfillment_days`, `p90_fulfillment_days`, `on_time_delivery_rate`, `stockout_or_delay_rate`, `delayed_delivery_early_churn_rate` | `service_deliveries`, `subscriptions` | `yoy_robust_z` / `two_proportion_z` |
+| HR & Workforce Capacity | `vacancy_rate`, `workload_to_capacity_ratio`, `avg_ramp_months`, `team_attrition_rate`, `active_vs_planned_headcount_ratio` | `team_capacity_monthly` | `yoy_robust_z` / `two_proportion_z` |

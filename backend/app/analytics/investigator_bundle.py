@@ -55,7 +55,7 @@ def _infer_affected_scopes(
         for b in res.bottlenecks:
             if b.classification == "healthy":
                 continue
-            if "region" in b.metrics and b.metrics["region"]:
+            if "region" in b.metrics and b.metrics["region"] and str(b.metrics["region"]) != "GCC":
                 affected_regions.add(str(b.metrics["region"]))
             if "segment" in b.metrics and b.metrics["segment"]:
                 affected_segments.add(str(b.metrics["segment"]))
@@ -139,6 +139,7 @@ def compute_active_causal_path(
 
     node_order: list[str] = []
     outgoing: dict[str, list[str]] = {}
+    parents_of: dict[str, set[str]] = {}
     in_degree: dict[str, int] = {}
     for edge in lag_edges:
         for mid in (edge.from_metric, edge.to_metric):
@@ -146,7 +147,9 @@ def compute_active_causal_path(
                 node_order.append(mid)
                 in_degree[mid] = 0
                 outgoing[mid] = []
+                parents_of[mid] = set()
         outgoing[edge.from_metric].append(edge.to_metric)
+        parents_of[edge.to_metric].add(edge.from_metric)
         in_degree[edge.to_metric] += 1
 
     graph_node_set = set(node_order)
@@ -170,7 +173,8 @@ def compute_active_causal_path(
             ):
                 directly_anomalous.add("leads_generated")
 
-    root_seeds = {m for m in directly_anomalous if in_degree.get(m, 0) == 0}
+    # Keep any anomalous node that has no anomalous parent as a propagation seed.
+    root_seeds = {m for m in directly_anomalous if not (parents_of.get(m, set()) & directly_anomalous)}
     seeds = root_seeds if root_seeds else set(directly_anomalous)
 
     reachable: set[str] = set()

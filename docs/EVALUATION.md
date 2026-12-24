@@ -2,14 +2,14 @@
 
 ## Evaluation Boundary & Anti-Leakage Controls
 
-Every scenario `S1–S6` carries an offline `data/generated/<scenario_id>/ground_truth.json` file containing `expected_anomaly`, `expected_root_causes`, `corroborated_signal_ids`, and `red_herring_signal_ids`.
+Every scenario `S1–S9` carries an offline `data/generated/<scenario_id>/ground_truth.json` file containing `expected_anomaly`, `expected_root_causes`, `corroborated_signal_ids`, and `red_herring_signal_ids`.
 
 - `ground_truth.json` is **never** loaded into PostgreSQL, **never** read by `backend/`, **never** included in any AI prompt, and **never** returned by FastAPI.
 - External signals use opaque chronological IDs (`SIG-2025-001`, `SIG-2026-001`, `SIG-2026-002`) and neutral source URLs.
-- Loss and churn reason enums share one unified `snake_case` taxonomy across `BASELINE` and `S1–S6` with non-zero baseline shares.
+- Loss, churn, and delivery delay reason enums share one unified `snake_case` taxonomy across `BASELINE` and `S1–S9` with non-zero baseline shares.
 - `S6` runs identically to `BASELINE` in Year 2 Summer (`2026-07-01` to `2026-08-31`) evaluated against Year 1 Summer (`2025-07-01` to `2025-08-31`).
 
-## Scenario Suite (`S1–S6`)
+## Scenario Suite (`S1–S9`)
 
 | Scenario | Primary Condition | Expected Root Cause Code | Distractor Signal | Expected Alert |
 | --- | --- | --- | --- | --- |
@@ -19,21 +19,24 @@ Every scenario `S1–S6` carries an offline `data/generated/<scenario_id>/ground
 | `S4` | `COMP-ALPHA` Saudi Mid-Market pricing bundle & CRM spike | `competitor_pricing_pressure` | `SIG-2026-002` (UAE SMB regulatory update) | `true` |
 | `S5` | Cross-region (`BH`/`SA`/`AE`) demand & lead contraction | `external_market_demand_shock` | `SIG-2026-002` (Saudi Enterprise promo event) | `true` |
 | `S6` | Normal Summer 2026 GCC seasonal dip (baseline parity) | *(none)* | `SIG-2026-001` (UAE Enterprise pricing update) | `false` |
+| `S7` | `AE Mid-Market` discount margin erosion & `SA Enterprise` AR collection stall | `finance_discount_margin_erosion`, `finance_ar_collection_stall` | `SIG-2026-001` (Bahrain SMB referral promo) | `true` |
+| `S8` | `SA` fulfillment backlog & stockouts driving technical escalations and 90-day early churn | `operations_fulfillment_backlog` | `SIG-2026-001` (UAE Enterprise ERP feature launch) | `true` |
+| `S9` | Aggregate desk capacity deficit (`Team-KSA`, `Support-BH`) driving uniform regional lag | `hr_team_capacity_deficit` | `SIG-2026-001` (UAE SMB interest-rate headline) | `true` |
 
 ## Latest Measured Benchmark Results
 
 Generated from `eval/results/latest_benchmark.json`:
 
 - **Provider Used:** `offline_deterministic` (`bdi-deterministic-3stage-v1`, `is_live_llm: false`)
-- **Timestamp:** `2026-12-23T15:36:01.966722+00:00`
+- **Timestamp:** `2026-12-24T16:19:13.793121+00:00`
 
 | Metric | Gate | `with_challenge` (Full 3-Stage) | `without_challenge` (Ablation) | Delta |
 | --- | --- | --- | --- | --- |
-| Root-Cause Recall (`S1–S5`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
-| Root-Cause Precision (`S1–S5`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
-| Citation Grounding Rate (`S1–S6`) | `100%` | **100.0%** (`37/37` IDs) | 100.0% (`44/44` IDs) | `0.0%` |
-| Arithmetic Match Rate (`S1–S6`) | `100%` | **100.0%** (`18/18` metrics) | 100.0% (`19/19` metrics) | `0.0%` |
-| Red-Herring Rejection (`S1–S6`) | `6 / 6` | **6 / 6 (100.0%)** | 0 / 6 (0.0%) | **`+100.0%`** |
+| Root-Cause Recall (`S1–S5, S7–S9`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
+| Root-Cause Precision (`S1–S5, S7–S9`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
+| Citation Grounding Rate (`S1–S9`) | `100%` | **100.0%** (`67/67` IDs) | 100.0% (`81/81` IDs) | `0.0%` |
+| Arithmetic Match Rate (`S1–S9`) | `100%` | **100.0%** (`29/29` metrics) | 100.0% (`33/33` metrics) | `0.0%` |
+| Red-Herring Rejection (`S1–S9`) | `9 / 9` | **9 / 9 (100.0%)** | 0 / 9 (0.0%) | **`+100.0%`** |
 | `S6` False-Alarm Guard | Strict Pass | **Pass** (`false`) | Fail (`true`) | **`+1`** |
 | **All Hard Gates Passed** | — | **Yes** | No | — |
 

@@ -284,7 +284,9 @@ class SupportDepartmentPack(BaseDepartmentModule):
         if f_lift.is_adverse_anomaly:
             adverse.append(f_lift)
 
-        if any(f.is_adverse_anomaly for f in findings if f.metric_id in ("onboarding_sla_breach_rate", "early_90d_churn_rate")):
+        # Require actual onboarding SLA breach degradation so downstream churn caused by another
+        # department (e.g., fulfillment delays) or normal baseline variance is never misattributed.
+        if any(f.is_adverse_anomaly for f in findings if f.metric_id == "onboarding_sla_breach_rate"):
             breach_rate = (int(onb_c["breached_count"]) / int(onb_c["ticket_count"])) if onb_c and int(onb_c["ticket_count"]) > 0 else 0.0
             bottlenecks.append(
                 EntityBottleneck(

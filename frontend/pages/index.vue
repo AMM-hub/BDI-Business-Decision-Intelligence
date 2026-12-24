@@ -9,6 +9,7 @@
     <template v-else-if="brief && overview">
       <!-- Obsidian Executive Verdict Hero Card -->
       <section
+        :dir="briefLang === 'ar' ? 'rtl' : 'ltr'"
         class="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-[#0B1120] via-slate-900 to-slate-800 p-6 text-white shadow-[0_14px_40px_-14px_rgba(15,23,42,0.5)]"
         :class="brief.anomaly_confirmed ? 'border-rose-500/40' : 'border-emerald-500/40'"
       >
@@ -29,13 +30,15 @@
                   class="h-2 w-2 rounded-full"
                   :class="brief.anomaly_confirmed ? 'bg-rose-400' : 'bg-emerald-400'"
                 />
-                {{ brief.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required' }}
+                {{ briefLang === 'ar'
+                  ? (brief.anomaly_confirmed ? 'تم تأكيد وجود خلل تشغيلي' : 'موسمية طبيعية — لا يلزم أي إجراء')
+                  : (brief.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required') }}
               </span>
               <span
                 v-if="brief.verification_report?.passed"
                 class="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 tabular-nums"
               >
-                ✓ {{ formatPct(brief.verification_report.citation_grounding_rate, 0) }} Postgres Grounded
+                ✓ {{ formatPct(brief.verification_report.citation_grounding_rate, 0) }} {{ briefLang === 'ar' ? 'موثق من PostgreSQL' : 'Postgres Grounded' }}
                 ({{ brief.verification_report.verified_record_ids }}/{{ brief.verification_report.total_record_ids_checked }} IDs ·
                 {{ brief.verification_report.verified_metrics }}/{{ brief.verification_report.total_metrics_checked }} Metrics)
               </span>
@@ -45,14 +48,16 @@
             </div>
 
             <h1 class="text-2xl font-semibold tracking-tight text-white">
-              {{ overview.name }}
+              {{ briefLang === 'ar' ? `${overview.scenario_id} — الملخص التنفيذي للتحقيق` : overview.name }}
             </h1>
             <p class="text-sm font-medium text-indigo-100">{{ brief.trigger_question }}</p>
-            <p class="text-sm leading-relaxed text-slate-300">{{ brief.headline_summary }}</p>
+            <p class="text-sm leading-relaxed text-slate-300">
+              {{ briefLang === 'ar' ? arabicHeadlineSummary : brief.headline_summary }}
+            </p>
             <div class="flex flex-wrap gap-4 pt-1 text-xs text-slate-400 tabular-nums">
-              <span><strong class="text-slate-200">Analysis Window:</strong> <code class="text-[11px] text-indigo-200">{{ brief.analysis_window }}</code></span>
-              <span><strong class="text-slate-200">Baseline Window:</strong> <code class="text-[11px] text-slate-200">{{ brief.baseline_window }}</code></span>
-              <span><strong class="text-slate-200">Entry Mode:</strong> <code class="text-[11px] text-slate-200">{{ brief.entry_mode }}</code></span>
+              <span><strong class="text-slate-200">{{ briefLang === 'ar' ? 'فترة التحليل:' : 'Analysis Window:' }}</strong> <code class="text-[11px] text-indigo-200">{{ brief.analysis_window }}</code></span>
+              <span><strong class="text-slate-200">{{ briefLang === 'ar' ? 'فترة المقارنة:' : 'Baseline Window:' }}</strong> <code class="text-[11px] text-slate-200">{{ brief.baseline_window }}</code></span>
+              <span><strong class="text-slate-200">{{ briefLang === 'ar' ? 'نطاق الدخول:' : 'Entry Mode:' }}</strong> <code class="text-[11px] text-slate-200">{{ brief.entry_mode }}</code></span>
             </div>
           </div>
 
@@ -106,10 +111,27 @@
                 class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-indigo-400 focus:outline-none"
               >
                 <option value="outcome_first">outcome_first (MRR Bridge)</option>
-                <option value="marketing">marketing (Acquisition Pack)</option>
-                <option value="sales">sales (Funnel &amp; Rep Pack)</option>
-                <option value="support">support (Onboarding &amp; Churn)</option>
+                <option v-for="d in departments" :key="d.department_id" :value="d.entry_mode">
+                  {{ d.entry_mode }} ({{ d.display_name }})
+                </option>
               </select>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Analysis Start</label>
+              <input v-model="customAnalysisStart" type="date" class="mt-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-slate-100 focus:border-indigo-400 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Analysis End</label>
+              <input v-model="customAnalysisEnd" type="date" class="mt-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-slate-100 focus:border-indigo-400 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Baseline Start</label>
+              <input v-model="customBaselineStart" type="date" class="mt-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-slate-100 focus:border-indigo-400 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Baseline End</label>
+              <input v-model="customBaselineEnd" type="date" class="mt-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[11px] text-slate-100 focus:border-indigo-400 focus:outline-none">
             </div>
 
             <div class="min-w-[210px] flex-1 sm:flex-initial">
@@ -398,7 +420,14 @@
 
       <!-- Recommended Actions -->
       <section class="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 class="mb-3 text-sm font-semibold text-slate-900">Prioritized Management Actions</h2>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-slate-900">
+            {{ briefLang === 'ar' ? 'الإجراءات الإدارية ذات الأولوية' : 'Prioritized Management Actions' }}
+          </h2>
+          <NuxtLink to="/command" class="text-xs font-semibold text-indigo-700 hover:underline">
+            Open Action Tracker &amp; SQL Verification →
+          </NuxtLink>
+        </div>
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-xs">
             <thead class="bg-slate-50 text-left text-[11px] font-semibold uppercase text-slate-500">
@@ -409,7 +438,8 @@
                 <th class="px-3 py-2">Action</th>
                 <th class="px-3 py-2 text-right">Recoverable ARR</th>
                 <th class="px-3 py-2">Verify KPI</th>
-                <th class="px-3 py-2 text-right">Lag (Days)</th>
+                <th class="px-3 py-2 text-right">Lag</th>
+                <th class="px-3 py-2 text-right no-print">Track</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 tabular-nums">
@@ -434,10 +464,24 @@
                 </td>
                 <td class="px-3 py-2.5 font-mono text-[11px] text-slate-600">{{ act.expected_verification_metric }}</td>
                 <td class="px-3 py-2.5 text-right text-slate-700">{{ act.expected_lag_days }}d</td>
+                <td class="px-3 py-2.5 text-right no-print">
+                  <button
+                    type="button"
+                    :disabled="trackedActionIdx[idx] === 'saving' || trackedActionIdx[idx] === 'saved'"
+                    class="rounded-md border px-2.5 py-1 text-[11px] font-semibold transition"
+                    :class="trackedActionIdx[idx] === 'saved'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'"
+                    @click="handleTrackAction(act, idx)"
+                  >
+                    {{ trackedActionIdx[idx] === 'saved' ? 'Tracked ✓' : (trackedActionIdx[idx] === 'saving' ? 'Saving…' : 'Track Action') }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p v-if="trackFeedback" class="mt-2 text-xs text-slate-600">{{ trackFeedback }}</p>
       </section>
 
       <!-- Unknowns & Limitations -->
@@ -456,11 +500,14 @@
 <script setup lang="ts">
 const {
   selectedScenarioId,
+  briefLang,
+  departments,
   lagEdges,
   fetchOverview,
   fetchInvestigation,
   fetchBriefMarkdown,
   runAudit,
+  createAction,
   openCaseAi,
   openEvidenceDrawer,
   formatBhd,
@@ -476,17 +523,35 @@ const rerunning = ref(false)
 const exportingMd = ref(false)
 const exportedMd = ref(false)
 const errorMsg = ref('')
-const controlsExpanded = ref(true)
+const controlsExpanded = ref(false)
 
 const selectedEntryMode = ref<string>('outcome_first')
 const selectedProvider = ref<string>('offline_deterministic')
 const modelOverride = ref<string>('')
+const customAnalysisStart = ref<string>('')
+const customAnalysisEnd = ref<string>('')
+const customBaselineStart = ref<string>('')
+const customBaselineEnd = ref<string>('')
 const auditStatus = ref<{ tone: 'success' | 'warning' | 'error'; message: string } | null>(null)
+const trackedActionIdx = ref<Record<number, 'saving' | 'saved' | 'error'>>({})
+const trackFeedback = ref('')
+
+const arabicHeadlineSummary = computed(() => {
+  if (!brief.value) return ''
+  if (!brief.value.anomaly_confirmed) {
+    return `تؤكد المقارنة السنوية (${brief.value.analysis_window}) أن التراجع الموسمي طبيعي في دول الخليج ولا توجد أعطال تشغيلية تتطلب تدخلاً إدارياً.`
+  }
+  const scopes = (brief.value.claims || []).map((c: any) => c.department_scope).filter(Boolean)
+  const uniq = Array.from(new Set(scopes)).join('، ')
+  return `تم تأكيد خلل تشغيلي موثق بالأرقام من PostgreSQL في نطاق: ${uniq} خلال الفترة ${brief.value.analysis_window}، مع رفض الإشارات الخارجية غير المطابقة.`
+})
 
 const loadData = async () => {
   loading.value = true
   errorMsg.value = ''
   auditStatus.value = null
+  trackedActionIdx.value = {}
+  trackFeedback.value = ''
   try {
     const [ov, br] = await Promise.all([
       fetchOverview(selectedScenarioId.value),
@@ -495,10 +560,39 @@ const loadData = async () => {
     overview.value = ov
     brief.value = br
     selectedEntryMode.value = br?.entry_mode || 'outcome_first'
+    const [aS, aE] = String(br?.analysis_window || '').split(' to ')
+    const [bS, bE] = String(br?.baseline_window || '').split(' to ')
+    customAnalysisStart.value = aS || ''
+    customAnalysisEnd.value = aE || ''
+    customBaselineStart.value = bS || ''
+    customBaselineEnd.value = bE || ''
   } catch (e: any) {
     errorMsg.value = e?.data?.detail || e?.message || 'Unable to load scenario data from FastAPI (port 8003).'
   } finally {
     loading.value = false
+  }
+}
+
+const handleTrackAction = async (act: any, idx: number) => {
+  trackedActionIdx.value[idx] = 'saving'
+  trackFeedback.value = ''
+  try {
+    const res: any = await createAction({
+      scenario_id: selectedScenarioId.value,
+      title: `${act.target_entity}: ${act.expected_verification_metric}`,
+      description: act.action,
+      owner_dept: act.owner_dept,
+      target_entity: act.target_entity,
+      priority: act.priority,
+      status: 'open',
+      target_metric_id: act.expected_verification_metric,
+      estimated_impact_bhd: act.recoverable_impact_bhd || null,
+    })
+    trackedActionIdx.value[idx] = 'saved'
+    trackFeedback.value = `Saved ${res?.action?.action_id || 'action'} to PostgreSQL Action Tracker.`
+  } catch (e: any) {
+    trackedActionIdx.value[idx] = 'error'
+    trackFeedback.value = e?.data?.detail || e?.message || 'Unable to save action (check active Role permissions).'
   }
 }
 
@@ -510,14 +604,27 @@ const handleRunCustomAudit = async () => {
       entry_mode: selectedEntryMode.value,
       provider: selectedProvider.value,
     }
+    if (customAnalysisStart.value) payload.analysis_start = customAnalysisStart.value
+    if (customAnalysisEnd.value) payload.analysis_end = customAnalysisEnd.value
+    if (customBaselineStart.value) payload.baseline_start = customBaselineStart.value
+    if (customBaselineEnd.value) payload.baseline_end = customBaselineEnd.value
     if (selectedProvider.value !== 'offline_deterministic' && modelOverride.value.trim()) {
       payload.model = modelOverride.value.trim()
     }
-    const updated = await runAudit(selectedScenarioId.value, payload)
+    const [updated, updatedOv] = await Promise.all([
+      runAudit(selectedScenarioId.value, payload),
+      fetchOverview(selectedScenarioId.value, {
+        analysis_start: customAnalysisStart.value || undefined,
+        analysis_end: customAnalysisEnd.value || undefined,
+        baseline_start: customBaselineStart.value || undefined,
+        baseline_end: customBaselineEnd.value || undefined,
+      }),
+    ])
     brief.value = updated
+    overview.value = updatedOv
     auditStatus.value = {
       tone: 'success',
-      message: `Verified on-demand audit completed for ${selectedScenarioId.value} (${updated.entry_mode} · ${updated.provider_used}).`,
+      message: `Verified on-demand audit completed for ${selectedScenarioId.value} (${updated.entry_mode} · ${updated.analysis_window} · ${updated.provider_used}).`,
     }
   } catch (e: any) {
     const status = e?.response?.status || e?.statusCode || e?.status

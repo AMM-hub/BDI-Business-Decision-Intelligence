@@ -3,7 +3,7 @@
     Runs end-to-end verification checks for Business Decision Intelligence (BDI).
 .DESCRIPTION
     Optionally regenerates and reloads seeded PostgreSQL scenarios, then runs:
-    1. 6-scenario benchmark and adversarial ablation harness (with cache write)
+    1. 9-scenario benchmark and adversarial ablation harness (with cache write)
     2. Full pytest verification suite
     3. Nuxt 3 frontend production build
     4. Enterprise product terminology hygiene check across repository source files
@@ -48,13 +48,13 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "data_gen.generator failed with exit code $LASTEXITCODE" }
         }
 
-        Invoke-CheckStep -Title "Load BASELINE and S1-S6 into PostgreSQL (--all --replace)" -Action {
+        Invoke-CheckStep -Title "Load BASELINE and S1-S9 into PostgreSQL (--all --replace)" -Action {
             & $PythonExe -m data_gen.load_scenario --all --replace
             if ($LASTEXITCODE -ne 0) { throw "data_gen.load_scenario failed with exit code $LASTEXITCODE" }
         }
     }
 
-    Invoke-CheckStep -Title "Run 6-scenario benchmark & adversarial ablation (--write-cache)" -Action {
+    Invoke-CheckStep -Title "Run 9-scenario benchmark & adversarial ablation (--write-cache)" -Action {
         & $PythonExe -m eval.run_benchmark --modes with_challenge without_challenge --write-cache
         if ($LASTEXITCODE -ne 0) { throw "eval.run_benchmark failed with exit code $LASTEXITCODE" }
     }

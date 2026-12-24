@@ -29,7 +29,7 @@
               </span>
             </div>
             <p class="mt-1 text-xs text-slate-500">
-              Audit telemetry across all 14 operational PostgreSQL tables, event spines, and cohort maturity cutoffs.
+              Audit telemetry across all 17 operational scenario tables (+ 4 persistent governance tables), event spines, and cohort maturity cutoffs.
             </p>
           </div>
           <button

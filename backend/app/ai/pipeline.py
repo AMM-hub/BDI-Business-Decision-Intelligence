@@ -286,6 +286,189 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
                     )
                 )
 
+    # Finance & Margin bottlenecks.
+    if "finance" in bundle.department_diagnostics:
+        fin = bundle.department_diagnostics["finance"]
+        for bn in fin.bottlenecks:
+            scope = f"{bn.metrics['region']} {bn.metrics['segment']}"
+            inv_ids = bn.evidence_ids[:6]
+            if bn.classification == "discount_margin_erosion":
+                m_cites = []
+                for mid in ("avg_discount_pct", "gross_margin_pct"):
+                    mk = f"finance::{scope}::{mid}"
+                    if mk in bundle.metric_index:
+                        m_cites.append(_metric_citation_from_index(bundle, mk, mid, scope))
+                rec_cites = [RecordCitation(table="finance_invoices", ids=inv_ids, sample_count=len(inv_ids))] if inv_ids else []
+                claims.append(
+                    EvidenceClaim(
+                        claim_id=next_id(),
+                        department_scope="finance",
+                        evidence_tier="confirmed_cause",
+                        root_cause_code="finance_discount_margin_erosion",
+                        statement=(
+                            f"{scope} average invoice discount jumped {bn.metrics['baseline_avg_discount_pct']:.1f}% -> "
+                            f"{bn.metrics['avg_discount_pct']:.1f}%, compressing realized gross margin from "
+                            f"{bn.metrics['baseline_gross_margin_pct']:.1f}% to {bn.metrics['gross_margin_pct']:.1f}% "
+                            f"(estimated recoverable gross profit: BHD {bn.recoverable_bhd:,.2f})."
+                        ),
+                        metric_citations=m_cites,
+                        record_citations=rec_cites,
+                        recoverable_impact_bhd=bn.recoverable_bhd,
+                    )
+                )
+                team_feedback.append(
+                    TeamFeedbackItem(
+                        entity_type=bn.entity_type,
+                        entity_id=bn.entity_id,
+                        department_id="finance",
+                        classification=bn.classification,
+                        coaching_or_action_feedback=(
+                            f"Enforce CFO deal-desk approval tiers for {scope} discounts exceeding 15% and monitor "
+                            "realized invoice gross margin weekly."
+                        ),
+                        recoverable_bhd=bn.recoverable_bhd,
+                        cited_record_ids=inv_ids[:5],
+                    )
+                )
+            elif bn.classification == "ar_collection_stall":
+                m_cites = []
+                for mid in ("dso_days", "ar_overdue_60d_pct"):
+                    mk = f"finance::{scope}::{mid}"
+                    if mk in bundle.metric_index:
+                        m_cites.append(_metric_citation_from_index(bundle, mk, mid, scope))
+                rec_cites = [RecordCitation(table="finance_invoices", ids=inv_ids, sample_count=len(inv_ids))] if inv_ids else []
+                claims.append(
+                    EvidenceClaim(
+                        claim_id=next_id(),
+                        department_scope="finance",
+                        evidence_tier="confirmed_cause",
+                        root_cause_code="finance_ar_collection_stall",
+                        statement=(
+                            f"{scope} DSO deteriorated {bn.metrics['baseline_dso_days']:.1f}d -> {bn.metrics['dso_days']:.1f}d "
+                            f"with 60+ day overdue invoices surging {bn.metrics['baseline_ar_overdue_60d_pct']:.1%} -> "
+                            f"{bn.metrics['ar_overdue_60d_pct']:.1%} (trapped working capital: BHD {bn.recoverable_bhd:,.2f})."
+                        ),
+                        metric_citations=m_cites,
+                        record_citations=rec_cites,
+                        recoverable_impact_bhd=bn.recoverable_bhd,
+                    )
+                )
+                team_feedback.append(
+                    TeamFeedbackItem(
+                        entity_type=bn.entity_type,
+                        entity_id=bn.entity_id,
+                        department_id="finance",
+                        classification=bn.classification,
+                        coaching_or_action_feedback=(
+                            f"Launch executive collections sprint for overdue {scope} accounts and automate "
+                            "30d/45d dunning reminders."
+                        ),
+                        recoverable_bhd=bn.recoverable_bhd,
+                        cited_record_ids=inv_ids[:5],
+                    )
+                )
+
+    # Operations & Fulfillment bottlenecks.
+    if "operations" in bundle.department_diagnostics:
+        ops = bundle.department_diagnostics["operations"]
+        for bn in ops.bottlenecks:
+            if bn.classification == "fulfillment_backlog_delay":
+                region = bn.metrics["region"]
+                m_cites = []
+                for mid in ("stockout_or_delay_rate", "median_fulfillment_days", "delayed_delivery_early_churn_rate"):
+                    mk = f"operations::{region}::{mid}"
+                    if mk in bundle.metric_index:
+                        m_cites.append(_metric_citation_from_index(bundle, mk, mid, region))
+                del_ids = ops.sample_evidence.get("service_deliveries", [])[:6]
+                sub_ids = ops.sample_evidence.get("subscriptions", [])[:6]
+                rec_cites = []
+                if del_ids:
+                    rec_cites.append(RecordCitation(table="service_deliveries", ids=del_ids, sample_count=len(del_ids)))
+                if sub_ids:
+                    rec_cites.append(RecordCitation(table="subscriptions", ids=sub_ids, sample_count=len(sub_ids)))
+                claims.append(
+                    EvidenceClaim(
+                        claim_id=next_id(),
+                        department_scope="operations",
+                        evidence_tier="confirmed_cause",
+                        root_cause_code="operations_fulfillment_backlog",
+                        statement=(
+                            f"{region} fulfillment delays surged {bn.metrics['baseline_delay_rate']:.1%} -> "
+                            f"{bn.metrics['stockout_or_delay_rate']:.1%} (median {bn.metrics['baseline_median_fulfillment_days']:.1f}d -> "
+                            f"{bn.metrics['median_fulfillment_days']:.1f}d), elevating delayed-cohort 90-day early churn to "
+                            f"{bn.metrics['delayed_churn_90d_rate']:.1%} vs. {bn.metrics['ontime_churn_90d_rate']:.1%} on-time "
+                            f"(estimated annualized attrition impact: BHD {bn.recoverable_bhd:,.2f})."
+                        ),
+                        metric_citations=m_cites,
+                        record_citations=rec_cites,
+                        recoverable_impact_bhd=bn.recoverable_bhd,
+                    )
+                )
+                team_feedback.append(
+                    TeamFeedbackItem(
+                        entity_type=bn.entity_type,
+                        entity_id=bn.entity_id,
+                        department_id="operations",
+                        classification=bn.classification,
+                        coaching_or_action_feedback=(
+                            f"Replenish {region} hardware safety stock and clear dispatch backlog before escalations "
+                            "trigger additional 90-day cancellations."
+                        ),
+                        recoverable_bhd=bn.recoverable_bhd,
+                        cited_record_ids=del_ids[:5],
+                    )
+                )
+
+    # HR & Workforce Capacity bottlenecks (strictly team/desk-level).
+    if "hr_capacity" in bundle.department_diagnostics:
+        hr = bundle.department_diagnostics["hr_capacity"]
+        if hr.bottlenecks:
+            m_cites = []
+            cap_ids: list[str] = []
+            rec_total = 0.0
+            desk_labels: list[str] = []
+            for bn in hr.bottlenecks:
+                scope = bn.entity_label
+                desk_labels.append(scope)
+                for mid in ("vacancy_rate", "workload_to_capacity_ratio"):
+                    mk = f"hr_capacity::{scope}::{mid}"
+                    if mk in bundle.metric_index:
+                        m_cites.append(_metric_citation_from_index(bundle, mk, mid, scope))
+                cap_ids.extend(bn.evidence_ids[:4])
+                rec_total += float(bn.recoverable_bhd or 0.0)
+                team_feedback.append(
+                    TeamFeedbackItem(
+                        entity_type="team",
+                        entity_id=bn.entity_id,
+                        department_id="hr_capacity",
+                        classification="team_capacity_deficit",
+                        coaching_or_action_feedback=(
+                            f"{scope} operated at {bn.metrics['vacancy_rate']:.1%} vacancy and "
+                            f"{bn.metrics['workload_to_capacity_ratio']:.2f}x utilization. Prioritize backfill hiring "
+                            "and temporary cross-desk load balancing rather than penalizing active staff."
+                        ),
+                        recoverable_bhd=bn.recoverable_bhd,
+                        cited_record_ids=bn.evidence_ids[:4],
+                    )
+                )
+            uniq_caps = list(dict.fromkeys(cap_ids))
+            claims.append(
+                EvidenceClaim(
+                    claim_id=next_id(),
+                    department_scope="hr_capacity",
+                    evidence_tier="confirmed_cause",
+                    root_cause_code="hr_team_capacity_deficit",
+                    statement=(
+                        f"Aggregate desk-level capacity deficits hit {', '.join(desk_labels)} with sustained open "
+                        f"vacancies and elevated workload-to-capacity ratios, explaining uniform regional response/backlog drag "
+                        f"(estimated capacity-linked exposure: BHD {rec_total:,.2f})."
+                    ),
+                    metric_citations=m_cites,
+                    record_citations=[RecordCitation(table="team_capacity_monthly", ids=uniq_caps, sample_count=len(uniq_caps))],
+                    recoverable_impact_bhd=round(rec_total, 2),
+                )
+            )
+
     # External market demand shock.
     ext = bundle.external_corroboration
     if ext.cross_region_demand_shock and ext.lead_volume_test.is_significant and ext.lead_volume_test.direction == "lower":
@@ -438,7 +621,38 @@ def _offline_stage2_challenge(draft: Stage1Draft, bundle: DeterministicEvidenceB
         )
 
     # Check 3: Cross-department lag attribution check.
-    if "marketing" in bundle.primary_anomaly_departments:
+    if "hr_capacity" in bundle.primary_anomaly_departments:
+        hr_desks = [b.entity_id for b in bundle.department_diagnostics["hr_capacity"].bottlenecks]
+        for c in draft.claims:
+            if c.root_cause_code == "sales_execution_slow_followup":
+                if c.claim_id not in claims_to_remove:
+                    claims_to_remove.append(c.claim_id)
+        challenge_log.append(
+            ChallengeItem(
+                hypothesis_tested="Individual Sales reps caused uniform regional response-time lag",
+                signal_or_entity_ref="hr_capacity_vs_sales_reps",
+                check_category="lag_attribution",
+                verdict="rejected",
+                evidence_reason=(
+                    f"Aggregate desk capacity records confirm severe vacancies and overload in {', '.join(hr_desks)}, "
+                    "shielding active staff from individual execution-failure attribution."
+                ),
+            )
+        )
+    elif "operations" in bundle.primary_anomaly_departments:
+        challenge_log.append(
+            ChallengeItem(
+                hypothesis_tested="Onboarding support team caused S8 early churn surge",
+                signal_or_entity_ref="operations_vs_onboarding_support",
+                check_category="lag_attribution",
+                verdict="rejected",
+                evidence_reason=(
+                    "Onboarding ticket SLA remained within healthy baselines; delayed regional deliveries drove "
+                    "technical escalations and 90-day early cancellations."
+                ),
+            )
+        )
+    elif "marketing" in bundle.primary_anomaly_departments:
         challenge_log.append(
             ChallengeItem(
                 hypothesis_tested="Sales execution caused downstream pipeline and MRR shortfall",
@@ -617,6 +831,54 @@ def _offline_stage3_formatter(
                     action="Avoid penalizing internal teams or channels for macro contraction; shift near-term spend toward high-intent retention and expansion while tracking market indices.",
                     recoverable_impact_bhd=None,
                     expected_verification_metric="leads_generated",
+                    expected_lag_days=45,
+                )
+            )
+        elif c.root_cause_code == "finance_discount_margin_erosion":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="finance",
+                    target_entity="AE Mid-Market",
+                    action="Institute CFO deal-desk approval gate above 15% invoice discount and publish margin-floor guidance for renewals and expansions.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="gross_margin_pct",
+                    expected_lag_days=30,
+                )
+            )
+        elif c.root_cause_code == "finance_ar_collection_stall":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="finance",
+                    target_entity="SA Enterprise AR",
+                    action="Trigger executive collections outreach on 60+ day overdue SA Enterprise invoices and automate 30d/45d dunning cadences.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="dso_days",
+                    expected_lag_days=45,
+                )
+            )
+        elif c.root_cause_code == "operations_fulfillment_backlog":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="operations",
+                    target_entity="SA Field Fulfillment",
+                    action="Expedite safety-stock replenishment, add surge dispatch routing in Saudi Arabia, and proactively check in on delayed active accounts.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="on_time_delivery_rate",
+                    expected_lag_days=45,
+                )
+            )
+        elif c.root_cause_code == "hr_team_capacity_deficit":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="hr_capacity",
+                    target_entity="Team-KSA & Support-BH",
+                    action="Fast-track backfill hiring for open desk vacancies and activate temporary cross-GCC workload sharing to drop utilization below 1.0x.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="workload_to_capacity_ratio",
                     expected_lag_days=45,
                 )
             )

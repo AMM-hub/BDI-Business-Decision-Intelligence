@@ -74,6 +74,8 @@ export const useBdiApi = () => {
   const apiBase = config.public.apiBase
 
   const selectedScenarioId = useState<string>('bdi-scenario', () => 'S1')
+  const activeRole = useState<string>('bdi-role', () => 'CEO')
+  const briefLang = useState<'en' | 'ar'>('bdi-lang', () => 'en')
   const scenarios = useState<ScenarioMeta[]>('bdi-scenarios', () => [])
   const departments = useState<DepartmentMeta[]>('bdi-departments', () => [])
   const lagEdges = useState<LagEdgeMeta[]>('bdi-lag-edges', () => [])
@@ -89,16 +91,23 @@ export const useBdiApi = () => {
     claim: null,
   }))
 
+  const roleHeaders = () => ({ 'X-BDI-Role': activeRole.value || 'CEO' })
+
   const apiGet = async <T = any>(path: string): Promise<T> => {
-    return await $fetch<T>(`${apiBase}${path}`)
+    return await $fetch<T>(`${apiBase}${path}`, { headers: roleHeaders() })
   }
 
   const apiPost = async <T = any>(path: string, body: Record<string, any> = {}): Promise<T> => {
-    return await $fetch<T>(`${apiBase}${path}`, { method: 'POST', body })
+    return await $fetch<T>(`${apiBase}${path}`, { method: 'POST', body, headers: roleHeaders() })
   }
 
   const apiPatch = async <T = any>(path: string, body: Record<string, any> = {}): Promise<T> => {
-    return await $fetch<T>(`${apiBase}${path}`, { method: 'PATCH', body })
+    return await $fetch<T>(`${apiBase}${path}`, { method: 'PATCH', body, headers: roleHeaders() })
+  }
+
+  const reloadScenarios = async () => {
+    const scRes = await apiGet<{ scenarios: ScenarioMeta[] }>('/api/scenarios')
+    scenarios.value = scRes.scenarios
   }
 
   const loadBootstrapMeta = async () => {
@@ -114,7 +123,18 @@ export const useBdiApi = () => {
   }
 
   const fetchHealth = () => apiGet('/api/health')
-  const fetchOverview = (sid: string) => apiGet(`/api/scenarios/${sid}/overview`)
+  const fetchOverview = (
+    sid: string,
+    windows?: { analysis_start?: string; analysis_end?: string; baseline_start?: string; baseline_end?: string },
+  ) => {
+    const qs = new URLSearchParams()
+    if (windows?.analysis_start) qs.set('analysis_start', windows.analysis_start)
+    if (windows?.analysis_end) qs.set('analysis_end', windows.analysis_end)
+    if (windows?.baseline_start) qs.set('baseline_start', windows.baseline_start)
+    if (windows?.baseline_end) qs.set('baseline_end', windows.baseline_end)
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return apiGet(`/api/scenarios/${sid}/overview${suffix}`)
+  }
   const fetchInvestigation = (sid: string) => apiGet(`/api/scenarios/${sid}/investigation`)
   const fetchDataHealth = (sid: string) => apiGet<DataHealthResponse>(`/api/scenarios/${sid}/data-health`)
   const fetchBriefMarkdown = async (sid: string): Promise<string> => {
@@ -134,6 +154,41 @@ export const useBdiApi = () => {
   const fetchEvidence = (sid: string, table: string, ids: string[]) =>
     apiGet(`/api/scenarios/${sid}/evidence/${table}?ids=${encodeURIComponent(ids.join(','))}`)
   const fetchBenchmark = () => apiGet('/api/benchmark')
+
+  // V2 Manager Command Center APIs
+  const fetchRoles = () => apiGet('/api/roles')
+  const fetchActions = (sid?: string, status?: string) => {
+    const qs = new URLSearchParams()
+    if (sid) qs.set('scenario_id', sid)
+    if (status) qs.set('status', status)
+    return apiGet(`/api/actions${qs.toString() ? `?${qs.toString()}` : ''}`)
+  }
+  const createAction = (payload: Record<string, any>) => apiPost('/api/actions', payload)
+  const updateAction = (actionId: string, payload: Record<string, any>) => apiPatch(`/api/actions/${actionId}`, payload)
+  const verifyAction = (actionId: string) => apiPost(`/api/actions/${actionId}/verify`, {})
+  const runSimulation = (sid: string, simType: string, params: Record<string, any>) =>
+    apiPost(`/api/scenarios/${sid}/simulate`, { sim_type: simType, params })
+  const fetchUploadTables = () => apiGet('/api/upload/tables')
+  const fetchUploadTemplate = async (table: string): Promise<string> => {
+    return await $fetch<string>(`${apiBase}/api/upload/template/${table}`, { responseType: 'text', headers: roleHeaders() })
+  }
+  const validateCsvUpload = (payload: { table: string; csv_text: string; workspace_id?: string }) =>
+    apiPost('/api/upload/validate', payload)
+  const ingestCsvUpload = (payload: {
+    table: string
+    csv_text: string
+    workspace_id: string
+    workspace_name: string
+    analysis_start?: string
+    analysis_end?: string
+  }) => apiPost('/api/upload/ingest', payload)
+  const fetchAlertRules = () => apiGet('/api/alerts/rules')
+  const updateAlertRule = (ruleId: string, payload: Record<string, any>) => apiPatch(`/api/alerts/rules/${ruleId}`, payload)
+  const scanAlerts = (scenarioId: string) => apiPost('/api/alerts/scan', { scenario_id: scenarioId })
+  const fetchAlertEvents = (scenarioId?: string) =>
+    apiGet(`/api/alerts/events${scenarioId ? `?scenario_id=${encodeURIComponent(scenarioId)}` : ''}`)
+  const ackAlertEvent = (eventId: string) => apiPatch(`/api/alerts/events/${eventId}/ack`, {})
+  const fetchAuditLog = (limit = 80) => apiGet(`/api/audit-log?limit=${limit}`)
   const askCaseAi = (
     sid: string,
     payload: {
@@ -185,6 +240,27 @@ export const useBdiApi = () => {
         'Draft an executive sales coaching and SLA recovery action plan',
       ]
     }
+    if (deptScope === 'finance') {
+      return [
+        'Which region/segment drove invoice discount erosion and margin loss?',
+        'Show DSO and 60+ day overdue AR exposure in BHD',
+        'Did excessive discounting lower realized gross margin?',
+      ]
+    }
+    if (deptScope === 'operations') {
+      return [
+        'Show regional fulfillment cycle times and on-time delivery SLAs',
+        'How strongly did fulfillment delays drive 90-day early churn?',
+        'Which delay reasons dominate the backlog?',
+      ]
+    }
+    if (deptScope === 'hr_capacity') {
+      return [
+        'Which regional desks show vacancy and workload-to-capacity deficits?',
+        'How did desk capacity affect uniform Team-KSA response times?',
+        'Draft a backfill hiring and cross-desk load-balancing plan',
+      ]
+    }
     if (deptScope === 'support') {
       return [
         'How strongly do onboarding SLA breaches link to 90-day early churn?',
@@ -222,6 +298,21 @@ export const useBdiApi = () => {
         'Why is Summer 2026 classified as normal seasonality?',
         'Why was the UAE Enterprise competitor headline rejected?',
         'Confirm Gross Revenue Retention (GRR) stability year-over-year',
+      ],
+      S7: [
+        'Which region/segment caused discount erosion and AR stall?',
+        'Show SA Enterprise DSO and 60+ day overdue balances',
+        'Why was the Bahrain SMB promo signal rejected?',
+      ],
+      S8: [
+        'Show Saudi fulfillment delays vs. on-time delivery rate',
+        'Did fulfillment delays drive 90-day early churn?',
+        'Why was the UAE ERP feature-launch signal rejected?',
+      ],
+      S9: [
+        'Which desks show vacancy and utilization deficits?',
+        'Why were Team-KSA reps shielded from individual blame?',
+        'Why was the UAE interest-rate headline rejected?',
       ],
     }
     return byScenario[sid] || byScenario.S1
@@ -267,6 +358,10 @@ export const useBdiApi = () => {
       support_onboarding_sla_churn: 'Support — Onboarding SLA Breakdown',
       competitor_pricing_pressure: 'Competitor Pricing Pressure',
       external_market_demand_shock: 'External Market Demand Contraction',
+      finance_discount_margin_erosion: 'Finance — Discount & Margin Erosion',
+      finance_ar_collection_stall: 'Finance — AR Collection & DSO Stall',
+      operations_fulfillment_backlog: 'Operations — Fulfillment Backlog Delay',
+      hr_team_capacity_deficit: 'HR Capacity — Regional Desk Deficit',
       normal_seasonality: 'Normal GCC Seasonality',
       other_unclassified: 'Unclassified Shift',
     }
@@ -276,6 +371,8 @@ export const useBdiApi = () => {
   return {
     apiBase,
     selectedScenarioId,
+    activeRole,
+    briefLang,
     scenarios,
     departments,
     lagEdges,
@@ -287,6 +384,7 @@ export const useBdiApi = () => {
     askPendingPrompt,
     drawerState,
     loadBootstrapMeta,
+    reloadScenarios,
     fetchHealth,
     fetchOverview,
     fetchInvestigation,
@@ -299,6 +397,22 @@ export const useBdiApi = () => {
     syncLiveSignals,
     fetchEvidence,
     fetchBenchmark,
+    fetchRoles,
+    fetchActions,
+    createAction,
+    updateAction,
+    verifyAction,
+    runSimulation,
+    fetchUploadTables,
+    fetchUploadTemplate,
+    validateCsvUpload,
+    ingestCsvUpload,
+    fetchAlertRules,
+    updateAlertRule,
+    scanAlerts,
+    fetchAlertEvents,
+    ackAlertEvent,
+    fetchAuditLog,
     askCaseAi,
     openCaseAi,
     closeCaseAi,

@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS scenarios (
     analysis_end         DATE NOT NULL,
     baseline_start       DATE NOT NULL,
     baseline_end         DATE NOT NULL,
-    default_entry_mode   TEXT NOT NULL CHECK (default_entry_mode IN ('outcome_first', 'marketing', 'sales', 'support')),
+    default_entry_mode   TEXT NOT NULL CHECK (default_entry_mode IN ('outcome_first', 'marketing', 'sales', 'support', 'finance', 'operations', 'hr_capacity')),
     trigger_question     TEXT NOT NULL,
     seed                 INTEGER NOT NULL
 );
@@ -224,6 +224,144 @@ CREATE TABLE IF NOT EXISTS external_signals (
     FOREIGN KEY (scenario_id, competitor_id) REFERENCES competitors (scenario_id, competitor_id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS finance_invoices (
+    scenario_id            TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    invoice_id             TEXT NOT NULL,
+    account_id             TEXT NOT NULL,
+    subscription_id        TEXT NOT NULL,
+    region                 TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE')),
+    segment                TEXT NOT NULL CHECK (segment IN ('SMB', 'Mid-Market', 'Enterprise')),
+    issued_date            DATE NOT NULL,
+    due_date               DATE NOT NULL,
+    paid_date              DATE,
+    list_amount_bhd        NUMERIC(12, 2) NOT NULL CHECK (list_amount_bhd > 0),
+    discount_pct           NUMERIC(5, 2) NOT NULL CHECK (discount_pct BETWEEN 0 AND 100),
+    net_billed_bhd         NUMERIC(12, 2) NOT NULL CHECK (net_billed_bhd >= 0),
+    recognized_revenue_bhd NUMERIC(12, 2) NOT NULL CHECK (recognized_revenue_bhd >= 0),
+    cogs_bhd               NUMERIC(12, 2) NOT NULL CHECK (cogs_bhd >= 0),
+    gross_margin_pct       NUMERIC(6, 2) NOT NULL,
+    days_to_pay            INTEGER CHECK (days_to_pay IS NULL OR days_to_pay >= 0),
+    days_overdue           INTEGER NOT NULL DEFAULT 0 CHECK (days_overdue >= 0),
+    ar_status              TEXT NOT NULL CHECK (ar_status IN ('paid', 'current', 'overdue_30d', 'overdue_60d_plus')),
+    PRIMARY KEY (scenario_id, invoice_id),
+    FOREIGN KEY (scenario_id, account_id) REFERENCES accounts (scenario_id, account_id) ON DELETE CASCADE,
+    FOREIGN KEY (scenario_id, subscription_id) REFERENCES subscriptions (scenario_id, subscription_id) ON DELETE CASCADE,
+    CHECK (due_date >= issued_date),
+    CHECK (paid_date IS NULL OR paid_date >= issued_date)
+);
+
+CREATE TABLE IF NOT EXISTS service_deliveries (
+    scenario_id      TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    delivery_id      TEXT NOT NULL,
+    subscription_id  TEXT NOT NULL,
+    account_id       TEXT NOT NULL,
+    region           TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE')),
+    segment          TEXT NOT NULL CHECK (segment IN ('SMB', 'Mid-Market', 'Enterprise')),
+    delivery_type    TEXT NOT NULL CHECK (delivery_type IN ('hardware_kit', 'field_deployment', 'erp_integration', 'site_activation')),
+    ordered_date     DATE NOT NULL,
+    promised_date    DATE NOT NULL,
+    delivered_date   DATE,
+    fulfillment_days NUMERIC(8, 2) NOT NULL CHECK (fulfillment_days >= 0),
+    sla_target_days  NUMERIC(8, 2) NOT NULL CHECK (sla_target_days > 0),
+    on_time          BOOLEAN NOT NULL,
+    status           TEXT NOT NULL CHECK (status IN ('delivered', 'delayed', 'backlog')),
+    delay_reason     TEXT CHECK (delay_reason IS NULL OR delay_reason IN (
+                         'hardware_stockout', 'dispatch_backlog', 'customs_clearance', 'site_readiness', 'carrier_delay'
+                     )),
+    PRIMARY KEY (scenario_id, delivery_id),
+    FOREIGN KEY (scenario_id, subscription_id) REFERENCES subscriptions (scenario_id, subscription_id) ON DELETE CASCADE,
+    FOREIGN KEY (scenario_id, account_id) REFERENCES accounts (scenario_id, account_id) ON DELETE CASCADE,
+    CHECK (promised_date >= ordered_date),
+    CHECK (delivered_date IS NULL OR delivered_date >= ordered_date)
+);
+
+-- Strictly aggregate team/desk-level capacity metrics (zero individual employee surveillance).
+CREATE TABLE IF NOT EXISTS team_capacity_monthly (
+    scenario_id                TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    capacity_id                TEXT NOT NULL,
+    month_date                 DATE NOT NULL,
+    department_id              TEXT NOT NULL CHECK (department_id IN ('sales', 'support', 'operations', 'marketing', 'finance')),
+    team_name                  TEXT NOT NULL,
+    region                     TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE', 'GCC')),
+    planned_headcount          INTEGER NOT NULL CHECK (planned_headcount > 0),
+    active_headcount           INTEGER NOT NULL CHECK (active_headcount >= 0),
+    open_vacancies             INTEGER NOT NULL CHECK (open_vacancies >= 0),
+    vacancy_rate               NUMERIC(6, 4) NOT NULL CHECK (vacancy_rate BETWEEN 0 AND 1),
+    avg_ramp_months            NUMERIC(5, 2) NOT NULL CHECK (avg_ramp_months >= 0),
+    monthly_workload_units     NUMERIC(12, 2) NOT NULL CHECK (monthly_workload_units >= 0),
+    monthly_capacity_units     NUMERIC(12, 2) NOT NULL CHECK (monthly_capacity_units > 0),
+    workload_to_capacity_ratio NUMERIC(6, 3) NOT NULL CHECK (workload_to_capacity_ratio >= 0),
+    team_attrition_events      INTEGER NOT NULL DEFAULT 0 CHECK (team_attrition_events >= 0),
+    PRIMARY KEY (scenario_id, capacity_id)
+);
+
+-- Persistent executive workflow & governance tables (not deleted by scenario CSV reloads).
+CREATE TABLE IF NOT EXISTS action_items (
+    action_id              TEXT PRIMARY KEY,
+    scenario_id            TEXT NOT NULL,
+    claim_id               TEXT,
+    title                  TEXT NOT NULL,
+    description            TEXT NOT NULL,
+    owner_dept             TEXT NOT NULL,
+    owner_role             TEXT NOT NULL,
+    target_entity          TEXT NOT NULL,
+    priority               TEXT NOT NULL CHECK (priority IN ('high', 'medium', 'low')),
+    status                 TEXT NOT NULL CHECK (status IN ('open', 'in_progress', 'implemented', 'verified', 'closed')),
+    due_date               DATE,
+    target_metric_id       TEXT,
+    baseline_metric_value  NUMERIC(14, 4),
+    target_metric_value    NUMERIC(14, 4),
+    estimated_impact_bhd   NUMERIC(14, 2),
+    verified_metric_value  NUMERIC(14, 4),
+    verified_delta         NUMERIC(14, 4),
+    verification_status    TEXT NOT NULL DEFAULT 'pending' CHECK (verification_status IN ('pending', 'on_track', 'recovered', 'not_recovered')),
+    verification_note      TEXT,
+    verified_at            TIMESTAMPTZ,
+    created_by_role        TEXT NOT NULL DEFAULT 'CEO',
+    created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS alert_rules (
+    rule_id          TEXT PRIMARY KEY,
+    name             TEXT NOT NULL,
+    department_id    TEXT NOT NULL,
+    metric_id        TEXT NOT NULL,
+    operator         TEXT NOT NULL CHECK (operator IN ('gt', 'lt')),
+    threshold_value  NUMERIC(14, 4) NOT NULL,
+    channel          TEXT NOT NULL CHECK (channel IN ('teams', 'slack', 'email')),
+    recipient_role   TEXT NOT NULL,
+    enabled          BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by_role  TEXT NOT NULL DEFAULT 'CEO',
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS alert_events (
+    event_id         TEXT PRIMARY KEY,
+    rule_id          TEXT NOT NULL REFERENCES alert_rules (rule_id) ON DELETE CASCADE,
+    scenario_id      TEXT NOT NULL,
+    department_id    TEXT NOT NULL,
+    metric_id        TEXT NOT NULL,
+    measured_value   NUMERIC(14, 4) NOT NULL,
+    threshold_value  NUMERIC(14, 4) NOT NULL,
+    severity         TEXT NOT NULL CHECK (severity IN ('critical', 'warning', 'info')),
+    channel          TEXT NOT NULL CHECK (channel IN ('teams', 'slack', 'email')),
+    summary          TEXT NOT NULL,
+    payload_json     JSONB NOT NULL DEFAULT '{}'::jsonb,
+    acknowledged     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    audit_id         BIGSERIAL PRIMARY KEY,
+    actor_role       TEXT NOT NULL,
+    action_type      TEXT NOT NULL,
+    scenario_id      TEXT,
+    resource_ref     TEXT,
+    details_json     JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Analytical indexes for sub-50ms cohort, funnel, and attribution queries
 CREATE INDEX IF NOT EXISTS idx_leads_scenario_created       ON leads (scenario_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_leads_scenario_campaign      ON leads (scenario_id, campaign_id);
@@ -252,3 +390,31 @@ CREATE INDEX IF NOT EXISTS idx_market_daily_date            ON market_daily_metr
 CREATE INDEX IF NOT EXISTS idx_mrr_ledger_month             ON mrr_ledger (scenario_id, ledger_month);
 CREATE INDEX IF NOT EXISTS idx_mrr_ledger_sub               ON mrr_ledger (scenario_id, subscription_id);
 CREATE INDEX IF NOT EXISTS idx_ext_signals_date             ON external_signals (scenario_id, published_date);
+
+CREATE INDEX IF NOT EXISTS idx_fin_inv_scenario_issued      ON finance_invoices (scenario_id, issued_date);
+CREATE INDEX IF NOT EXISTS idx_fin_inv_scenario_reg_seg     ON finance_invoices (scenario_id, region, segment);
+CREATE INDEX IF NOT EXISTS idx_fin_inv_scenario_ar          ON finance_invoices (scenario_id, ar_status);
+CREATE INDEX IF NOT EXISTS idx_fin_inv_scenario_sub         ON finance_invoices (scenario_id, subscription_id);
+
+CREATE INDEX IF NOT EXISTS idx_svc_del_scenario_ordered     ON service_deliveries (scenario_id, ordered_date);
+CREATE INDEX IF NOT EXISTS idx_svc_del_scenario_reg_seg     ON service_deliveries (scenario_id, region, segment);
+CREATE INDEX IF NOT EXISTS idx_svc_del_scenario_sub         ON service_deliveries (scenario_id, subscription_id);
+CREATE INDEX IF NOT EXISTS idx_svc_del_scenario_status      ON service_deliveries (scenario_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_team_cap_scenario_month      ON team_capacity_monthly (scenario_id, month_date);
+CREATE INDEX IF NOT EXISTS idx_team_cap_scenario_dept       ON team_capacity_monthly (scenario_id, department_id, team_name);
+
+CREATE INDEX IF NOT EXISTS idx_action_items_scenario_status ON action_items (scenario_id, status);
+CREATE INDEX IF NOT EXISTS idx_alert_events_scenario        ON alert_events (scenario_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created            ON audit_log (created_at DESC);
+
+-- Composite FK indexes for fast cascades and single-scenario deletes
+CREATE INDEX IF NOT EXISTS idx_leads_scenario_account       ON leads (scenario_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_opps_scenario_account        ON opportunities (scenario_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_opps_scenario_lead           ON opportunities (scenario_id, lead_id);
+CREATE INDEX IF NOT EXISTS idx_subs_scenario_account        ON subscriptions (scenario_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_subs_scenario_opp            ON subscriptions (scenario_id, opportunity_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_scenario_account     ON support_tickets (scenario_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_mrr_ledger_account           ON mrr_ledger (scenario_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_fin_inv_scenario_account     ON finance_invoices (scenario_id, account_id);
+CREATE INDEX IF NOT EXISTS idx_svc_del_scenario_account     ON service_deliveries (scenario_id, account_id);

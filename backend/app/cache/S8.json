@@ -1,0 +1,163 @@
+{
+  "scenario_id": "S8",
+  "entry_mode": "operations",
+  "trigger_question": "Why did Saudi fulfillment delays spike and trigger downstream technical tickets and early subscription churn in Feb-Apr 2026?",
+  "analysis_window": "2026-02-01 to 2026-04-30",
+  "baseline_window": "2025-08-01 to 2026-01-31",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in operations (2026-02-01 to 2026-04-30); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "operations",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "operations_fulfillment_backlog",
+      "statement": "SA fulfillment delays surged 7.5% -> 64.6% (median 3.6d -> 17.0d), elevating delayed-cohort 90-day early churn to 45.1% vs. 8.9% on-time (estimated annualized attrition impact: BHD 517,367.40).",
+      "metric_citations": [
+        {
+          "metric_key": "operations::SA::stockout_or_delay_rate",
+          "metric_id": "stockout_or_delay_rate",
+          "scope_label": "SA",
+          "current_value": 0.6457,
+          "baseline_value": 0.0751,
+          "delta": 0.5706,
+          "stat_test_value": 11.877,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "operations::SA::median_fulfillment_days",
+          "metric_id": "median_fulfillment_days",
+          "scope_label": "SA",
+          "current_value": 16.98,
+          "baseline_value": 3.5625,
+          "delta": 13.4175,
+          "stat_test_value": 13.418,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "operations::SA::delayed_delivery_early_churn_rate",
+          "metric_id": "delayed_delivery_early_churn_rate",
+          "scope_label": "SA",
+          "current_value": 0.4512,
+          "baseline_value": 0.0889,
+          "delta": 0.3623,
+          "stat_test_value": 4.177,
+          "p_value": 3e-05
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "service_deliveries",
+          "ids": [
+            "DEL-001253",
+            "DEL-001203",
+            "DEL-001148",
+            "DEL-001250",
+            "DEL-001215",
+            "DEL-001242"
+          ],
+          "sample_count": 6
+        },
+        {
+          "table": "subscriptions",
+          "ids": [
+            "SUB-001154",
+            "SUB-001166",
+            "SUB-001113",
+            "SUB-001180",
+            "SUB-001132",
+            "SUB-001137"
+          ],
+          "sample_count": 6
+        }
+      ],
+      "recoverable_impact_bhd": 517367.4
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "region_segment",
+      "entity_id": "SA::fulfillment",
+      "department_id": "operations",
+      "classification": "fulfillment_backlog_delay",
+      "coaching_or_action_feedback": "Replenish SA hardware safety stock and clear dispatch backlog before escalations trigger additional 90-day cancellations.",
+      "recoverable_bhd": 517367.4,
+      "cited_record_ids": [
+        "DEL-001253",
+        "DEL-001203",
+        "DEL-001148",
+        "DEL-001250",
+        "DEL-001215"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-02-01..2026-04-30",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in operations."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: BetaOps Launches Enterprise ERP Sync Module in UAE",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['SA']); segment mismatch (signal=Enterprise, affected=['none']); no significant CRM mention surge for COMP-BETA (9.2% -> 14.3%, p=0.51321)."
+    },
+    {
+      "hypothesis_tested": "Onboarding support team caused S8 early churn surge",
+      "signal_or_entity_ref": "operations_vs_onboarding_support",
+      "check_category": "lag_attribution",
+      "verdict": "rejected",
+      "evidence_reason": "Onboarding ticket SLA remained within healthy baselines; delayed regional deliveries drove technical escalations and 90-day early cancellations."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "operations",
+      "target_entity": "SA Field Fulfillment",
+      "action": "Expedite safety-stock replenishment, add surge dispatch routing in Saudi Arabia, and proactively check in on delayed active accounts.",
+      "recoverable_impact_bhd": 517367.4,
+      "expected_verification_metric": "on_time_delivery_rate",
+      "expected_lag_days": 45
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 12,
+    "verified_record_ids": 12,
+    "total_metrics_checked": 3,
+    "verified_metrics": 3,
+    "violations": []
+  }
+}

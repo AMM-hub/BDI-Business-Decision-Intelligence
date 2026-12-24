@@ -1,0 +1,209 @@
+{
+  "scenario_id": "S7",
+  "entry_mode": "finance",
+  "trigger_question": "Why did gross margin compress and accounts receivable overdue balances surge in Mar-May 2026?",
+  "analysis_window": "2026-03-01 to 2026-05-31",
+  "baseline_window": "2025-09-01 to 2026-02-28",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in finance (2026-03-01 to 2026-05-31); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "finance",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "finance_discount_margin_erosion",
+      "statement": "AE Mid-Market average invoice discount jumped 8.6% -> 29.7%, compressing realized gross margin from 78.1% to 71.6% (estimated recoverable gross profit: BHD 141,025.23).",
+      "metric_citations": [
+        {
+          "metric_key": "finance::AE Mid-Market::avg_discount_pct",
+          "metric_id": "avg_discount_pct",
+          "scope_label": "AE Mid-Market",
+          "current_value": 29.69,
+          "baseline_value": 8.5727,
+          "delta": 21.1173,
+          "stat_test_value": 17.598,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "finance::AE Mid-Market::gross_margin_pct",
+          "metric_id": "gross_margin_pct",
+          "scope_label": "AE Mid-Market",
+          "current_value": 71.56,
+          "baseline_value": 78.1088,
+          "delta": -6.5488,
+          "stat_test_value": -8.186,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "finance_invoices",
+          "ids": [
+            "INV-0011163",
+            "INV-0009121",
+            "INV-0010319",
+            "INV-0008649",
+            "INV-0010249",
+            "INV-0011761"
+          ],
+          "sample_count": 6
+        }
+      ],
+      "recoverable_impact_bhd": 141025.23
+    },
+    {
+      "claim_id": "CLM-02",
+      "department_scope": "finance",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "finance_ar_collection_stall",
+      "statement": "SA Enterprise DSO deteriorated 27.2d -> 68.4d with 60+ day overdue invoices surging 0.0% -> 37.3% (trapped working capital: BHD 330,189.83).",
+      "metric_citations": [
+        {
+          "metric_key": "finance::SA Enterprise::dso_days",
+          "metric_id": "dso_days",
+          "scope_label": "SA Enterprise",
+          "current_value": 68.37,
+          "baseline_value": 27.1102,
+          "delta": 41.2598,
+          "stat_test_value": 16.504,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "finance::SA Enterprise::ar_overdue_60d_pct",
+          "metric_id": "ar_overdue_60d_pct",
+          "scope_label": "SA Enterprise",
+          "current_value": 0.3734,
+          "baseline_value": 0.0,
+          "delta": 0.3734,
+          "stat_test_value": 13.975,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "finance_invoices",
+          "ids": [
+            "INV-0010357",
+            "INV-0010198",
+            "INV-0008993",
+            "INV-0008639",
+            "INV-0009691",
+            "INV-0008874"
+          ],
+          "sample_count": 6
+        }
+      ],
+      "recoverable_impact_bhd": 330189.83
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "region_segment",
+      "entity_id": "AE::Mid-Market::margin",
+      "department_id": "finance",
+      "classification": "discount_margin_erosion",
+      "coaching_or_action_feedback": "Enforce CFO deal-desk approval tiers for AE Mid-Market discounts exceeding 15% and monitor realized invoice gross margin weekly.",
+      "recoverable_bhd": 141025.23,
+      "cited_record_ids": [
+        "INV-0011163",
+        "INV-0009121",
+        "INV-0010319",
+        "INV-0008649",
+        "INV-0010249"
+      ]
+    },
+    {
+      "entity_type": "region_segment",
+      "entity_id": "SA::Enterprise::ar",
+      "department_id": "finance",
+      "classification": "ar_collection_stall",
+      "coaching_or_action_feedback": "Launch executive collections sprint for overdue SA Enterprise accounts and automate 30d/45d dunning reminders.",
+      "recoverable_bhd": 330189.83,
+      "cited_record_ids": [
+        "INV-0010357",
+        "INV-0010198",
+        "INV-0008993",
+        "INV-0008639",
+        "INV-0009691"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-03-01..2026-05-31",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in finance."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: GammaServe Runs Short-Term SMB Referral Promo in Bahrain",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=BH, affected=['AE', 'SA']); segment mismatch (signal=SMB, affected=['Enterprise', 'Mid-Market']); no significant CRM mention surge for COMP-GAMMA (14.8% -> 23.3%, p=0.31218)."
+    },
+    {
+      "hypothesis_tested": "Cross-department upstream/downstream lag attribution verified",
+      "signal_or_entity_ref": "entity_spine_trace",
+      "check_category": "lag_attribution",
+      "verdict": "upheld",
+      "evidence_reason": "Temporal precedence aligns across linked entity cohorts."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "finance",
+      "target_entity": "AE Mid-Market",
+      "action": "Institute CFO deal-desk approval gate above 15% invoice discount and publish margin-floor guidance for renewals and expansions.",
+      "recoverable_impact_bhd": 141025.23,
+      "expected_verification_metric": "gross_margin_pct",
+      "expected_lag_days": 30
+    },
+    {
+      "priority": "high",
+      "owner_dept": "finance",
+      "target_entity": "SA Enterprise AR",
+      "action": "Trigger executive collections outreach on 60+ day overdue SA Enterprise invoices and automate 30d/45d dunning cadences.",
+      "recoverable_impact_bhd": 330189.83,
+      "expected_verification_metric": "dso_days",
+      "expected_lag_days": 45
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 12,
+    "verified_record_ids": 12,
+    "total_metrics_checked": 4,
+    "verified_metrics": 4,
+    "violations": []
+  }
+}

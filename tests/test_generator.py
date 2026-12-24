@@ -86,6 +86,12 @@ def test_foreign_key_integrity_across_all_scenarios() -> None:
         for r in _read_csv(sid, "external_signals"):
             if r["competitor_id"]:
                 assert r["competitor_id"] in competitors
+        for r in _read_csv(sid, "finance_invoices"):
+            assert r["account_id"] in accounts
+            assert r["subscription_id"] in subs
+        for r in _read_csv(sid, "service_deliveries"):
+            assert r["account_id"] in accounts
+            assert r["subscription_id"] in subs
 
 
 def test_stage_event_chronology_monotonic() -> None:
@@ -154,13 +160,18 @@ def test_no_red_herring_label_leakage_in_external_signals() -> None:
 def test_unified_reason_taxonomies_present_in_baseline() -> None:
     base_loss = Counter(r["loss_reason"] for r in _read_csv("BASELINE", "opportunities") if r["loss_reason"])
     base_churn = Counter(r["churn_reason"] for r in _read_csv("BASELINE", "subscriptions") if r["churn_reason"])
+    base_delay = Counter(r["delay_reason"] for r in _read_csv("BASELINE", "service_deliveries") if r["delay_reason"])
 
     assert len(base_loss) == 6
     assert len(base_churn) == 5
+    assert len(base_delay) == 5
     for val, cnt in base_loss.items():
         assert val == val.lower() and " " not in val
         assert cnt > 0
     for val, cnt in base_churn.items():
+        assert val == val.lower() and " " not in val
+        assert cnt > 0
+    for val, cnt in base_delay.items():
         assert val == val.lower() and " " not in val
         assert cnt > 0
 
@@ -169,8 +180,10 @@ def test_unified_reason_taxonomies_present_in_baseline() -> None:
             continue
         scen_loss = {r["loss_reason"] for r in _read_csv(spec.scenario_id, "opportunities") if r["loss_reason"]}
         scen_churn = {r["churn_reason"] for r in _read_csv(spec.scenario_id, "subscriptions") if r["churn_reason"]}
+        scen_delay = {r["delay_reason"] for r in _read_csv(spec.scenario_id, "service_deliveries") if r["delay_reason"]}
         assert scen_loss.issubset(base_loss.keys()), f"Unseen loss_reason in {spec.scenario_id}: {scen_loss - base_loss.keys()}"
         assert scen_churn.issubset(base_churn.keys()), f"Unseen churn_reason in {spec.scenario_id}: {scen_churn - base_churn.keys()}"
+        assert scen_delay.issubset(base_delay.keys()), f"Unseen delay_reason in {spec.scenario_id}: {scen_delay - base_delay.keys()}"
 
 
 def test_s6_year2_seasonal_window_and_baseline_parity() -> None:

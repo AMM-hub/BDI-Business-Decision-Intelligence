@@ -1,0 +1,186 @@
+{
+  "scenario_id": "S9",
+  "entry_mode": "hr_capacity",
+  "trigger_question": "Why did Team-KSA lead response times soften uniformly across reps while Support-BH faced backlog pressure in Apr-Jun 2026?",
+  "analysis_window": "2026-04-01 to 2026-06-30",
+  "baseline_window": "2025-10-01 to 2026-03-31",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in hr_capacity (2026-04-01 to 2026-06-30); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-02",
+      "department_scope": "hr_capacity",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "hr_team_capacity_deficit",
+      "statement": "Aggregate desk-level capacity deficits hit Team-KSA (sales), Support-BH (support) with sustained open vacancies and elevated workload-to-capacity ratios, explaining uniform regional response/backlog drag (estimated capacity-linked exposure: BHD 35,750.00).",
+      "metric_citations": [
+        {
+          "metric_key": "hr_capacity::Team-KSA (sales)::vacancy_rate",
+          "metric_id": "vacancy_rate",
+          "scope_label": "Team-KSA (sales)",
+          "current_value": 0.3,
+          "baseline_value": 0.0333,
+          "delta": 0.2667,
+          "stat_test_value": 3.408,
+          "p_value": 0.000653
+        },
+        {
+          "metric_key": "hr_capacity::Team-KSA (sales)::workload_to_capacity_ratio",
+          "metric_id": "workload_to_capacity_ratio",
+          "scope_label": "Team-KSA (sales)",
+          "current_value": 1.394,
+          "baseline_value": 0.9515,
+          "delta": 0.4425,
+          "stat_test_value": 7.369,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "hr_capacity::Support-BH (support)::vacancy_rate",
+          "metric_id": "vacancy_rate",
+          "scope_label": "Support-BH (support)",
+          "current_value": 0.375,
+          "baseline_value": 0.0208,
+          "delta": 0.3542,
+          "stat_test_value": 3.845,
+          "p_value": 0.000121
+        },
+        {
+          "metric_key": "hr_capacity::Support-BH (support)::workload_to_capacity_ratio",
+          "metric_id": "workload_to_capacity_ratio",
+          "scope_label": "Support-BH (support)",
+          "current_value": 1.6,
+          "baseline_value": 0.8945,
+          "delta": 0.7055,
+          "stat_test_value": 8.812,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "team_capacity_monthly",
+          "ids": [
+            "CAP-00155",
+            "CAP-00146",
+            "CAP-00137",
+            "CAP-00157",
+            "CAP-00148",
+            "CAP-00139"
+          ],
+          "sample_count": 6
+        }
+      ],
+      "recoverable_impact_bhd": 35750.0
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "rep",
+      "entity_id": "REP-04",
+      "department_id": "sales",
+      "classification": "execution_gap",
+      "coaching_or_action_feedback": "REP-04 shows controllable execution lag: median response 3.34h -> 9.29h (assigned lead ICP remained healthy at 72.99). Enforce <4h first-response SLA routing and proposal-stage deal coaching.",
+      "recoverable_bhd": 0.0,
+      "cited_record_ids": [
+        "OPP-003445",
+        "OPP-003328",
+        "OPP-003316",
+        "OPP-003329"
+      ]
+    },
+    {
+      "entity_type": "team",
+      "entity_id": "Team-KSA",
+      "department_id": "hr_capacity",
+      "classification": "team_capacity_deficit",
+      "coaching_or_action_feedback": "Team-KSA (sales) operated at 30.0% vacancy and 1.39x utilization. Prioritize backfill hiring and temporary cross-desk load balancing rather than penalizing active staff.",
+      "recoverable_bhd": 17550.0,
+      "cited_record_ids": [
+        "CAP-00155",
+        "CAP-00146",
+        "CAP-00137"
+      ]
+    },
+    {
+      "entity_type": "team",
+      "entity_id": "Support-BH",
+      "department_id": "hr_capacity",
+      "classification": "team_capacity_deficit",
+      "coaching_or_action_feedback": "Support-BH (support) operated at 37.5% vacancy and 1.60x utilization. Prioritize backfill hiring and temporary cross-desk load balancing rather than penalizing active staff.",
+      "recoverable_bhd": 18200.0,
+      "cited_record_ids": [
+        "CAP-00157",
+        "CAP-00148",
+        "CAP-00139"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-04-01..2026-06-30",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in sales, hr_capacity."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: UAE SMB Working-Capital Lending Rates Edge Higher by 25 bps",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: macro headline lacks corroborating cross-region demand index contraction (contracted_regions=0/3, lead_z=0.778)."
+    },
+    {
+      "hypothesis_tested": "Individual Sales reps caused uniform regional response-time lag",
+      "signal_or_entity_ref": "hr_capacity_vs_sales_reps",
+      "check_category": "lag_attribution",
+      "verdict": "rejected",
+      "evidence_reason": "Aggregate desk capacity records confirm severe vacancies and overload in Team-KSA, Support-BH, shielding active staff from individual execution-failure attribution."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "hr_capacity",
+      "target_entity": "Team-KSA & Support-BH",
+      "action": "Fast-track backfill hiring for open desk vacancies and activate temporary cross-GCC workload sharing to drop utilization below 1.0x.",
+      "recoverable_impact_bhd": 35750.0,
+      "expected_verification_metric": "workload_to_capacity_ratio",
+      "expected_lag_days": 45
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 6,
+    "verified_record_ids": 6,
+    "total_metrics_checked": 4,
+    "verified_metrics": 4,
+    "violations": []
+  }
+}

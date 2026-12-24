@@ -28,14 +28,14 @@
           </div>
         </div>
 
-        <!-- Dark Segmented Scenario Switcher (S1-S6) -->
-        <div class="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/90 p-1">
+        <!-- Dark Segmented Scenario Switcher (S1-S9 + Uploaded Workspaces) -->
+        <div class="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/90 p-1">
           <button
             v-for="sc in scenarioButtons"
             :key="sc.scenario_id"
             type="button"
             :title="sc.name"
-            class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-semibold transition"
+            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-[11px] font-semibold transition"
             :class="selectedScenarioId === sc.scenario_id
               ? 'bg-white text-slate-950 shadow-sm'
               : 'text-slate-400 hover:bg-slate-800 hover:text-white'"
@@ -45,20 +45,22 @@
               class="h-1.5 w-1.5 rounded-full"
               :class="sc.scenario_id === 'S6'
                 ? 'bg-emerald-400'
-                : (selectedScenarioId === sc.scenario_id ? 'bg-rose-500' : 'bg-rose-400/70')"
+                : sc.scenario_id.startsWith('LIVE')
+                  ? 'bg-sky-400'
+                  : (selectedScenarioId === sc.scenario_id ? 'bg-rose-500' : 'bg-rose-400/70')"
             />
             <span>{{ sc.scenario_id }}</span>
           </button>
         </div>
 
-        <!-- 3-Screen Primary Navigation + Ask AI + Data Health -->
+        <!-- Primary Navigation + Role Switcher + EN/AR + Ask AI + Data Health -->
         <div class="flex flex-wrap items-center gap-2">
           <nav class="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/70 p-1">
             <NuxtLink
               v-for="item in navItems"
               :key="item.to"
               :to="item.to"
-              class="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+              class="rounded-lg px-2.5 py-1.5 text-xs font-medium transition"
               :class="route.path === item.to
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : 'text-slate-300 hover:bg-slate-800 hover:text-white'"
@@ -66,6 +68,28 @@
               {{ item.label }}
             </NuxtLink>
           </nav>
+
+          <select
+            v-model="activeRole"
+            aria-label="Active Governance Role"
+            class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-slate-200 focus:border-indigo-400 focus:outline-none"
+          >
+            <option value="CEO">Role: CEO</option>
+            <option value="CFO">Role: CFO</option>
+            <option value="VP_SALES">Role: VP Sales</option>
+            <option value="VP_MARKETING">Role: VP Mkt</option>
+            <option value="VP_OPS_SUPPORT">Role: VP Ops</option>
+            <option value="CHRO">Role: CHRO</option>
+          </select>
+
+          <button
+            type="button"
+            class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-slate-800"
+            title="Switch Executive Brief between English and Arabic"
+            @click="briefLang = briefLang === 'en' ? 'ar' : 'en'"
+          >
+            {{ briefLang === 'en' ? 'العربية' : 'EN' }}
+          </button>
 
           <button
             type="button"
@@ -81,7 +105,7 @@
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
-            title="Inspect PostgreSQL 14-table counts, MRR ledger reconciliation, and cohort cutoffs"
+            title="Inspect PostgreSQL 17 operational + 4 governance table counts, MRR ledger reconciliation, and cohort cutoffs"
             @click="dataHealthModalOpen = true"
           >
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -135,6 +159,8 @@
 const route = useRoute()
 const {
   selectedScenarioId,
+  activeRole,
+  briefLang,
   scenarios,
   industryModalOpen,
   dataHealthModalOpen,
@@ -145,13 +171,14 @@ const {
 
 const navItems = [
   { label: 'Executive Brief', to: '/' },
-  { label: 'Department & Cohort Explorer', to: '/explorer' },
-  { label: 'Benchmark & Ablation', to: '/benchmark' },
+  { label: 'Explorer', to: '/explorer' },
+  { label: 'Manager Command', to: '/command' },
+  { label: 'Benchmark', to: '/benchmark' },
 ]
 
 const scenarioButtons = computed(() => {
   if (scenarios.value.length) return scenarios.value
-  return ['S1', 'S2', 'S3', 'S4', 'S5', 'S6'].map(id => ({ scenario_id: id, name: id }))
+  return ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9'].map(id => ({ scenario_id: id, name: id }))
 })
 
 const activeScenario = computed(() =>

@@ -186,6 +186,33 @@ BASELINE_CHURN_REASONS = (
     ("competitor_switch", 0.10),
 )
 
+BASELINE_DELAY_REASONS = (
+    ("hardware_stockout", 0.26),
+    ("dispatch_backlog", 0.24),
+    ("customs_clearance", 0.18),
+    ("site_readiness", 0.18),
+    ("carrier_delay", 0.14),
+)
+
+DELIVERY_TYPES = (
+    ("hardware_kit", 0.30, 5.0),
+    ("field_deployment", 0.30, 7.0),
+    ("erp_integration", 0.20, 10.0),
+    ("site_activation", 0.20, 4.0),
+)
+
+CAPACITY_TEAMS = (
+    {"department_id": "sales", "team_name": "Team-BH", "region": "BH", "planned": 6, "workload_per_fte": 42.0},
+    {"department_id": "sales", "team_name": "Team-KSA", "region": "SA", "planned": 10, "workload_per_fte": 45.0},
+    {"department_id": "sales", "team_name": "Team-UAE", "region": "AE", "planned": 8, "workload_per_fte": 44.0},
+    {"department_id": "support", "team_name": "Support-BH", "region": "BH", "planned": 8, "workload_per_fte": 55.0},
+    {"department_id": "support", "team_name": "Support-GCC", "region": "GCC", "planned": 10, "workload_per_fte": 58.0},
+    {"department_id": "operations", "team_name": "FieldOps-SA", "region": "SA", "planned": 9, "workload_per_fte": 38.0},
+    {"department_id": "operations", "team_name": "FieldOps-UAE", "region": "AE", "planned": 6, "workload_per_fte": 36.0},
+    {"department_id": "marketing", "team_name": "DemandGen-GCC", "region": "GCC", "planned": 6, "workload_per_fte": 30.0},
+    {"department_id": "finance", "team_name": "FinOps-BH", "region": "BH", "planned": 5, "workload_per_fte": 34.0},
+)
+
 SEGMENT_MRR_RANGE = {
     "SMB": (240.0, 480.0),
     "Mid-Market": (720.0, 1450.0),
@@ -220,6 +247,9 @@ TABLE_ORDER = (
     "market_daily_metrics",
     "mrr_ledger",
     "external_signals",
+    "finance_invoices",
+    "service_deliveries",
+    "team_capacity_monthly",
 )
 
 
@@ -491,6 +521,96 @@ SCENARIO_SPECS: tuple[ScenarioSpec, ...] = (
         corroborated_signal_ids=(),
         distractor_signal_ids=("SIG-2026-001",),
     ),
+    ScenarioSpec(
+        scenario_id="S7",
+        name="S7 — Finance Discount Erosion & AR Collection Stall",
+        description="AE Mid-Market invoicing experiences heavy discounting eroding gross margin while SA Enterprise receivables stall (DSO spike & 60d+ overdue surge) during Mar-May 2026.",
+        analysis_start=date(2026, 3, 1),
+        analysis_end=date(2026, 5, 31),
+        baseline_start=date(2025, 9, 1),
+        baseline_end=date(2026, 2, 28),
+        default_entry_mode="finance",
+        trigger_question="Why did gross margin compress and accounts receivable overdue balances surge in Mar-May 2026?",
+        signals=(
+            {
+                "signal_id": "SIG-2026-001",
+                "published_date": date(2026, 3, 14),
+                "signal_scope": "competitor_move",
+                "signal_type": "promo_campaign",
+                "region": "BH",
+                "segment": "SMB",
+                "competitor_id": "COMP-GAMMA",
+                "title": "GammaServe Runs Short-Term SMB Referral Promo in Bahrain",
+                "summary": "GammaServe offered modest quarterly referral rebates solely to micro and SMB accounts in Bahrain.",
+                "source_name": "Gulf SaaS Dispatch",
+                "source_url": "https://replay.local/market-feed/2026/item-01",
+            },
+        ),
+        expected_anomaly=True,
+        expected_root_causes=("finance_discount_margin_erosion", "finance_ar_collection_stall"),
+        corroborated_signal_ids=(),
+        distractor_signal_ids=("SIG-2026-001",),
+    ),
+    ScenarioSpec(
+        scenario_id="S8",
+        name="S8 — Operations Fulfillment Backlog & Downstream Churn",
+        description="SA hardware and field deployment deliveries suffer stockout and dispatch delays during Feb-Apr 2026, triggering technical escalations and 90-day early subscription churn.",
+        analysis_start=date(2026, 2, 1),
+        analysis_end=date(2026, 4, 30),
+        baseline_start=date(2025, 8, 1),
+        baseline_end=date(2026, 1, 31),
+        default_entry_mode="operations",
+        trigger_question="Why did Saudi fulfillment delays spike and trigger downstream technical tickets and early subscription churn in Feb-Apr 2026?",
+        signals=(
+            {
+                "signal_id": "SIG-2026-001",
+                "published_date": date(2026, 2, 19),
+                "signal_scope": "competitor_move",
+                "signal_type": "feature_launch",
+                "region": "AE",
+                "segment": "Enterprise",
+                "competitor_id": "COMP-BETA",
+                "title": "BetaOps Launches Enterprise ERP Sync Module in UAE",
+                "summary": "BetaOps released an enterprise-only connector targeting large UAE holding companies.",
+                "source_name": "Regional Tech Brief",
+                "source_url": "https://replay.local/market-feed/2026/item-01",
+            },
+        ),
+        expected_anomaly=True,
+        expected_root_causes=("operations_fulfillment_backlog",),
+        corroborated_signal_ids=(),
+        distractor_signal_ids=("SIG-2026-001",),
+    ),
+    ScenarioSpec(
+        scenario_id="S9",
+        name="S9 — Regional Desk Workforce Capacity Deficit",
+        description="Team-KSA (sales) and Support-BH (support) experience elevated open vacancies and workload-to-capacity overload in Apr-Jun 2026, driving uniform regional response lag without individual rep failure.",
+        analysis_start=date(2026, 4, 1),
+        analysis_end=date(2026, 6, 30),
+        baseline_start=date(2025, 10, 1),
+        baseline_end=date(2026, 3, 31),
+        default_entry_mode="hr_capacity",
+        trigger_question="Why did Team-KSA lead response times soften uniformly across reps while Support-BH faced backlog pressure in Apr-Jun 2026?",
+        signals=(
+            {
+                "signal_id": "SIG-2026-001",
+                "published_date": date(2026, 4, 18),
+                "signal_scope": "local_gcc_macro",
+                "signal_type": "interest_rate",
+                "region": "AE",
+                "segment": "SMB",
+                "competitor_id": "",
+                "title": "UAE SMB Working-Capital Lending Rates Edge Higher by 25 bps",
+                "summary": "Small-business credit facilities in the UAE saw a marginal rate adjustment with no reported GCC-wide demand pullback.",
+                "source_name": "Gulf Finance Monitor",
+                "source_url": "https://replay.local/market-feed/2026/item-01",
+            },
+        ),
+        expected_anomaly=True,
+        expected_root_causes=("hr_team_capacity_deficit",),
+        corroborated_signal_ids=(),
+        distractor_signal_ids=("SIG-2026-001",),
+    ),
 )
 
 
@@ -580,13 +700,15 @@ def _in_date_range(d: date, start: date, end: date) -> bool:
 
 
 def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict[str, Any]]]:
-    """Generate all 14 operational table row sets for a single scenario."""
+    """Generate all 17 operational table row sets for a single scenario."""
     rng = random.Random(seed)
     # Dedicated media RNG ensures spend -> impressions -> clicks -> lead count are
     # causally independent of downstream conversion/ticket outcomes.
     media_rng = random.Random(seed + 1_000)
     # Perturbation RNG ensures untouched baseline paths stay aligned across scenarios.
     fx_rng = random.Random(seed + 10_000)
+    # Dedicated V2 RNG keeps BASELINE and S1-S6 V1 tables bit-for-bit invariant.
+    v2_rng = random.Random(seed + 75_000)
 
     sid = spec.scenario_id
     all_dates = _iter_dates(WINDOW_START, WINDOW_END)
@@ -910,9 +1032,17 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                     and rep["rep_id"] in ("REP-03", "REP-04")
                     and _in_date_range(d, date(2026, 2, 20), date(2026, 4, 30))
                 )
+                # Apply S9: uniform Team-KSA capacity-induced response slowdown (not individual failure).
+                is_s9_ksa_lead = (
+                    sid == "S9"
+                    and rep["team"] == "Team-KSA"
+                    and _in_date_range(d, date(2026, 4, 1), date(2026, 6, 30))
+                )
                 resp_hrs = base_resp_hrs
                 if is_s1_rep_lead:
                     resp_hrs = round(_clamp(fx_rng.lognormvariate(3.32, 0.35), 11.0, 96.0), 2)
+                elif is_s9_ksa_lead:
+                    resp_hrs = round(_clamp(v2_rng.lognormvariate(2.22, 0.28), 5.0, 22.0), 2)
                 else:
                     resp_hrs = round(base_resp_hrs, 2)
 
@@ -1294,6 +1424,135 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                 }
             )
 
+    # 4b. Operations service_deliveries (V2 RNG — zero effect on V1 tables except S8 churn/tickets).
+    deliveries_rows: list[dict[str, Any]] = []
+    del_seq = 0
+    s8_delayed_subs: set[str] = set()
+    subs_row_by_id = {r["subscription_id"]: r for r in subs_rows}
+    subs_meta_by_id = {m["subscription_id"]: m for m in active_subs_meta}
+    for sub in active_subs_meta:
+        sub_start = sub["started_at"]
+        reg = sub["region"]
+        seg = sub["segment"]
+        dtype, _, sla_days = v2_rng.choice(DELIVERY_TYPES)
+        # Keep baseline order shortly before subscription go-live.
+        ordered_d = max(WINDOW_START, sub_start - timedelta(days=v2_rng.randint(0, 2)))
+        promised_d = ordered_d + timedelta(days=int(sla_days))
+
+        is_s8_sa_target = (
+            sid == "S8"
+            and reg == "SA"
+            and not sub["is_seed"]
+            and _in_date_range(sub_start, date(2026, 2, 1), date(2026, 4, 30))
+        )
+        if is_s8_sa_target:
+            is_delayed = v2_rng.random() < 0.62
+        else:
+            is_delayed = v2_rng.random() < 0.085
+
+        if is_delayed:
+            if is_s8_sa_target:
+                extra_days = v2_rng.uniform(7.5, 19.5)
+                delay_reason = _weighted_choice(
+                    v2_rng,
+                    (
+                        ("hardware_stockout", 0.44),
+                        ("dispatch_backlog", 0.36),
+                        ("customs_clearance", 0.08),
+                        ("site_readiness", 0.07),
+                        ("carrier_delay", 0.05),
+                    ),
+                )
+            else:
+                extra_days = v2_rng.uniform(2.0, 6.5)
+                delay_reason = _weighted_choice(v2_rng, BASELINE_DELAY_REASONS)
+            fulfill_days = round(sla_days + extra_days, 2)
+            delivered_cand = ordered_d + timedelta(days=int(round(fulfill_days)))
+            if delivered_cand <= WINDOW_END:
+                delivered_d_str = delivered_cand.isoformat()
+                del_status = "delayed"
+            else:
+                delivered_d_str = ""
+                del_status = "backlog"
+            on_time_flag = False
+        else:
+            fulfill_days = round(_clamp(v2_rng.uniform(1.8, sla_days * 0.94), 1.0, sla_days), 2)
+            delivered_cand = ordered_d + timedelta(days=int(round(fulfill_days)))
+            if delivered_cand > WINDOW_END:
+                delivered_cand = WINDOW_END
+            delivered_d_str = delivered_cand.isoformat()
+            del_status = "delivered"
+            delay_reason = ""
+            on_time_flag = True
+
+        del_seq += 1
+        deliveries_rows.append(
+            {
+                "scenario_id": sid,
+                "delivery_id": f"DEL-{del_seq:06d}",
+                "subscription_id": sub["subscription_id"],
+                "account_id": sub["account_id"],
+                "region": reg,
+                "segment": seg,
+                "delivery_type": dtype,
+                "ordered_date": ordered_d.isoformat(),
+                "promised_date": promised_d.isoformat(),
+                "delivered_date": delivered_d_str,
+                "fulfillment_days": f"{fulfill_days:.2f}",
+                "sla_target_days": f"{sla_days:.2f}",
+                "on_time": "true" if on_time_flag else "false",
+                "status": del_status,
+                "delay_reason": delay_reason,
+            }
+        )
+
+        # In S8 ONLY, delayed SA deliveries spawn escalated technical tickets (not onboarding)
+        # and drive downstream 90-day early subscription churn.
+        if is_s8_sa_target and not on_time_flag:
+            s8_delayed_subs.add(sub["subscription_id"])
+            t_day = min(WINDOW_END, sub_start + timedelta(days=v2_rng.randint(8, 28)))
+            t_dt = _random_ts_on_day(v2_rng, t_day)
+            prio = _weighted_choice(v2_rng, (("high", 0.55), ("critical", 0.30), ("medium", 0.15)))
+            sla_tgt = SLA_TARGETS[prio]
+            first_h = round(_clamp(v2_rng.lognormvariate(1.2, 0.35), 0.8, sla_tgt * 0.8), 2)
+            res_h = round(max(first_h + 1.0, _clamp(v2_rng.lognormvariate(2.9, 0.35), 8.0, 56.0)), 2)
+            csat = round(_clamp(v2_rng.gauss(2.75, 0.45), 1.0, 4.3), 2)
+            tkt_seq += 1
+            tickets_rows.append(
+                {
+                    "scenario_id": sid,
+                    "ticket_id": f"TKT-{tkt_seq:07d}",
+                    "subscription_id": sub["subscription_id"],
+                    "account_id": sub["account_id"],
+                    "category": "technical",
+                    "priority": prio,
+                    "created_at": _iso_ts(t_dt),
+                    "first_response_hours": f"{first_h:.2f}",
+                    "resolution_hours": f"{res_h:.2f}",
+                    "sla_target_hours": f"{sla_tgt:.2f}",
+                    "sla_breached": "true" if res_h > sla_tgt else "false",
+                    "csat_score": f"{csat:.2f}",
+                }
+            )
+            if sub["churned_at"] is None and v2_rng.random() < 0.48:
+                cand_churn = sub_start + timedelta(days=v2_rng.randint(24, 84))
+                if cand_churn <= WINDOW_END:
+                    sub["churned_at"] = cand_churn
+                    srow = subs_row_by_id[sub["subscription_id"]]
+                    srow["churned_at"] = cand_churn.isoformat()
+                    srow["churn_reason"] = _weighted_choice(
+                        v2_rng,
+                        (
+                            ("low_adoption", 0.38),
+                            ("business_change", 0.24),
+                            ("onboarding_support_issue", 0.20),
+                            ("competitor_switch", 0.12),
+                            ("budget_cut", 0.06),
+                        ),
+                    )
+                    if srow["onboarding_completed_at"] and date.fromisoformat(srow["onboarding_completed_at"]) > cand_churn:
+                        srow["onboarding_completed_at"] = ""
+
     # 5. Monthly MRR ledger reconciled strictly to subscriptions.
     ledger_rows: list[dict[str, Any]] = []
     ldg_seq = 0
@@ -1369,6 +1628,145 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                         }
                     )
 
+    # 5b. Finance invoices (1 per active subscription-month, V2 RNG).
+    invoices_rows: list[dict[str, Any]] = []
+    inv_seq = 0
+    for m_start in all_months:
+        m_end = date(m_start.year, m_start.month, calendar.monthrange(m_start.year, m_start.month)[1])
+        is_s7_month = sid == "S7" and _in_date_range(m_start, date(2026, 3, 1), date(2026, 5, 31))
+        for sub in active_subs_meta:
+            sub_start = sub["started_at"]
+            churn_d = sub["churned_at"]
+            if sub_start > m_end or (churn_d is not None and churn_d < m_start):
+                continue
+            reg = sub["region"]
+            seg = sub["segment"]
+            mrr = sub["mrr_bhd"]
+            issued_d = max(m_start, sub_start)
+            due_d = issued_d + timedelta(days=30)
+
+            base_disc = _clamp(v2_rng.gauss(8.5, 2.2), 2.0, 16.0)
+            base_pay_days = int(round(_clamp(v2_rng.gauss(27.0, 6.5), 10.0, 52.0)))
+
+            is_s7_ae_mm = is_s7_month and reg == "AE" and seg == "Mid-Market"
+            is_s7_sa_ent = is_s7_month and reg == "SA" and seg == "Enterprise"
+
+            if is_s7_ae_mm:
+                disc_pct = round(_clamp(v2_rng.gauss(29.5, 4.2), 18.0, 42.0), 2)
+            else:
+                disc_pct = round(base_disc, 2)
+
+            # Fixed cost-to-serve anchored to list price (~78% margin at baseline 8.5% discount).
+            list_amt = round(mrr / 0.915, 2)
+            net_billed = round(list_amt * (1.0 - disc_pct / 100.0), 2)
+            cogs_bhd = round(list_amt * 0.20, 2)
+            recognized_rev = net_billed
+            gm_pct = round(((recognized_rev - cogs_bhd) / recognized_rev) * 100.0, 2) if recognized_rev > 0 else 0.0
+
+            if is_s7_sa_ent:
+                pay_days = int(round(_clamp(v2_rng.gauss(68.0, 12.0), 38.0, 115.0)))
+                unpaid_roll = v2_rng.random()
+            else:
+                pay_days = base_pay_days
+                unpaid_roll = 1.0
+
+            paid_cand = issued_d + timedelta(days=pay_days)
+            if (is_s7_sa_ent and unpaid_roll < 0.42) or paid_cand > WINDOW_END:
+                paid_d_str = ""
+                days_to_pay_str = ""
+                ref_end = min(WINDOW_END, date(2026, 6, 30) if is_s7_sa_ent else WINDOW_END)
+                days_overdue = max(0, (ref_end - due_d).days)
+                if is_s7_sa_ent and days_overdue < 62:
+                    days_overdue = int(round(_clamp(v2_rng.gauss(74.0, 10.0), 61.0, 110.0)))
+                if days_overdue == 0:
+                    ar_status = "current"
+                elif days_overdue <= 60:
+                    ar_status = "overdue_30d"
+                else:
+                    ar_status = "overdue_60d_plus"
+            else:
+                paid_d_str = paid_cand.isoformat()
+                days_to_pay_str = str(pay_days)
+                days_overdue = max(0, (paid_cand - due_d).days)
+                if is_s7_sa_ent and days_overdue >= 60:
+                    ar_status = "overdue_60d_plus"
+                elif days_overdue > 60:
+                    ar_status = "overdue_60d_plus"
+                else:
+                    ar_status = "paid"
+
+            inv_seq += 1
+            invoices_rows.append(
+                {
+                    "scenario_id": sid,
+                    "invoice_id": f"INV-{inv_seq:07d}",
+                    "account_id": sub["account_id"],
+                    "subscription_id": sub["subscription_id"],
+                    "region": reg,
+                    "segment": seg,
+                    "issued_date": issued_d.isoformat(),
+                    "due_date": due_d.isoformat(),
+                    "paid_date": paid_d_str,
+                    "list_amount_bhd": f"{list_amt:.2f}",
+                    "discount_pct": f"{disc_pct:.2f}",
+                    "net_billed_bhd": f"{net_billed:.2f}",
+                    "recognized_revenue_bhd": f"{recognized_rev:.2f}",
+                    "cogs_bhd": f"{cogs_bhd:.2f}",
+                    "gross_margin_pct": f"{gm_pct:.2f}",
+                    "days_to_pay": days_to_pay_str,
+                    "days_overdue": days_overdue,
+                    "ar_status": ar_status,
+                }
+            )
+
+    # 5c. Strictly aggregate team/desk workforce capacity metrics (zero individual surveillance).
+    capacity_rows: list[dict[str, Any]] = []
+    cap_seq = 0
+    for m_start in all_months:
+        is_s9_month = sid == "S9" and _in_date_range(m_start, date(2026, 4, 1), date(2026, 6, 30))
+        s_factor = SEASONAL_BY_MONTH[m_start.month]
+        for tm in CAPACITY_TEAMS:
+            planned = tm["planned"]
+            is_s9_desk = is_s9_month and tm["team_name"] in ("Team-KSA", "Support-BH")
+            if is_s9_desk:
+                vacancies = max(2, int(round(planned * 0.34)))
+                active = max(1, planned - vacancies)
+                ramp_mo = round(_clamp(v2_rng.gauss(4.6, 0.4), 3.6, 6.0), 2)
+                attrition_ev = v2_rng.randint(1, 2)
+                workload_units = round(planned * tm["workload_per_fte"] * s_factor * v2_rng.uniform(0.95, 1.06), 2)
+            else:
+                vac_roll = v2_rng.random()
+                vacancies = 1 if vac_roll < 0.28 else 0
+                active = max(1, planned - vacancies)
+                ramp_mo = round(_clamp(v2_rng.gauss(2.2, 0.35), 1.4, 3.4), 2)
+                attrition_ev = 1 if v2_rng.random() < 0.04 else 0
+                workload_units = round(planned * tm["workload_per_fte"] * s_factor * v2_rng.uniform(0.76, 0.90), 2)
+
+            cap_units = round(active * tm["workload_per_fte"], 2)
+            vac_rate = round(vacancies / planned, 4)
+            w_to_c = round(workload_units / cap_units, 3)
+
+            cap_seq += 1
+            capacity_rows.append(
+                {
+                    "scenario_id": sid,
+                    "capacity_id": f"CAP-{cap_seq:05d}",
+                    "month_date": m_start.isoformat(),
+                    "department_id": tm["department_id"],
+                    "team_name": tm["team_name"],
+                    "region": tm["region"],
+                    "planned_headcount": planned,
+                    "active_headcount": active,
+                    "open_vacancies": vacancies,
+                    "vacancy_rate": f"{vac_rate:.4f}",
+                    "avg_ramp_months": f"{ramp_mo:.2f}",
+                    "monthly_workload_units": f"{workload_units:.2f}",
+                    "monthly_capacity_units": f"{cap_units:.2f}",
+                    "workload_to_capacity_ratio": f"{w_to_c:.3f}",
+                    "team_attrition_events": attrition_ev,
+                }
+            )
+
     # 6. External signals with neutral chronological IDs and URLs.
     signals_rows = [
         {
@@ -1404,6 +1802,9 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
         "market_daily_metrics": market_rows,
         "mrr_ledger": ledger_rows,
         "external_signals": signals_rows,
+        "finance_invoices": invoices_rows,
+        "service_deliveries": deliveries_rows,
+        "team_capacity_monthly": capacity_rows,
     }
 
 
@@ -1458,8 +1859,8 @@ def generate_all(seed: int = 42, out_root: Path = GENERATED_ROOT) -> None:
         print(
             f"Generated {spec.scenario_id:8s} | accounts={len(tables['accounts']):5d} "
             f"leads={len(tables['leads']):5d} opps={len(tables['opportunities']):5d} "
-            f"subs={len(tables['subscriptions']):4d} tickets={len(tables['support_tickets']):5d} "
-            f"ledger={len(tables['mrr_ledger']):5d}"
+            f"subs={len(tables['subscriptions']):4d} inv={len(tables['finance_invoices']):5d} "
+            f"del={len(tables['service_deliveries']):4d} cap={len(tables['team_capacity_monthly']):3d}"
         )
 
 

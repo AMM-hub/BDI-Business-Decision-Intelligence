@@ -67,7 +67,7 @@
       </span>
     </div>
 
-    <EChartBox :option="graphOption" :height="430" />
+    <EChartBox :option="graphOption" :height="540" />
   </section>
 </template>
 
@@ -81,21 +81,30 @@ const props = defineProps<{
 }>()
 
 const METRIC_LABELS: Record<string, { label: string; dept: string; x: number; y: number }> = {
-  market_demand_index: { label: 'Market Demand\nIndex', dept: 'external_market', x: 90, y: 36 },
-  leads_generated: { label: 'Leads\nGenerated', dept: 'marketing', x: 375, y: 36 },
-  avg_icp_score: { label: 'Avg ICP Fit\nScore', dept: 'marketing', x: 90, y: 114 },
-  mql_to_sql_rate: { label: 'MQL → SQL\nRate', dept: 'marketing', x: 375, y: 114 },
-  attributed_pipeline_bhd: { label: 'Attributed\nPipeline (BHD)', dept: 'marketing', x: 660, y: 114 },
-  mrr_new_business: { label: 'New Business\nMRR (BHD)', dept: 'finance_outcomes', x: 945, y: 114 },
-  median_first_response_hours: { label: 'Median First\nResponse (hrs)', dept: 'sales', x: 90, y: 192 },
-  proposal_to_win_rate: { label: 'Proposal → Win\nRate', dept: 'sales', x: 375, y: 192 },
-  booked_new_arr: { label: 'Booked New\nARR (BHD)', dept: 'finance_outcomes', x: 660, y: 192 },
-  competitor_mention_loss_share: { label: 'Competitor\nLoss Share', dept: 'sales', x: 90, y: 270 },
-  overall_win_rate: { label: 'Overall\nWin Rate', dept: 'sales', x: 375, y: 270 },
-  onboarding_sla_breach_rate: { label: 'Onboarding SLA\nBreach Rate', dept: 'support', x: 90, y: 394 },
-  onboarding_csat: { label: 'Onboarding\nCSAT', dept: 'support', x: 375, y: 346 },
-  early_90d_churn_rate: { label: 'Early 90-Day\nChurn Rate', dept: 'support', x: 375, y: 446 },
-  mrr_churn: { label: 'Churned MRR\n(BHD)', dept: 'finance_outcomes', x: 660, y: 446 },
+  market_demand_index: { label: 'Market Demand\nIndex', dept: 'external_market', x: 95, y: 34 },
+  leads_generated: { label: 'Leads\nGenerated', dept: 'marketing', x: 375, y: 34 },
+  avg_icp_score: { label: 'Avg ICP Fit\nScore', dept: 'marketing', x: 95, y: 102 },
+  mql_to_sql_rate: { label: 'MQL → SQL\nRate', dept: 'marketing', x: 375, y: 102 },
+  attributed_pipeline_bhd: { label: 'Attributed\nPipeline (BHD)', dept: 'marketing', x: 660, y: 102 },
+  mrr_new_business: { label: 'New Business\nMRR (BHD)', dept: 'finance_outcomes', x: 945, y: 102 },
+  vacancy_rate: { label: 'Desk Vacancy\nRate', dept: 'hr_capacity', x: 95, y: 176 },
+  workload_to_capacity_ratio: { label: 'Workload /\nCapacity', dept: 'hr_capacity', x: 375, y: 176 },
+  median_first_response_hours: { label: 'Median First\nResponse (hrs)', dept: 'sales', x: 660, y: 176 },
+  proposal_to_win_rate: { label: 'Proposal → Win\nRate', dept: 'sales', x: 945, y: 176 },
+  booked_new_arr: { label: 'Booked New\nARR (BHD)', dept: 'finance_outcomes', x: 1180, y: 176 },
+  competitor_mention_loss_share: { label: 'Competitor\nLoss Share', dept: 'sales', x: 95, y: 248 },
+  overall_win_rate: { label: 'Overall\nWin Rate', dept: 'sales', x: 375, y: 248 },
+  avg_discount_pct: { label: 'Avg Invoice\nDiscount %', dept: 'finance', x: 660, y: 248 },
+  gross_margin_pct: { label: 'Gross Margin\n%', dept: 'finance', x: 945, y: 248 },
+  dso_days: { label: 'DSO\n(Days)', dept: 'finance', x: 660, y: 318 },
+  ar_overdue_60d_pct: { label: 'AR Overdue\n60+ Days %', dept: 'finance', x: 945, y: 318 },
+  onboarding_sla_breach_rate: { label: 'Onboarding SLA\nBreach Rate', dept: 'support', x: 95, y: 388 },
+  onboarding_csat: { label: 'Onboarding\nCSAT', dept: 'support', x: 375, y: 344 },
+  early_90d_churn_rate: { label: 'Early 90-Day\nChurn Rate', dept: 'support', x: 375, y: 416 },
+  stockout_or_delay_rate: { label: 'Stockout /\nDelay Rate', dept: 'operations', x: 95, y: 486 },
+  median_fulfillment_days: { label: 'Median\nFulfillment (d)', dept: 'operations', x: 375, y: 486 },
+  delayed_delivery_early_churn_rate: { label: 'Delayed-Deliv\n90d Churn', dept: 'operations', x: 660, y: 486 },
+  mrr_churn: { label: 'Churned MRR\n(BHD)', dept: 'finance_outcomes', x: 945, y: 452 },
 }
 
 const DEPT_DISPLAY: Record<string, string> = {
@@ -103,6 +112,9 @@ const DEPT_DISPLAY: Record<string, string> = {
   marketing: 'Marketing',
   sales: 'Sales',
   support: 'Support & Onboarding',
+  finance: 'Finance, Margin & AR',
+  operations: 'Operations & Fulfillment',
+  hr_capacity: 'HR & Workforce Capacity',
   finance_outcomes: 'Finance / MRR',
 }
 
@@ -201,7 +213,7 @@ const graphOption = computed(() => {
       x,
       y,
       symbol: 'roundRect',
-      symbolSize: [164, 42],
+      symbolSize: [148, 40],
       value: n.status,
       meta: n,
       itemStyle: {
@@ -300,10 +312,10 @@ const graphOption = computed(() => {
         type: 'graph',
         layout: 'none',
         roam: false,
-        left: 102,
-        right: 102,
-        top: 34,
-        bottom: 34,
+        left: 96,
+        right: 96,
+        top: 30,
+        bottom: 30,
         edgeSymbol: ['none', 'arrow'],
         edgeSymbolSize: [0, 8],
         data: graphNodes,

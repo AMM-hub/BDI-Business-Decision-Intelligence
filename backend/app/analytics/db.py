@@ -30,6 +30,10 @@ ALLOWED_EVIDENCE_TABLES: dict[str, str] = {
     "support_tickets": "ticket_id",
     "external_signals": "signal_id",
     "mrr_ledger": "ledger_id",
+    "finance_invoices": "invoice_id",
+    "service_deliveries": "delivery_id",
+    "team_capacity_monthly": "capacity_id",
+    "action_items": "action_id",
 }
 
 _pool: ConnectionPool | None = None
@@ -94,6 +98,9 @@ def fetch_evidence_rows(
     safe_ids = list(dict.fromkeys(str(i) for i in ids))[:limit]
     if table == "scenarios":
         sql = "SELECT * FROM scenarios WHERE scenario_id = ANY(%s) LIMIT %s"
+        return fetch_all(conn, sql, (safe_ids, limit))
+    if table == "action_items":
+        sql = "SELECT * FROM action_items WHERE action_id = ANY(%s) ORDER BY action_id LIMIT %s"
         return fetch_all(conn, sql, (safe_ids, limit))
     sql = f"SELECT * FROM {table} WHERE scenario_id = %s AND {pk_col} = ANY(%s) ORDER BY {pk_col} LIMIT %s"
     return fetch_all(conn, sql, (scenario_id, safe_ids, limit))

@@ -35,7 +35,7 @@ def test_department_registry_dynamic_discovery() -> None:
     registry = create_default_registry()
     assert isinstance(registry, DepartmentRegistry)
     ids = registry.list_ids()
-    assert ids == ["marketing", "sales", "support"]
+    assert ids == ["marketing", "sales", "support", "finance", "operations", "hr_capacity"]
     metas = registry.list_departments()
     assert all(m.kpi_ids and m.primary_tables for m in metas)
 
@@ -196,6 +196,7 @@ def test_active_causal_path_across_all_scenarios_s1_to_s6() -> None:
         },
         "S4": {
             ("competitor_mention_loss_share", "overall_win_rate"),
+            ("proposal_to_win_rate", "booked_new_arr"),
         },
         "S5": {
             ("market_demand_index", "leads_generated"),
@@ -207,7 +208,7 @@ def test_active_causal_path_across_all_scenarios_s1_to_s6() -> None:
         "S1": {"median_first_response_hours", "proposal_to_win_rate"},
         "S2": {"avg_icp_score", "mql_to_sql_rate"},
         "S3": {"onboarding_sla_breach_rate", "onboarding_csat", "early_90d_churn_rate"},
-        "S4": {"competitor_mention_loss_share", "overall_win_rate"},
+        "S4": {"competitor_mention_loss_share", "overall_win_rate", "proposal_to_win_rate"},
         "S5": {"market_demand_index", "leads_generated"},
         "S6": set(),
     }
@@ -216,7 +217,7 @@ def test_active_causal_path_across_all_scenarios_s1_to_s6() -> None:
         "S1": {"booked_new_arr"},
         "S2": {"attributed_pipeline_bhd", "mrr_new_business"},
         "S3": {"mrr_churn"},
-        "S4": set(),
+        "S4": {"booked_new_arr"},
         "S5": set(),
         "S6": set(),
     }
@@ -322,3 +323,39 @@ def test_sales_teams_rollup_and_marketing_monthly_trend() -> None:
         incident_icp = sum(by_month[m]["avg_icp_score"] for m in ("2025-11", "2025-12", "2026-01")) / 3.0
         baseline_icp = sum(by_month[m]["avg_icp_score"] for m in ("2025-05", "2025-06", "2025-07")) / 3.0
         assert incident_icp < baseline_icp - 3.0
+
+
+def test_s7_finance_discount_and_ar_stall_and_rejects_bh_signal() -> None:
+    bundle = build_evidence_bundle("S7")
+    assert bundle.anomaly_detected is True
+    assert "finance" in bundle.primary_anomaly_departments
+    fin = bundle.department_diagnostics["finance"]
+    classes = {b.classification for b in fin.bottlenecks}
+    assert {"discount_margin_erosion", "ar_collection_stall"}.issubset(classes)
+    sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
+    assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"
+    # No false positives on unrelated departments.
+    assert bundle.department_diagnostics["operations"].bottlenecks == []
+    assert bundle.department_diagnostics["hr_capacity"].bottlenecks == []
+
+
+def test_s8_operations_backlog_drives_early_churn_without_onboarding_false_alarm() -> None:
+    bundle = build_evidence_bundle("S8")
+    assert bundle.anomaly_detected is True
+    assert "operations" in bundle.primary_anomaly_departments
+    ops = bundle.department_diagnostics["operations"]
+    assert any(b.classification == "fulfillment_backlog_delay" and b.metrics["region"] == "SA" for b in ops.bottlenecks)
+    assert bundle.department_diagnostics["support"].bottlenecks == []
+    sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
+    assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"
+
+
+def test_s9_hr_capacity_deficit_detected_and_rejects_uae_rate_signal() -> None:
+    bundle = build_evidence_bundle("S9")
+    assert bundle.anomaly_detected is True
+    assert "hr_capacity" in bundle.primary_anomaly_departments
+    hr = bundle.department_diagnostics["hr_capacity"]
+    desks = {b.entity_id for b in hr.bottlenecks if b.classification == "team_capacity_deficit"}
+    assert {"Team-KSA", "Support-BH"}.issubset(desks)
+    sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
+    assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"

@@ -13,6 +13,10 @@ RootCauseCode = Literal[
     "support_onboarding_sla_churn",
     "competitor_pricing_pressure",
     "external_market_demand_shock",
+    "finance_discount_margin_erosion",
+    "finance_ar_collection_stall",
+    "operations_fulfillment_backlog",
+    "hr_team_capacity_deficit",
     "normal_seasonality",
     "other_unclassified",
 ]

@@ -500,6 +500,253 @@
         </section>
       </template>
 
+      <!-- Finance, Margin & AR Pack -->
+      <template v-else-if="activeTab === 'finance'">
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Recognized Revenue</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">{{ formatBhd(deptData.diagnostics.summary_kpis.recognized_revenue_bhd) }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Gross Profit: {{ formatBhd(deptData.diagnostics.summary_kpis.gross_profit_bhd) }}</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Realized Gross Margin</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">{{ deptData.diagnostics.summary_kpis.gross_margin_pct }}%</p>
+            <p class="mt-1 text-[11px] text-slate-500">Avg Discount: {{ deptData.diagnostics.summary_kpis.avg_discount_pct }}%</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">DSO (Collection Days)</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">{{ deptData.diagnostics.summary_kpis.dso_days }}d</p>
+            <p class="mt-1 text-[11px] text-slate-500">Invoices: {{ deptData.diagnostics.summary_kpis.invoice_count }}</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">AR Overdue 60d+</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-rose-700 tabular-nums">{{ formatPct(deptData.diagnostics.summary_kpis.ar_overdue_60d_pct) }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Trapped: {{ formatBhd(deptData.diagnostics.summary_kpis.overdue_60d_bhd) }}</p>
+          </div>
+        </section>
+
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">24-Month Discount Rate vs. Gross Margin %</h2>
+            <EChartBox :option="financeTrendOption" :height="280" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Accounts Receivable Aging Buckets (BHD)</h2>
+            <EChartBox :option="financeAgingOption" :height="280" />
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Region × Segment Margin &amp; Collections</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2">Segment</th>
+                  <th class="px-3 py-2 text-right">Invoices</th>
+                  <th class="px-3 py-2 text-right">Recognized Rev</th>
+                  <th class="px-3 py-2 text-right">Avg Discount</th>
+                  <th class="px-3 py-2 text-right">Gross Margin</th>
+                  <th class="px-3 py-2 text-right">DSO</th>
+                  <th class="px-3 py-2 text-right">Overdue 60d+</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="r in deptData.explorer.region_segment_summary"
+                  :key="`${r.region}-${r.segment}`"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id.startsWith(`${r.region}::${r.segment}`)) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-3 py-2 font-mono font-semibold">{{ r.region }}</td>
+                  <td class="px-3 py-2">{{ r.segment }}</td>
+                  <td class="px-3 py-2 text-right">{{ r.invoice_count }}</td>
+                  <td class="px-3 py-2 text-right">{{ formatBhd(r.recognized_revenue_bhd) }}</td>
+                  <td class="px-3 py-2 text-right">{{ r.avg_discount_pct }}%</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ r.gross_margin_pct }}%</td>
+                  <td class="px-3 py-2 text-right">{{ r.dso_days ?? '—' }}d</td>
+                  <td class="px-3 py-2 text-right">{{ formatPct(r.ar_overdue_60d_pct) }} ({{ formatBhd(r.overdue_60d_bhd) }})</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Top Margin-Erosion &amp; Overdue Invoices</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-2.5 py-2">Invoice ID</th>
+                  <th class="px-2.5 py-2">Region / Seg</th>
+                  <th class="px-2.5 py-2">Issued</th>
+                  <th class="px-2.5 py-2 text-right">List BHD</th>
+                  <th class="px-2.5 py-2 text-right">Discount %</th>
+                  <th class="px-2.5 py-2 text-right">Gross Margin %</th>
+                  <th class="px-2.5 py-2 text-right">Days Overdue</th>
+                  <th class="px-2.5 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="inv in deptData.explorer.top_margin_erosion_invoices" :key="inv.invoice_id" class="hover:bg-slate-50/70">
+                  <td class="px-2.5 py-2 font-mono text-[11px] font-semibold">{{ inv.invoice_id }}</td>
+                  <td class="px-2.5 py-2">{{ inv.region }} · {{ inv.segment }}</td>
+                  <td class="px-2.5 py-2 font-mono text-[11px]">{{ inv.issued_date }}</td>
+                  <td class="px-2.5 py-2 text-right">{{ formatBhd(inv.list_amount_bhd) }}</td>
+                  <td class="px-2.5 py-2 text-right font-semibold text-rose-700">{{ inv.discount_pct }}%</td>
+                  <td class="px-2.5 py-2 text-right">{{ inv.gross_margin_pct }}%</td>
+                  <td class="px-2.5 py-2 text-right">{{ inv.days_overdue }}d</td>
+                  <td class="px-2.5 py-2 font-mono text-[10px] uppercase">{{ inv.ar_status }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- Operations & Fulfillment Pack -->
+      <template v-else-if="activeTab === 'operations'">
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Deliveries</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">{{ deptData.diagnostics.summary_kpis.delivery_volume }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Window fulfillment orders</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">On-Time SLA Rate</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">{{ formatPct(deptData.diagnostics.summary_kpis.on_time_delivery_rate) }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Delayed: {{ formatPct(deptData.diagnostics.summary_kpis.stockout_or_delay_rate) }}</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Median Cycle Time</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-slate-900 tabular-nums">{{ deptData.diagnostics.summary_kpis.median_fulfillment_days }}d</p>
+            <p class="mt-1 text-[11px] text-slate-500">Order to delivery</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Delayed 90d Early Churn</p>
+            <p class="mt-1.5 font-mono text-xl font-bold text-rose-700 tabular-nums">{{ formatPct(deptData.diagnostics.summary_kpis.delayed_delivery_early_churn_rate) }}</p>
+            <p class="mt-1 text-[11px] text-slate-500">Churned subs: {{ deptData.diagnostics.summary_kpis.delayed_churned_subs }}</p>
+          </div>
+        </section>
+
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">24-Month On-Time SLA % vs. Median Fulfillment Days</h2>
+            <EChartBox :option="opsTrendOption" :height="280" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Delayed vs. On-Time 90-Day Early Churn by Region</h2>
+            <EChartBox :option="opsChurnOption" :height="280" />
+          </div>
+        </section>
+
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Regional Fulfillment Health</h2>
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2 text-right">Deliveries</th>
+                  <th class="px-3 py-2 text-right">On-Time %</th>
+                  <th class="px-3 py-2 text-right">Med Days</th>
+                  <th class="px-3 py-2 text-right">P90 Days</th>
+                  <th class="px-3 py-2 text-right">Delayed Churn</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="r in deptData.explorer.regional_fulfillment"
+                  :key="r.region"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.metrics?.region === r.region) ? 'bg-rose-50/60' : ''"
+                >
+                  <td class="px-3 py-2 font-mono font-semibold">{{ r.region }}</td>
+                  <td class="px-3 py-2 text-right">{{ r.delivery_count }}</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatPct(r.on_time_delivery_rate) }}</td>
+                  <td class="px-3 py-2 text-right">{{ r.med_fulfill_days }}d</td>
+                  <td class="px-3 py-2 text-right">{{ r.p90_fulfill_days }}d</td>
+                  <td class="px-3 py-2 text-right text-rose-700">{{ formatPct(r.delayed_churn_90d_rate) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Delay &amp; Stockout Root Reasons</h2>
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Delay Reason</th>
+                  <th class="px-3 py-2 text-right">Count</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="dr in deptData.explorer.delay_reason_breakdown" :key="dr.delay_reason">
+                  <td class="px-3 py-2 font-mono text-[11px]">{{ dr.delay_reason }}</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ dr.cnt }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- HR & Workforce Capacity Pack (strictly team/desk-level) -->
+      <template v-else-if="activeTab === 'hr_capacity'">
+        <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900">
+          <strong>Governance Guardrail:</strong> {{ deptData.explorer.governance_policy_note }}
+        </div>
+
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Desk Vacancy Rate % vs. Workload / Capacity Ratio</h2>
+            <EChartBox :option="hrTeamOption" :height="300" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">24-Month Regional Desk Utilization Trend</h2>
+            <EChartBox :option="hrTrendOption" :height="300" />
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Regional Desk / Team Capacity Breakdown</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Team / Desk</th>
+                  <th class="px-3 py-2">Dept</th>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2 text-right">Planned FTE</th>
+                  <th class="px-3 py-2 text-right">Active FTE</th>
+                  <th class="px-3 py-2 text-right">Vacancy %</th>
+                  <th class="px-3 py-2 text-right">Workload/Cap</th>
+                  <th class="px-3 py-2 text-right">Avg Ramp</th>
+                  <th class="px-3 py-2 text-right">Attrition</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="t in deptData.explorer.team_capacity_table"
+                  :key="`${t.department_id}-${t.team_name}`"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id === t.team_name) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-3 py-2 font-mono font-semibold text-slate-900">{{ t.team_name }}</td>
+                  <td class="px-3 py-2 uppercase text-[10px] text-slate-600">{{ t.department_id }}</td>
+                  <td class="px-3 py-2 font-mono">{{ t.region }}</td>
+                  <td class="px-3 py-2 text-right">{{ t.avg_planned }}</td>
+                  <td class="px-3 py-2 text-right">{{ t.avg_active }}</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatPct(t.vacancy_rate) }}</td>
+                  <td class="px-3 py-2 text-right font-semibold" :class="t.workload_to_capacity_ratio > 1.15 ? 'text-rose-700' : ''">{{ t.workload_to_capacity_ratio }}x</td>
+                  <td class="px-3 py-2 text-right">{{ t.avg_ramp_months }} mo</td>
+                  <td class="px-3 py-2 text-right">{{ t.attrition_events }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
       <!-- Generic Fallback for Future Pluggable Departments -->
       <template v-else>
         <section class="rounded-xl border border-slate-200 bg-white p-5">
@@ -832,6 +1079,113 @@ const supportChartOption = computed(() => {
         lineStyle: { color: '#0f172a', width: 2 },
         itemStyle: { color: '#0f172a' },
       },
+    ],
+  }
+})
+
+const financeTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'Discount %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'Margin %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, min: 45, max: 90, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Avg Discount %', type: 'bar', data: rows.map((r: any) => r.avg_discount_pct), itemStyle: { color: '#e11d48', borderRadius: [2, 2, 0, 0] } },
+      { name: 'Gross Margin %', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map((r: any) => r.gross_margin_pct), lineStyle: { color: '#0f172a', width: 2 }, itemStyle: { color: '#0f172a' } },
+    ],
+  }
+})
+
+const financeAgingOption = computed(() => {
+  const rows = deptData.value?.explorer?.ar_aging_buckets || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.ar_status), axisLabel: { color: '#475569', fontSize: 10 } },
+    yAxis: { type: 'value', name: 'BHD', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [
+      {
+        name: 'Billed BHD',
+        type: 'bar',
+        data: rows.map((r: any) => ({
+          value: r.total_bhd,
+          itemStyle: { color: r.ar_status === 'overdue_60d_plus' ? '#e11d48' : r.ar_status === 'overdue_30d' ? '#d97706' : '#0f172a', borderRadius: [3, 3, 0, 0] },
+        })),
+      },
+    ],
+  }
+})
+
+const opsTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'On-Time %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, min: 0, max: 100, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'Med Days', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'On-Time %', type: 'bar', data: rows.map((r: any) => Number((r.on_time_delivery_rate * 100).toFixed(1))), itemStyle: { color: '#4f46e5', borderRadius: [2, 2, 0, 0] } },
+      { name: 'Median Cycle Days', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map((r: any) => r.med_fulfill_days), lineStyle: { color: '#e11d48', width: 2 }, itemStyle: { color: '#e11d48' } },
+    ],
+  }
+})
+
+const opsChurnOption = computed(() => {
+  const rows = deptData.value?.explorer?.delayed_vs_ontime_churn || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 20, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.cohort), axisLabel: { color: '#475569', fontSize: 11 } },
+    yAxis: { type: 'value', name: '90d Churn %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, min: 0, max: 100, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [
+      { name: 'Delayed Delivery Churn %', type: 'bar', data: rows.map((r: any) => Number((r.delayed_churn_90d_rate * 100).toFixed(1))), itemStyle: { color: '#e11d48', borderRadius: [3, 3, 0, 0] } },
+      { name: 'On-Time Delivery Churn %', type: 'bar', data: rows.map((r: any) => Number((r.ontime_churn_90d_rate * 100).toFixed(1))), itemStyle: { color: '#10b981', borderRadius: [3, 3, 0, 0] } },
+    ],
+  }
+})
+
+const hrTeamOption = computed(() => {
+  const rows = deptData.value?.explorer?.team_capacity_table || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 32, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.team_name), axisLabel: { color: '#475569', fontSize: 10, rotate: 20 } },
+    yAxis: [
+      { type: 'value', name: 'Vacancy %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'Util (x)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Vacancy %', type: 'bar', data: rows.map((r: any) => Number((r.vacancy_rate * 100).toFixed(1))), itemStyle: { color: '#e11d48', borderRadius: [3, 3, 0, 0] } },
+      { name: 'Workload / Capacity', type: 'line', yAxisIndex: 1, data: rows.map((r: any) => r.workload_to_capacity_ratio), lineStyle: { color: '#0f172a', width: 2 }, itemStyle: { color: '#0f172a' } },
+    ],
+  }
+})
+
+const hrTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'Util (x)', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'Vacancy %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Utilization (x)', type: 'line', smooth: true, data: rows.map((r: any) => r.workload_to_capacity_ratio), lineStyle: { color: '#4f46e5', width: 2 }, itemStyle: { color: '#4f46e5' } },
+      { name: 'Vacancy %', type: 'bar', yAxisIndex: 1, data: rows.map((r: any) => Number((r.vacancy_rate * 100).toFixed(1))), itemStyle: { color: '#cbd5e1', borderRadius: [2, 2, 0, 0] } },
     ],
   }
 })

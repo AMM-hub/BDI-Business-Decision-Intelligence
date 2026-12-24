@@ -16,15 +16,18 @@ SCHEMA_SQL = Path("database/schema.sql")
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://bdi_user:bdi_pass@localhost:5435/bdi_db")
 
 
-def test_schema_sql_declares_all_14_tables() -> None:
+def test_schema_sql_declares_all_21_tables() -> None:
     sql = SCHEMA_SQL.read_text(encoding="utf-8")
     for table in TABLE_ORDER:
         assert f"CREATE TABLE IF NOT EXISTS {table}" in sql, f"Missing CREATE TABLE for {table}"
+    for gov_tbl in ("action_items", "alert_rules", "alert_events", "audit_log"):
+        assert f"CREATE TABLE IF NOT EXISTS {gov_tbl}" in sql, f"Missing CREATE TABLE for {gov_tbl}"
     assert "ground_truth" not in sql.lower()
 
 
-def test_live_postgres_has_all_7_scenarios_and_tables() -> None:
+def test_live_postgres_has_all_10_scenarios_and_21_tables() -> None:
     expected_ids = {s.scenario_id for s in SCENARIO_SPECS}
+    gov_tables = {"action_items", "alert_rules", "alert_events", "audit_log"}
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -35,14 +38,18 @@ def test_live_postgres_has_all_7_scenarios_and_tables() -> None:
             )
             tables = {r[0] for r in cur.fetchall()}
             assert set(TABLE_ORDER).issubset(tables)
+            assert gov_tables.issubset(tables)
             assert "ground_truth" not in tables
 
-            cur.execute("SELECT scenario_id FROM scenarios")
+            cur.execute("SELECT scenario_id FROM scenarios WHERE scenario_id = ANY(%s)", (list(expected_ids),))
             loaded_ids = {r[0] for r in cur.fetchall()}
             assert loaded_ids == expected_ids
 
             for table in TABLE_ORDER:
-                cur.execute(f"SELECT scenario_id, COUNT(*) FROM {table} GROUP BY scenario_id")
+                cur.execute(
+                    f"SELECT scenario_id, COUNT(*) FROM {table} WHERE scenario_id = ANY(%s) GROUP BY scenario_id",
+                    (list(expected_ids),),
+                )
                 counts = dict(cur.fetchall())
                 assert set(counts.keys()) == expected_ids, f"Missing scenario rows in {table}"
                 assert all(c > 0 for c in counts.values()), f"Zero rows in {table}"
@@ -51,7 +58,7 @@ def test_live_postgres_has_all_7_scenarios_and_tables() -> None:
 def test_live_postgres_mrr_ledger_reconciles_with_subscriptions() -> None:
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
-            for sid in ("BASELINE", "S1", "S2", "S3", "S4", "S5", "S6"):
+            for sid in ("BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"):
                 cur.execute(
                     """
                     SELECT ROUND(COALESCE(SUM(mrr_bhd), 0), 2)

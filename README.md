@@ -12,19 +12,23 @@
 ```mermaid
 flowchart TD
     subgraph Data ["Data & Signal Layer (PostgreSQL 16)"]
-        GEN["Seeded Scenario Generator (seed=42, BHD)"] --> PG[("PostgreSQL 16 (14 Tables, Composite Keys)")]
+        GEN["Seeded Scenario Generator (seed=42, BHD)"] --> PG[("PostgreSQL 16 (21 Tables: 17 Scenario + 4 Governance)")]
+        UPLOAD["Self-Service CSV Upload (LIVE_* Workspaces)"] --> PG
         LIVE["Optional Live RSS / GDELT Connector (Flagged Off for Eval)"] -.-> PG
     end
 
     subgraph Analytics ["Department-Agnostic Deterministic Core (Zero LLM Math)"]
-        CFG["config/metric_tree.yaml + industry_packs/*.yaml"] --> REG["DepartmentRegistry"]
+        CFG["config/metric_tree.yaml + industry_packs/*.yaml"] --> REG["DepartmentRegistry (6 Active Packs)"]
         PG --> REG
-        REG --> MKT["Marketing Pack (Campaigns + Monthly Trend)"]
-        REG --> SLS["Sales Pack (Regional Teams + Rep Matrix)"]
-        REG --> SUP["Support & Onboarding Pack"]
+        REG --> MKT["Marketing"]
+        REG --> SLS["Sales"]
+        REG --> SUP["Support & Onboarding"]
+        REG --> FIN["Finance, Margin & AR"]
+        REG --> OPS["Operations & Fulfillment"]
+        REG --> HRC["HR Workforce Capacity (Team-Level)"]
         PG --> MRR["MRR Bridge + Cohort Lag Tracer + Causal Path"]
         PG --> EXT["External & Competitor Correlator"]
-        MKT & SLS & SUP & MRR & EXT --> BUNDLE["Frozen DeterministicEvidenceBundle"]
+        MKT & SLS & SUP & FIN & OPS & HRC & MRR & EXT --> BUNDLE["Frozen DeterministicEvidenceBundle"]
     end
 
     subgraph AI ["3-Stage Controlled Investigation Pipeline + Verifier"]
@@ -37,9 +41,9 @@ flowchart TD
         BUNDLE --> VER
     end
 
-    subgraph App ["API, Benchmark & 3-Screen Web Application"]
-        VER --> API["FastAPI Backend (Port 8003)"]
-        VER --> EVAL["Benchmark & Ablation Harness (S1-S6)"]
+    subgraph App ["API, Manager Command, Benchmark & 4-Screen Web App"]
+        VER --> API["FastAPI Backend (Port 8003) + RBAC / Audit / Actions / Simulator"]
+        VER --> EVAL["Benchmark & Ablation Harness (S1-S9)"]
         API --> UI["Nuxt 3 + Apache ECharts (Port 3003)"]
         EVAL --> UI
     end
@@ -57,13 +61,13 @@ flowchart TD
 
 ## Pluggable N-Department & Multi-Industry Design
 
-- **Active V1 Department Packs:** `Marketing Campaigns & Media`, `Sales Funnel & Execution`, and `Support & Onboarding Health` registered dynamically via `DepartmentRegistry` (`backend/app/analytics/departments/`).
-- **Extensible Blueprints:** Declarative configurations under `config/industry_packs/` (`b2b_saas.yaml` active; `banking.yaml`, `telecom.yaml`, and `manufacturing.yaml` blueprints) and [docs/ADDING_A_DEPARTMENT.md](docs/ADDING_A_DEPARTMENT.md) document how additional departments (Finance, Operations, Product, IT, HR) and sectors attach cleanly without modifying core code.
+- **Active Department Packs (6):** `Marketing Campaigns & Media`, `Sales Funnel & Execution`, `Support & Onboarding Health`, `Finance, Margin & AR`, `Operations & Fulfillment`, and `HR & Workforce Capacity` (strictly aggregate regional desk/team level — zero individual employee surveillance) registered dynamically via `DepartmentRegistry` (`backend/app/analytics/departments/`).
+- **Extensible Blueprints:** Declarative configurations under `config/industry_packs/` (`b2b_saas.yaml` active; `banking.yaml`, `telecom.yaml`, and `manufacturing.yaml` blueprints) and [docs/ADDING_A_DEPARTMENT.md](docs/ADDING_A_DEPARTMENT.md) document how additional departments (Product, IT Infrastructure, Procurement) and sectors attach cleanly without modifying core code.
 
-## Database Overview (14 PostgreSQL Tables)
+## Database Overview (21 PostgreSQL Tables)
 
-All tables use composite `(scenario_id, entity_id)` primary and foreign keys:
-`scenarios`, `competitors`, `accounts`, `campaigns`, `leads`, `lead_stage_events`, `opportunities`, `opportunity_stage_events`, `subscriptions`, `support_tickets`, `campaign_daily_metrics`, `market_daily_metrics`, `mrr_ledger`, `external_signals`.
+- **17 Scenario-Isolated Operational Tables** (composite `(scenario_id, entity_id)` keys with FK indexes): `scenarios`, `competitors`, `accounts`, `campaigns`, `leads`, `lead_stage_events`, `opportunities`, `opportunity_stage_events`, `subscriptions`, `support_tickets`, `campaign_daily_metrics`, `market_daily_metrics`, `mrr_ledger`, `external_signals`, `finance_invoices`, `service_deliveries`, `team_capacity_monthly`.
+- **4 Persistent Executive Governance Tables** (preserved across scenario reloads): `action_items`, `alert_rules`, `alert_events`, `audit_log`.
 
 ## Quickstart
 
@@ -129,89 +133,45 @@ docker compose --profile full exec backend python -m data_gen.load_scenario --al
 docker compose --profile full exec backend python -m eval.run_benchmark --modes with_challenge without_challenge --write-cache
 ```
 
-## 3-Screen Executive Web Application (`http://127.0.0.1:3003`)
+## 4-Screen Executive Web Application (`http://127.0.0.1:3003`)
 
 - **Executive Brief (`/`)**
-  - Verdict banner (`S6` displays explicit *Normal Seasonality — No Action Required* guard), 24-month MRR waterfall, and **Interactive Causal Metric-Tree & Lag Propagation Graph** (`active_causal_path` highlighting anomalous/impacted nodes and active day-lag edges).
-  - Evidence-tiered findings clicking directly into the live PostgreSQL **Evidence Drawer** (supporting row search/filtering, CSV copy, and allowlisted SQL provenance badges).
-  - On-demand investigation controls (`entry_mode` and provider switcher via `POST /api/scenarios/{id}/investigate`), **Export Brief (`.md`)** download (`GET /api/scenarios/{id}/brief.md`), Print / Save PDF view, and top-bar **Data Health Modal** (`GET /api/scenarios/{id}/data-health`).
-  - Competitor counter-move playbook, balanced team feedback, collapsible 5-check adversarial challenge log, prioritized recommendations, and explicit unknowns/disclosures.
+  - Bilingual **English / Arabic (`العربية`, RTL)** executive summary toggle, role switcher (`CEO`, `CFO`, `VP_SALES`, `VP_MARKETING`, `VP_OPS_SUPPORT`, `CHRO`), verdict banner (`S6` displays explicit *Normal Seasonality — No Action Required* guard), 24-month MRR waterfall, and **6-Department Causal Metric-Tree & Lag Propagation Graph**.
+  - Evidence-tiered findings clicking directly into the live PostgreSQL **Evidence Drawer** (search/filter, CSV copy, allowlisted SQL provenance).
+  - Custom date-range & entry-mode audit controls (`POST /api/scenarios/{id}/investigate` + `GET /api/scenarios/{id}/overview`), **1-click Track Action** persistence to PostgreSQL, **Export Brief (`.md`)**, Print/PDF view, and **Data Health Modal** (17 operational + 4 governance tables).
 - **Department & Cohort Explorer (`/explorer`)**
-  - Metadata-driven department tabs rendered strictly from `GET /api/departments`:
-    - **Marketing Campaigns & Media:** Campaign attribution, non-recognized ROAS, monthly spend vs. MQL->SQL trend (`monthly_trend`), and lagged cohort decay traces.
-    - **Sales Funnel & Execution:** **Regional Team Performance Rollup** (`Team-BH`, `Team-KSA`, `Team-UAE`) side-by-side with the **Rep Execution & Fairness Matrix** and Region x Segment breakdown.
-    - **Support & Onboarding Health:** Onboarding SLA compliance, CSAT, and 90-day cohort retention impact.
-  - **Competitors & External Signals:** Watchlist toggle (`PATCH /api/scenarios/{id}/competitors/{competitor_id}`), macro market demand checks, corroborated vs. rejected red-herring signals, and optional live RSS/GDELT sync (`POST /api/scenarios/{id}/signals/sync-live`).
+  - Metadata-driven tabs for all **6 active departments** (`Marketing`, `Sales`, `Support & Onboarding`, `Finance, Margin & AR`, `Operations & Fulfillment`, `HR & Workforce Capacity`) plus **Competitors & External Signals**.
+- **Manager Command Center (`/command`)**
+  - **Action Tracker & SQL Verification:** Create, update, and run post-incident `T+60d` SQL KPI recovery checks (`POST /api/actions/{id}/verify`).
+  - **What-If Financial Simulator:** 4 deterministic SQL-anchored models (`pricing_discount`, `headcount_capacity`, `marketing_reallocation`, `working_capital_ops`).
+  - **Self-Service CSV Upload:** Download templates, validate schemas, and ingest into isolated `LIVE_*` PostgreSQL workspaces.
+  - **Alerts, RBAC & Audit Log:** Seasonality-guarded alert scanning with Teams/Slack/Email payload previews, role-gated rule edits, and immutable governance audit log.
 - **Benchmark & Ablation (`/benchmark`)**
-  - Live `S1–S6` pass/fail verification matrix, Stage 2 ablation delta callouts (`+50%` Precision, `+100%` Red-Herring Rejection, `+1` S6 Guard), and grouped bar chart comparison.
+  - Live `S1–S9` pass/fail verification matrix, Stage 2 ablation delta callouts (`+50%` Precision, `+100%` Red-Herring Rejection, `+1` S6 Guard), and grouped bar chart comparison.
 
-## Key REST API Endpoints (`http://127.0.0.1:8003`)
+## Measured 9-Scenario Benchmark & Ablation Summary
 
-| Method & Path | Purpose |
-| --- | --- |
-| `GET /api/health` | Database connectivity, loaded scenarios, registered departments, and live feature flags |
-| `GET /api/departments` | Dynamic department metadata, currency (`BHD`), gross-margin assumption (`0.78`), and metric-tree `lag_edges` |
-| `GET /api/industry-packs` | Active (`b2b_saas`) and blueprint (`banking`, `telecom`, `manufacturing`) industry packs |
-| `GET /api/scenarios` | Scenario catalog (`S1–S6`) with analysis/baseline windows and trigger questions |
-| `GET /api/scenarios/{id}/overview` | 24-month MRR bridge, per-department health summaries, and deterministic `active_causal_path` graph |
-| `GET /api/scenarios/{id}/data-health` | 14-table row counts, MRR ledger reconciliation variance & status, `Asia/Bahrain` timezone, `BHD` currency, and 90-day cohort maturity cutoff |
-| `GET /api/scenarios/{id}/investigation` | Verified cached `ExecutiveInvestigationBrief` JSON for the scenario |
-| `POST /api/scenarios/{id}/investigate` | Runs the 3-stage pipeline on demand (`offline_deterministic` always permitted; live providers gated by `ENABLE_LIVE_LLM=true`) |
-| `GET /api/scenarios/{id}/brief.md` | Downloads an executive boardroom Markdown brief (`text/markdown; charset=utf-8`) rendered directly from the verified cached brief |
-| `GET /api/scenarios/{id}/evidence/{table}?ids=...` | Live allowlisted PostgreSQL row inspection for cited entity IDs |
-| `GET /api/scenarios/{id}/departments/{dept_slug}` | Department diagnostics, cohort traces, and explorer payload (Sales `teams` rollup, Marketing `monthly_trend`, etc.) |
-| `GET /api/scenarios/{id}/competitors` | Competitor watchlist, regional market checks, and corroborated/rejected external signal assessments |
-| `PATCH /api/scenarios/{id}/competitors/{competitor_id}` | Updates `is_watched` flag for a tracked competitor in PostgreSQL |
-| `POST /api/scenarios/{id}/signals/sync-live` | Optional zero-key RSS/GDELT live signal sync (gated by `ENABLE_LIVE_SIGNALS=true`) |
-| `GET /api/benchmark` | Latest measured 6-scenario benchmark and Stage 2 ablation scorecard (`eval/results/latest_benchmark.json`) |
-
-## Continuous Integration (`.github/workflows/ci.yml`)
-
-GitHub Actions automates end-to-end validation on every push to `main`/`master` and every pull request via [.github/workflows/ci.yml](.github/workflows/ci.yml):
-
-1. **`backend-benchmark-tests` (Python 3.12 + PostgreSQL 16 service container):**
-   - Boots `postgres:16-alpine` on port `5435` (`TZ=Asia/Bahrain`) with health checks.
-   - Initializes all 14 tables from `database/schema.sql`.
-   - Generates deterministic scenario fixtures (`python -m data_gen.generator --seed 42`) and loads `BASELINE` + `S1–S6` (`python -m data_gen.load_scenario --all --replace`).
-   - Runs `python -m eval.run_benchmark --modes with_challenge without_challenge --write-cache` to verify all hard evaluation gates.
-   - Executes `pytest -v` and validates both `docker compose config --quiet` and `docker compose --profile full config --quiet`.
-2. **`frontend-build` (Node.js 22):**
-   - Runs `npm ci` and `npm run build` in `frontend/` to confirm clean TypeScript compilation and Nitro production bundling.
-
-> Once pushed to a GitHub repository, replace the top workflow badge URL with your repository's live badge (`https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg`).
-
-## Universal LLM Provider Configuration
-
-Set via `.env` (no code changes required):
-
-| Provider | `LLM_PROVIDER` | `LLM_BASE_URL` | Example `LLM_MODEL` |
-| --- | --- | --- | --- |
-| Cached / Offline Deterministic | `cache` / `offline_deterministic` | *(none)* | `bdi-deterministic-3stage-v1` |
-| Local Ollama (Native) | `ollama` | `http://localhost:11434` | `qwen2.5:14b` |
-| OpenRouter / DeepSeek / OpenAI / vLLM / LM Studio | `openai_compatible` | `https://openrouter.ai/api/v1` | `deepseek/deepseek-chat` |
-| Google Gemini | `gemini` | `https://generativelanguage.googleapis.com` | `gemini-2.5-flash` |
-| Anthropic | `anthropic` | `https://api.anthropic.com` | `claude-sonnet-4-20250514` |
-
-Set `ENABLE_LIVE_LLM=true` to permit live API re-runs via `POST /api/scenarios/{id}/investigate`. Set `ENABLE_LIVE_SIGNALS=true` to enable optional zero-key RSS/GDELT live news sync via `POST /api/scenarios/{id}/signals/sync-live`.
-
-## Measured 6-Scenario Benchmark & Ablation Summary
-
-Source: `eval/results/latest_benchmark.json` (`provider_used: offline_deterministic`, `is_live_llm: false`):
+Source: `eval/results/latest_benchmark.json` (`provider_used: offline_deterministic`, `is_live_llm: false`, `2026-12-24T16:19:13.793121+00:00`):
 
 | Metric | Gate | `with_challenge` (Full 3-Stage) | `without_challenge` (Ablation) | Delta |
 | --- | --- | --- | --- | --- |
-| Root-Cause Recall (`S1–S5`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
-| Root-Cause Precision (`S1–S5`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
-| Citation Grounding Rate (`S1–S6`) | `100%` | **100.0%** (`37/37` IDs) | 100.0% (`44/44` IDs) | `0.0%` |
-| Arithmetic Match Rate (`S1–S6`) | `100%` | **100.0%** (`18/18` metrics) | 100.0% (`19/19` metrics) | `0.0%` |
-| Red-Herring Rejection (`S1–S6`) | `6 / 6` | **6 / 6 (100.0%)** | 0 / 6 (0.0%) | **`+100.0%`** |
+| Root-Cause Recall (`S1–S5, S7–S9`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
+| Root-Cause Precision (`S1–S5, S7–S9`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
+| Citation Grounding Rate (`S1–S9`) | `100%` | **100.0%** (`67/67` IDs) | 100.0% (`81/81` IDs) | `0.0%` |
+| Arithmetic Match Rate (`S1–S9`) | `100%` | **100.0%** (`29/29` metrics) | 100.0% (`33/33` metrics) | `0.0%` |
+| Red-Herring Rejection (`S1–S9`) | `9 / 9` | **9 / 9 (100.0%)** | 0 / 9 (0.0%) | **`+100.0%`** |
 | `S6` False-Alarm Guard | Strict Pass | **Pass** | Fail | **`+1`** |
 
-## V1 Scope Boundaries & Known Limitations
+## Key REST API Endpoints (`http://127.0.0.1:8003`)
 
-- Authentication, RBAC, billing, and multi-tenant deployment are intentionally excluded from V1.
-- Measured benchmark numbers above reflect the `offline_deterministic` 3-stage pipeline contract (`is_live_llm: false`); live LLM evaluations update `eval/results/latest_benchmark.json` transparently with `is_live_llm: true` when executed with API credentials or local Ollama.
-- Unstructured sales call transcripts and offline commercial rebates are not ingested in V1.
+- **Core Diagnostics & AI:** `/api/health`, `/api/departments`, `/api/industry-packs`, `/api/scenarios`, `/api/scenarios/{id}/overview`, `/api/scenarios/{id}/departments/{slug}`, `/api/scenarios/{id}/competitors`, `/api/scenarios/{id}/investigation`, `/api/scenarios/{id}/investigate`, `/api/scenarios/{id}/ask`, `/api/scenarios/{id}/brief.md`, `/api/scenarios/{id}/data-health`, `/api/scenarios/{id}/evidence/{table}`, `/api/benchmark`.
+- **Manager Command Center & Governance:** `/api/roles`, `/api/actions`, `/api/actions/{id}`, `/api/actions/{id}/verify`, `/api/scenarios/{id}/simulate`, `/api/upload/tables`, `/api/upload/template/{table}`, `/api/upload/validate`, `/api/upload/ingest`, `/api/alerts/rules`, `/api/alerts/rules/{id}`, `/api/alerts/scan`, `/api/alerts/events`, `/api/alerts/events/{id}/ack`, `/api/audit-log`.
+
+## Scope Boundaries & Known Limitations
+
+- Role switching uses header-based governance simulation (`X-BDI-Role`); production multi-tenant deployment should front FastAPI with SSO/OIDC (e.g., Entra ID) and TLS termination.
+- Measured benchmark numbers above reflect the `offline_deterministic` 3-stage pipeline contract (`is_live_llm: false`); live LLM evaluations update `eval/results/latest_benchmark.json` transparently with `is_live_llm: true` when executed with API credentials or GPU-backed local Ollama.
+- Direct OAuth ERP/CRM connectors (SAP, NetSuite, Salesforce, HubSpot) are designed behind the same PostgreSQL ingestion contract currently served by self-service CSV upload.
 
 ## Documentation
 

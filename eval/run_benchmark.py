@@ -17,7 +17,7 @@ from backend.app.ai.pipeline import run_investigation_pipeline
 from backend.app.ai.schemas import ExecutiveInvestigationBrief
 from backend.app.analytics.db import close_pool
 
-EVAL_SCENARIOS = ("S1", "S2", "S3", "S4", "S5", "S6")
+EVAL_SCENARIOS = ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9")
 GENERATED_ROOT = Path("data/generated")
 RESULTS_PATH = Path("eval/results/latest_benchmark.json")
 CACHE_DIR = Path("backend/app/cache")
@@ -234,7 +234,7 @@ def run_benchmark(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run BDI 6-scenario benchmark and ablation harness.")
+    parser = argparse.ArgumentParser(description="Run BDI 9-scenario benchmark and ablation harness.")
     parser.add_argument("--modes", nargs="+", default=["with_challenge", "without_challenge"], choices=["with_challenge", "without_challenge"])
     parser.add_argument("--provider", type=str, default=None, help="offline_deterministic | openai_compatible | ollama | gemini | anthropic")
     parser.add_argument("--model", type=str, default=None)
