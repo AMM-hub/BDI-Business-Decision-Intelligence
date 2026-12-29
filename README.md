@@ -149,8 +149,8 @@ docker compose --profile full exec backend python -m eval.run_benchmark --modes 
   - **Budget & 90d Forecast (`?tab=planning`):** 8-KPI Budget vs. Actuals scorecard, 24-month New MRR vs. Board Plan chart, deterministic `T+30d/T+60d/T+90d` No-Action vs. Remediation forecast, inline 2026 operating budget editor (`CEO`/`CFO` RBAC), and 6-slide `.pptx` Board Deck export.
   - **Action Tracker & SQL Verification:** Create, update, and run post-incident `T+60d` SQL KPI recovery checks (`POST /api/actions/{id}/verify`).
   - **What-If Financial Simulator:** 4 deterministic SQL-anchored models (`pricing_discount`, `headcount_capacity`, `marketing_reallocation`, `working_capital_ops`).
-  - **Self-Service CSV Upload:** Download templates, validate schemas, and ingest into isolated `LIVE_*` PostgreSQL workspaces.
-  - **Alerts, RBAC & Audit Log:** Seasonality-guarded alert scanning across **10 department rules** with Teams/Slack/Email payload previews, role-gated rule edits, and immutable governance audit log.
+  - **Self-Service CSV Upload:** Download templates, validate schemas, and ingest across **13 operational tables** into isolated `LIVE_*` PostgreSQL workspaces.
+  - **Alerts, RBAC & Audit Log:** Seasonality-guarded alert scanning across **10 department rules**, **12-scenario Executive Digest runner** (`POST /api/alerts/digest` or CLI `python -m backend.app.alerts_engine --digest`), env-gated outbound Teams/Slack webhook delivery/preview (`ENABLE_ALERT_WEBHOOKS=false` by default), role-gated rule edits, and immutable governance audit log.
 - **Benchmark & Ablation (`/benchmark`)**
   - Live `S1–S12` pass/fail verification matrix, Stage 2 ablation delta callouts (`+48%` Precision, `+100%` Red-Herring Rejection, `+1` S6 Guard), and grouped bar chart comparison.
 
@@ -171,7 +171,7 @@ Source: `eval/results/latest_benchmark.json` (`provider_used: offline_determinis
 
 - **Core Diagnostics & AI:** `/api/health`, `/api/departments`, `/api/industry-packs`, `/api/fx-rates`, `/api/scenarios`, `/api/scenarios/{id}/overview`, `/api/scenarios/{id}/departments/{slug}`, `/api/scenarios/{id}/competitors`, `/api/scenarios/{id}/investigation`, `/api/scenarios/{id}/investigate`, `/api/scenarios/{id}/ask`, `/api/scenarios/{id}/brief.md`, `/api/scenarios/{id}/data-health`, `/api/scenarios/{id}/evidence/{table}`, `/api/benchmark`.
 - **Executive Planning & Board Exports:** `/api/planning/budgets`, `/api/planning/budgets/{budget_month}`, `/api/scenarios/{id}/planning`, `/api/scenarios/{id}/board-deck.pptx`.
-- **Manager Command Center & Governance:** `/api/roles`, `/api/actions`, `/api/actions/{id}`, `/api/actions/{id}/verify`, `/api/scenarios/{id}/simulate`, `/api/upload/tables`, `/api/upload/template/{table}`, `/api/upload/validate`, `/api/upload/ingest`, `/api/alerts/rules`, `/api/alerts/rules/{id}`, `/api/alerts/scan`, `/api/alerts/events`, `/api/alerts/events/{id}/ack`, `/api/audit-log`.
+- **Manager Command Center & Governance:** `/api/roles`, `/api/actions`, `/api/actions/{id}`, `/api/actions/{id}/verify`, `/api/scenarios/{id}/simulate`, `/api/upload/tables`, `/api/upload/template/{table}`, `/api/upload/validate`, `/api/upload/ingest`, `/api/alerts/rules`, `/api/alerts/rules/{id}`, `/api/alerts/scan`, `/api/alerts/digest`, `/api/alerts/events`, `/api/alerts/events/{id}/ack`, `/api/alerts/events/{id}/dispatch`, `/api/audit-log`.
 
 ## Scope Boundaries & Known Limitations
 

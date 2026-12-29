@@ -208,73 +208,95 @@ def ensure_default_governance_seeds(conn: psycopg.Connection) -> None:
                 (rid, name, dept, mid, op, thr, ch, rec_role),
             )
 
-    act_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM action_items")
-    if not act_cnt or int(act_cnt["cnt"]) == 0:
-        default_actions = [
-            (
-                "ACT-001", "S1", "CLM-01",
-                "Enforce <4h Team-KSA lead routing SLA",
-                "Institute automated <4h lead response escalation and weekly proposal-stage reviews for REP-03 and REP-04.",
-                "sales", "VP_SALES", "REP-03, REP-04", "high", "implemented", "2026-05-30",
-                "median_first_response_hours", 27.5, 4.5, 85000.0,
-            ),
-            (
-                "ACT-002", "S2", "CLM-01",
-                "Tighten CAM-02 LinkedIn ICP targeting",
-                "Pause low-ICP LinkedIn placements on CAM-02, restore director-level job-title filters, and monitor weekly MQL→SQL recovery.",
-                "marketing", "VP_MARKETING", "CAM-02", "high", "in_progress", "2026-03-15",
-                "mql_to_sql_rate", 0.18, 0.45, 110000.0,
-            ),
-            (
-                "ACT-003", "S3", "CLM-01",
-                "Deploy onboarding SLA surge capacity",
-                "Add onboarding implementation specialists, escalate critical/high tickets at 50% SLA threshold, and run proactive save calls.",
-                "support", "VP_OPS_SUPPORT", "Onboarding Queue", "high", "implemented", "2026-06-30",
-                "onboarding_sla_breach_rate", 0.62, 0.20, 420000.0,
-            ),
-            (
-                "ACT-004", "S7", "CLM-01",
-                "Activate CFO >15% discount deal-desk gate",
-                "Require CFO approval on AE Mid-Market invoice discounts exceeding 15% and enforce realized gross margin floor.",
-                "finance", "CFO", "AE Mid-Market", "high", "implemented", "2026-07-01",
-                "gross_margin_pct", 71.5, 77.5, 22000.0,
-            ),
-            (
-                "ACT-005", "S8", "CLM-01",
-                "Replenish KSA hardware safety stock",
-                "Increase Riyadh warehouse buffer inventory for hardware kits and add surge field-deployment dispatch routing.",
-                "operations", "VP_OPS_SUPPORT", "SA Field Fulfillment", "high", "implemented", "2026-06-15",
-                "on_time_delivery_rate", 0.45, 0.88, 180000.0,
-            ),
-            (
-                "ACT-006", "S9", "CLM-01",
-                "Fast-track Team-KSA & Support-BH backfill hiring",
-                "Approve priority backfill requisitions and temporary cross-GCC workload sharing to drop utilization below 1.0x.",
-                "hr_capacity", "CHRO", "Team-KSA & Support-BH", "high", "in_progress", "2026-08-15",
-                "workload_to_capacity_ratio", 1.38, 0.92, 32500.0,
-            ),
-        ]
-        with conn.cursor() as cur:
-            for row in default_actions:
-                cur.execute(
-                    """
-                    INSERT INTO action_items (
-                        action_id, scenario_id, claim_id, title, description, owner_dept, owner_role,
-                        target_entity, priority, status, due_date, target_metric_id,
-                        baseline_metric_value, target_metric_value, estimated_impact_bhd, created_by_role
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'CEO')
-                    ON CONFLICT (action_id) DO NOTHING
-                    """,
-                    row,
+    default_actions = [
+        (
+            "ACT-001", "S1", "CLM-01",
+            "Enforce <4h Team-KSA lead routing SLA",
+            "Institute automated <4h lead response escalation and weekly proposal-stage reviews for REP-03 and REP-04.",
+            "sales", "VP_SALES", "REP-03, REP-04", "high", "implemented", "2026-05-30",
+            "median_first_response_hours", 27.5, 4.5, 85000.0,
+        ),
+        (
+            "ACT-002", "S2", "CLM-01",
+            "Tighten CAM-02 LinkedIn ICP targeting",
+            "Pause low-ICP LinkedIn placements on CAM-02, restore director-level job-title filters, and monitor weekly MQL→SQL recovery.",
+            "marketing", "VP_MARKETING", "CAM-02", "high", "in_progress", "2026-03-15",
+            "mql_to_sql_rate", 0.18, 0.45, 110000.0,
+        ),
+        (
+            "ACT-003", "S3", "CLM-01",
+            "Deploy onboarding SLA surge capacity",
+            "Add onboarding implementation specialists, escalate critical/high tickets at 50% SLA threshold, and run proactive save calls.",
+            "support", "VP_OPS_SUPPORT", "Onboarding Queue", "high", "implemented", "2026-06-30",
+            "onboarding_sla_breach_rate", 0.62, 0.20, 420000.0,
+        ),
+        (
+            "ACT-004", "S7", "CLM-01",
+            "Activate CFO >15% discount deal-desk gate",
+            "Require CFO approval on AE Mid-Market invoice discounts exceeding 15% and enforce realized gross margin floor.",
+            "finance", "CFO", "AE Mid-Market", "high", "implemented", "2026-07-01",
+            "gross_margin_pct", 71.5, 77.5, 22000.0,
+        ),
+        (
+            "ACT-005", "S8", "CLM-01",
+            "Replenish KSA hardware safety stock",
+            "Increase Riyadh warehouse buffer inventory for hardware kits and add surge field-deployment dispatch routing.",
+            "operations", "VP_OPS_SUPPORT", "SA Field Fulfillment", "high", "implemented", "2026-06-15",
+            "on_time_delivery_rate", 0.45, 0.88, 180000.0,
+        ),
+        (
+            "ACT-006", "S9", "CLM-01",
+            "Fast-track Team-KSA & Support-BH backfill hiring",
+            "Approve priority backfill requisitions and temporary cross-GCC workload sharing to drop utilization below 1.0x.",
+            "hr_capacity", "CHRO", "Team-KSA & Support-BH", "high", "in_progress", "2026-08-15",
+            "workload_to_capacity_ratio", 1.38, 0.92, 32500.0,
+        ),
+        (
+            "ACT-007", "S10", "CLM-01",
+            "Roll back field_mobile regression & autoscale GCC API gateway",
+            "Freeze non-critical field_mobile releases, deploy automated regression QA gates, and autoscale SA/AE API gateway edge nodes.",
+            "product", "CTO", "field_mobile & gcc_api_gateway", "high", "in_progress", "2026-08-30",
+            "release_defect_rate_pct", 18.8, 4.0, 115000.0,
+        ),
+        (
+            "ACT-008", "S11", "CLM-01",
+            "Dual-source Saudi IoT sensor POs & enforce unit price caps",
+            "Shift 35% of SUP-RIYADH-IOT hardware volume to backup GCC suppliers and execute unit cost ceiling addenda.",
+            "procurement", "VP_OPS_SUPPORT", "SUP-RIYADH-IOT", "high", "implemented", "2026-07-15",
+            "vendor_on_time_rate", 0.42, 0.90, 64000.0,
+        ),
+        (
+            "ACT-009", "S12", "CLM-01",
+            "Publish UAE Enterprise data-residency & liability fallback clauses",
+            "Approve pre-cleared UAE data-residency and liability-cap fallback clauses for Enterprise deal desk to eliminate redline queue delays.",
+            "legal_compliance", "GENERAL_COUNSEL", "AE Enterprise Contracts", "high", "in_progress", "2026-08-01",
+            "legal_sla_breach_rate", 0.64, 0.12, 95000.0,
+        ),
+    ]
+    act_before = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM action_items")
+    with conn.cursor() as cur:
+        for row in default_actions:
+            cur.execute(
+                """
+                INSERT INTO action_items (
+                    action_id, scenario_id, claim_id, title, description, owner_dept, owner_role,
+                    target_entity, priority, status, due_date, target_metric_id,
+                    baseline_metric_value, target_metric_value, estimated_impact_bhd, created_by_role
                 )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'CEO')
+                ON CONFLICT (action_id) DO NOTHING
+                """,
+                row,
+            )
+    act_after = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM action_items")
+    if int((act_after or {}).get("cnt", 0)) > int((act_before or {}).get("cnt", 0)):
         log_audit_event(
             conn,
             actor_role="CEO",
             action_type="system_seed",
             scenario_id=None,
             resource_ref="governance_defaults",
-            details={"alert_rules_seeded": 6, "action_items_seeded": 6},
+            details={"alert_rules_seeded": len(default_rules), "action_items_seeded": len(default_actions)},
         )
 
     bud_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM operating_budgets")

@@ -330,7 +330,7 @@ def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: Test
     assert s6_scan.json()["suppressed_by_seasonality_guard"] is True
     assert s6_scan.json()["alerts_triggered"] == 0
 
-    # 5. CSV template, validate (never overwriting S1-S9), ingest into LIVE_TEST_WS, verify live fallback, and clean up.
+    # 5. CSV template, validate (never overwriting S1-S12), ingest into LIVE_TEST_WS, verify live fallback, and clean up.
     tpl = client.get("/api/upload/template/finance_invoices")
     assert tpl.status_code == 200
     val = client.post("/api/upload/validate", json={"table": "finance_invoices", "csv_text": tpl.text})
@@ -496,3 +496,65 @@ def test_v3_planning_budget_forecast_rbac_and_pptx_board_deck(client: TestClient
         )
         assert expected_token in all_text
         assert "ground_truth" not in all_text.lower()
+
+
+def test_v33_13_upload_tables_9_actions_digest_and_webhook_preview(client: TestClient) -> None:
+    # 1. All 13 uploadable CSV tables including V3 tables.
+    tbls_resp = client.get("/api/upload/tables")
+    assert tbls_resp.status_code == 200
+    tbl_names = {t["table"] for t in tbls_resp.json()["tables"]}
+    assert len(tbl_names) == 13
+    assert {"product_releases", "it_incidents", "procurement_orders", "legal_contracts"}.issubset(tbl_names)
+
+    for tbl in ("product_releases", "legal_contracts"):
+        tpl = client.get(f"/api/upload/template/{tbl}")
+        assert tpl.status_code == 200
+        val = client.post("/api/upload/validate", json={"table": tbl, "csv_text": tpl.text})
+        assert val.status_code == 200
+        assert val.json()["valid"] is True
+
+    # 2. All 9 seeded executive actions including S10-S12 (CTO & GENERAL_COUNSEL).
+    acts = client.get("/api/actions")
+    assert acts.status_code == 200
+    act_ids = {a["action_id"] for a in acts.json()["actions"]}
+    assert {f"ACT-{i:03d}" for i in range(1, 10)}.issubset(act_ids)
+
+    # 3. Health exposes alert_webhooks_enabled flag; Digest RBAC enforced; S6 suppressed; webhook returns preview_only.
+    health = client.get("/api/health").json()
+    assert "alert_webhooks_enabled" in health
+
+    assert client.post(
+        "/api/alerts/digest",
+        headers={"X-BDI-Role": "VP_SALES"},
+        json={"scenario_ids": ["S1", "S6", "S10"]},
+    ).status_code == 403
+
+    digest = client.post(
+        "/api/alerts/digest",
+        headers={"X-BDI-Role": "CEO"},
+        json={"scenario_ids": ["S1", "S6", "S10"], "dispatch_webhooks": False},
+    )
+    assert digest.status_code == 200
+    db = digest.json()
+    assert db["scenarios_scanned"] == 3
+    assert db["seasonality_suppressed"] == 1
+    assert db["total_alerts_triggered"] >= 1
+    assert "BDI Executive Anomaly Digest" in db["markdown_digest"]
+
+    by_sid = {r["scenario_id"]: r for r in db["per_scenario"]}
+    assert by_sid["S6"]["suppressed_by_seasonality_guard"] is True
+    assert by_sid["S6"]["alerts_triggered"] == 0
+
+    created_events = [eid for r in db["per_scenario"] for eid in r["event_ids"]]
+    try:
+        ev_id = created_events[0]
+        disp = client.post(f"/api/alerts/events/{ev_id}/dispatch", headers={"X-BDI-Role": "CEO"})
+        assert disp.status_code == 200
+        assert disp.json()["mode"] == "preview_only"
+        assert disp.json()["dispatched"] is False
+    finally:
+        from backend.app.analytics.db import get_conn
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM alert_events WHERE event_id = ANY(%s)", (created_events,))
+            conn.commit()

@@ -23,7 +23,7 @@
               class="text-[11px] text-slate-400 underline-offset-2 transition hover:text-indigo-300 hover:underline"
               @click="industryModalOpen = true"
             >
-              Industry Pack: GCC B2B SaaS · View Blueprints
+              Industry Lens: {{ activeIndustryPack?.name || 'GCC B2B SaaS' }} · Switch
             </button>
           </div>
         </div>
@@ -137,6 +137,12 @@
               {{ activeScenario.scenario_id }}
             </span>
             <span class="truncate font-medium text-slate-100">{{ activeScenario.name }}</span>
+            <span
+              v-if="activeIndustryPack && activeIndustryPackId !== 'b2b_saas'"
+              class="rounded border border-indigo-400/30 bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-200"
+            >
+              Sector Lens: {{ activeIndustryPack.name }} · {{ activeIndustryPack.entity_roles?.sales_unit || '' }} / {{ activeIndustryPack.entity_roles?.revenue_unit || '' }}
+            </span>
           </div>
           <div class="flex flex-wrap items-center gap-3 font-mono text-[10.5px] text-slate-400 tabular-nums">
             <span>Window: <strong class="text-slate-200">{{ activeScenario.analysis_start }} → {{ activeScenario.analysis_end }}</strong></span>
@@ -178,6 +184,8 @@ const {
   displayCurrency,
   briefLang,
   scenarios,
+  activeIndustryPackId,
+  activeIndustryPack,
   industryModalOpen,
   dataHealthModalOpen,
   askDrawerOpen,

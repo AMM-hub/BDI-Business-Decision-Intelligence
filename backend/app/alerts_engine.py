@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
+import urllib.error
+import urllib.request
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 import psycopg
 from fastapi import HTTPException
 
-from backend.app.analytics.db import fetch_all, fetch_one
+from backend.app.analytics.db import fetch_all, fetch_one, get_conn
 from backend.app.analytics.investigator_bundle import build_evidence_bundle
 from backend.app.governance import log_audit_event, require_role_permission
+
+
+def is_alert_webhooks_enabled() -> bool:
+    return os.getenv("ENABLE_ALERT_WEBHOOKS", "false").strip().lower() in ("1", "true", "yes")
 
 
 def _serialize_rule(row: dict[str, Any]) -> dict[str, Any]:
@@ -228,3 +237,195 @@ def scan_alerts(
         "suppressed_by_seasonality_guard": False,
         "events": triggered,
     }
+
+
+def dispatch_alert_event(
+    conn: psycopg.Connection,
+    event_id: str,
+    *,
+    actor_role: str = "CEO",
+    webhook_url: str | None = None,
+) -> dict[str, Any]:
+    """Dispatch a persisted alert event to a Teams/Slack webhook, or return a safe preview when gated off."""
+    norm_role = require_role_permission(actor_role, "edit_alert_rules")
+    ev = fetch_one(conn, "SELECT * FROM alert_events WHERE event_id = %s", (event_id,))
+    if not ev:
+        raise HTTPException(status_code=404, detail=f"Alert event '{event_id}' not found.")
+
+    channel = str(ev["channel"])
+    payload = ev["payload_json"] if isinstance(ev["payload_json"], dict) else {}
+    if not is_alert_webhooks_enabled():
+        return {
+            "event_id": event_id,
+            "channel": channel,
+            "dispatched": False,
+            "mode": "preview_only",
+            "reason": "Outbound webhook delivery is gated off (ENABLE_ALERT_WEBHOOKS=false). Returning verified payload preview.",
+            "payload": payload,
+        }
+
+    env_url = os.getenv("TEAMS_WEBHOOK_URL") if channel == "teams" else (os.getenv("SLACK_WEBHOOK_URL") if channel == "slack" else "")
+    target_url = (webhook_url or env_url or "").strip()
+    if not target_url:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No webhook URL configured for channel '{channel}'. Provide webhook_url or set the corresponding env variable.",
+        )
+    if not (
+        target_url.startswith("https://")
+        or target_url.startswith("http://127.0.0.1")
+        or target_url.startswith("http://localhost")
+    ):
+        raise HTTPException(status_code=400, detail="Webhook URL must use https:// (or localhost for testing).")
+
+    req = urllib.request.Request(
+        target_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            status_code = int(getattr(resp, "status", 200))
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=502, detail=f"Webhook delivery failed: {exc}") from exc
+
+    log_audit_event(
+        conn,
+        actor_role=norm_role,
+        action_type="dispatch_alert_webhook",
+        scenario_id=ev["scenario_id"],
+        resource_ref=event_id,
+        details={"channel": channel, "http_status": status_code},
+    )
+    return {
+        "event_id": event_id,
+        "channel": channel,
+        "dispatched": True,
+        "mode": "live_webhook",
+        "http_status": status_code,
+        "payload": payload,
+    }
+
+
+def run_executive_digest(
+    conn: psycopg.Connection,
+    *,
+    scenario_ids: list[str] | None = None,
+    actor_role: str = "CEO",
+    dispatch_webhooks: bool = False,
+) -> dict[str, Any]:
+    """Run seasonality-guarded alert scans across S1-S12 (or specified scenarios) and emit an executive digest."""
+    norm_role = require_role_permission(actor_role, "edit_alert_rules")
+    if scenario_ids:
+        targets = list(dict.fromkeys(str(s).strip() for s in scenario_ids if str(s).strip()))
+    else:
+        rows = fetch_all(
+            conn,
+            """
+            SELECT scenario_id
+            FROM scenarios
+            WHERE scenario_id ~ '^S[0-9]+$'
+            ORDER BY SUBSTRING(scenario_id FROM 2)::int
+            """,
+        )
+        targets = [r["scenario_id"] for r in rows]
+
+    per_scenario: list[dict[str, Any]] = []
+    incidents_detected = 0
+    suppressed_count = 0
+    total_triggered = 0
+    dispatches: list[dict[str, Any]] = []
+
+    for sid in targets:
+        sc = fetch_one(conn, "SELECT scenario_id FROM scenarios WHERE scenario_id = %s", (sid,))
+        if not sc:
+            raise HTTPException(status_code=404, detail=f"Scenario '{sid}' not found.")
+        scan_res = scan_alerts(conn, sid, actor_role=norm_role)
+        if scan_res["anomaly_detected"]:
+            incidents_detected += 1
+        if scan_res["suppressed_by_seasonality_guard"]:
+            suppressed_count += 1
+        total_triggered += int(scan_res["alerts_triggered"])
+        ev_ids = [e["event_id"] for e in scan_res["events"]]
+        per_scenario.append(
+            {
+                "scenario_id": sid,
+                "anomaly_detected": scan_res["anomaly_detected"],
+                "suppressed_by_seasonality_guard": scan_res["suppressed_by_seasonality_guard"],
+                "alerts_triggered": scan_res["alerts_triggered"],
+                "event_ids": ev_ids,
+            }
+        )
+        if dispatch_webhooks:
+            for eid in ev_ids:
+                dispatches.append(dispatch_alert_event(conn, eid, actor_role=norm_role))
+
+    generated_at = datetime.now(timezone.utc).isoformat()
+    md_lines = [
+        f"# BDI Executive Anomaly Digest — {generated_at[:10]}",
+        "",
+        f"- **Scenarios Scanned:** {len(targets)}",
+        f"- **Confirmed Incidents:** {incidents_detected}",
+        f"- **Suppressed by Seasonality Guard:** {suppressed_count}",
+        f"- **Total Alerts Triggered:** {total_triggered}",
+        f"- **Webhook Delivery Mode:** {'live_webhook' if is_alert_webhooks_enabled() else 'preview_only'}",
+        "",
+        "| Scenario | Anomaly | Seasonality Guard | Alerts Triggered |",
+        "| --- | --- | --- | ---: |",
+    ]
+    for row in per_scenario:
+        md_lines.append(
+            f"| `{row['scenario_id']}` | {'YES' if row['anomaly_detected'] else 'NO'} | "
+            f"{'SUPPRESSED' if row['suppressed_by_seasonality_guard'] else '—'} | {row['alerts_triggered']} |"
+        )
+
+    log_audit_event(
+        conn,
+        actor_role=norm_role,
+        action_type="run_executive_digest",
+        scenario_id=None,
+        resource_ref="executive_digest",
+        details={
+            "scenarios_scanned": len(targets),
+            "incidents_detected": incidents_detected,
+            "seasonality_suppressed": suppressed_count,
+            "total_alerts_triggered": total_triggered,
+        },
+    )
+    return {
+        "generated_at": generated_at,
+        "scenarios_scanned": len(targets),
+        "incidents_detected": incidents_detected,
+        "seasonality_suppressed": suppressed_count,
+        "total_alerts_triggered": total_triggered,
+        "webhooks_enabled": is_alert_webhooks_enabled(),
+        "webhook_dispatches": dispatches,
+        "per_scenario": per_scenario,
+        "markdown_digest": "\n".join(md_lines),
+    }
+
+
+def _main() -> None:
+    parser = argparse.ArgumentParser(description="BDI scheduled alert digest runner.")
+    parser.add_argument("--digest", action="store_true", help="Run executive digest across scenarios.")
+    parser.add_argument("--scenarios", nargs="*", default=None, help="Optional subset of scenario IDs.")
+    parser.add_argument("--dispatch", action="store_true", help="Dispatch webhooks when ENABLE_ALERT_WEBHOOKS=true.")
+    parser.add_argument("--role", default="CEO", help="Governance actor role (default: CEO).")
+    args = parser.parse_args()
+    if not args.digest:
+        parser.print_help()
+        return
+    with get_conn() as conn:
+        result = run_executive_digest(
+            conn,
+            scenario_ids=args.scenarios or None,
+            actor_role=args.role,
+            dispatch_webhooks=args.dispatch,
+        )
+        conn.commit()
+    print(result["markdown_digest"])
+
+
+if __name__ == "__main__":
+    _main()

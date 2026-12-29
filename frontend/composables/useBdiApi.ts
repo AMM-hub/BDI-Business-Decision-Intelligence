@@ -88,6 +88,10 @@ export const useBdiApi = () => {
   const departments = useState<DepartmentMeta[]>('bdi-departments', () => [])
   const lagEdges = useState<LagEdgeMeta[]>('bdi-lag-edges', () => [])
   const industryPacks = useState<any[]>('bdi-industry-packs', () => [])
+  const activeIndustryPackId = useState<string>('bdi-industry-pack', () => 'b2b_saas')
+  const activeIndustryPack = computed(() =>
+    industryPacks.value.find(p => p.pack_id === activeIndustryPackId.value) || industryPacks.value[0] || null,
+  )
   const industryModalOpen = useState<boolean>('bdi-industry-modal', () => false)
   const dataHealthModalOpen = useState<boolean>('bdi-data-health-modal', () => false)
   const askDrawerOpen = useState<boolean>('bdi-ask-drawer', () => false)
@@ -197,6 +201,10 @@ export const useBdiApi = () => {
   const fetchAlertEvents = (scenarioId?: string) =>
     apiGet(`/api/alerts/events${scenarioId ? `?scenario_id=${encodeURIComponent(scenarioId)}` : ''}`)
   const ackAlertEvent = (eventId: string) => apiPatch(`/api/alerts/events/${eventId}/ack`, {})
+  const runAlertDigest = (payload: { scenario_ids?: string[]; dispatch_webhooks?: boolean } = {}) =>
+    apiPost('/api/alerts/digest', payload)
+  const dispatchAlertEvent = (eventId: string, webhookUrl?: string) =>
+    apiPost(`/api/alerts/events/${eventId}/dispatch`, webhookUrl ? { webhook_url: webhookUrl } : {})
   const fetchAuditLog = (limit = 80) => apiGet(`/api/audit-log?limit=${limit}`)
 
   // V3 Executive Planning & Board Deck APIs
@@ -472,6 +480,8 @@ export const useBdiApi = () => {
     departments,
     lagEdges,
     industryPacks,
+    activeIndustryPackId,
+    activeIndustryPack,
     industryModalOpen,
     dataHealthModalOpen,
     askDrawerOpen,
@@ -508,6 +518,8 @@ export const useBdiApi = () => {
     scanAlerts,
     fetchAlertEvents,
     ackAlertEvent,
+    runAlertDigest,
+    dispatchAlertEvent,
     fetchAuditLog,
     fetchScenarioPlanning,
     fetchOperatingBudgets,

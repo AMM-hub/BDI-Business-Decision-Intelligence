@@ -1427,8 +1427,8 @@ const productCauseOption = computed(() => {
   const rows = deptData.value?.explorer?.defect_cause_breakdown || []
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
-    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
-    xAxis: { type: 'category', data: rows.map((r: any) => r.defect_cause), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    grid: { left: 42, right: 20, top: 28, bottom: 26, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.defect_cause), axisLabel: { color: '#475569', fontSize: 10, rotate: 18, interval: 0 } },
     yAxis: { type: 'value', name: 'Releases', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
     series: [{ name: 'Releases', type: 'bar', data: rows.map((r: any) => r.release_count), itemStyle: { color: '#4f46e5', borderRadius: [3, 3, 0, 0] } }],
   }
@@ -1439,7 +1439,7 @@ const itTrendOption = computed(() => {
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
     legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
-    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    grid: { left: 20, right: 32, top: 52, bottom: 16, containLabel: true },
     xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
     yAxis: [
       { type: 'value', name: 'P95 ms', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
@@ -1456,8 +1456,8 @@ const itTypeOption = computed(() => {
   const rows = deptData.value?.explorer?.incident_type_breakdown || []
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
-    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
-    xAxis: { type: 'category', data: rows.map((r: any) => r.incident_type), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    grid: { left: 42, right: 20, top: 28, bottom: 26, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.incident_type), axisLabel: { color: '#475569', fontSize: 10, rotate: 18, interval: 0 } },
     yAxis: { type: 'value', name: 'Incidents', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
     series: [{ name: 'Incidents', type: 'bar', data: rows.map((r: any) => r.incident_count), itemStyle: { color: '#0f172a', borderRadius: [3, 3, 0, 0] } }],
   }
@@ -1468,7 +1468,7 @@ const procTrendOption = computed(() => {
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
     legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
-    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    grid: { left: 20, right: 32, top: 52, bottom: 16, containLabel: true },
     xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
     yAxis: [
       { type: 'value', name: 'Lead Days', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
@@ -1485,8 +1485,8 @@ const procDelayOption = computed(() => {
   const rows = deptData.value?.explorer?.delay_cause_breakdown || []
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
-    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
-    xAxis: { type: 'category', data: rows.map((r: any) => r.delay_cause), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    grid: { left: 56, right: 20, top: 28, bottom: 26, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.delay_cause), axisLabel: { color: '#475569', fontSize: 10, rotate: 18, interval: 0 } },
     yAxis: { type: 'value', name: 'POs', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
     series: [{ name: 'Delayed POs', type: 'bar', data: rows.map((r: any) => r.po_count), itemStyle: { color: '#e11d48', borderRadius: [3, 3, 0, 0] } }],
   }
@@ -1497,7 +1497,7 @@ const legalTrendOption = computed(() => {
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
     legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
-    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    grid: { left: 20, right: 32, top: 52, bottom: 16, containLabel: true },
     xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
     yAxis: [
       { type: 'value', name: 'Med Days', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
@@ -1514,8 +1514,8 @@ const legalBlockerOption = computed(() => {
   const rows = deptData.value?.explorer?.blocker_type_breakdown || []
   return {
     tooltip: { ...darkTooltip, trigger: 'axis' },
-    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
-    xAxis: { type: 'category', data: rows.map((r: any) => r.blocker_type), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    grid: { left: 56, right: 20, top: 28, bottom: 26, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.blocker_type), axisLabel: { color: '#475569', fontSize: 10, rotate: 18, interval: 0 } },
     yAxis: { type: 'value', name: 'Contracts', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
     series: [{ name: 'Blocked Contracts', type: 'bar', data: rows.map((r: any) => r.contract_count), itemStyle: { color: '#d97706', borderRadius: [3, 3, 0, 0] } }],
   }

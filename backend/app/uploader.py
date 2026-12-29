@@ -96,6 +96,41 @@ UPLOADABLE_TABLES: dict[str, dict[str, Any]] = {
         "numeric_cols": ["amount_bhd"],
         "description": "Monthly MRR movement ledger (opening_seed, new_business, recurring, churn).",
     },
+    "product_releases": {
+        "required_cols": [
+            "release_id", "release_date", "module_name", "region", "defect_rate_pct",
+            "active_seat_utilization_pct", "feature_adoption_pct", "bug_mttr_hours",
+            "release_severity", "defect_cause",
+        ],
+        "numeric_cols": ["defect_rate_pct", "active_seat_utilization_pct", "feature_adoption_pct", "bug_mttr_hours"],
+        "description": "Weekly software releases per module & region with defect rate, seat utilization, adoption, and bug MTTR.",
+    },
+    "it_incidents": {
+        "required_cols": [
+            "incident_id", "occurred_at", "service_name", "region", "downtime_minutes",
+            "p95_latency_ms", "sla_credit_bhd", "incident_type", "severity", "sla_breached",
+        ],
+        "numeric_cols": ["downtime_minutes", "p95_latency_ms", "sla_credit_bhd"],
+        "description": "Infrastructure latency, downtime, SLA breach flags, and contractual SLA credits in BHD.",
+    },
+    "procurement_orders": {
+        "required_cols": [
+            "po_id", "ordered_date", "supplier_id", "supplier_name", "region",
+            "item_category", "promised_lead_days", "actual_lead_days", "on_time",
+            "unit_cost_bhd", "baseline_unit_cost_bhd", "order_qty", "delay_cause",
+        ],
+        "numeric_cols": ["promised_lead_days", "actual_lead_days", "unit_cost_bhd", "baseline_unit_cost_bhd", "order_qty"],
+        "description": "Hardware supplier purchase orders with promised vs. actual lead days, unit cost variance, and delay causes.",
+    },
+    "legal_contracts": {
+        "required_cols": [
+            "contract_id", "opportunity_id", "account_id", "region", "segment",
+            "submitted_date", "approved_date", "redline_cycle_days", "sla_target_days",
+            "sla_breached", "compliance_exception", "blocker_type", "contract_value_bhd",
+        ],
+        "numeric_cols": ["redline_cycle_days", "sla_target_days", "contract_value_bhd"],
+        "description": "Opportunity-linked contract redline turnaround cycles, SLA breaches, compliance exceptions, and clause blockers.",
+    },
 }
 
 RESERVED_SCENARIOS = {"BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"}

@@ -22,8 +22,11 @@ from backend.app.ai.llm_client import LLMConfig
 from backend.app.ai.pipeline import run_investigation_pipeline
 from backend.app.alerts_engine import (
     acknowledge_alert_event,
+    dispatch_alert_event,
+    is_alert_webhooks_enabled,
     list_alert_events,
     list_alert_rules,
+    run_executive_digest,
     scan_alerts,
     update_alert_rule,
 )
@@ -121,6 +124,7 @@ def health_check() -> dict[str, Any]:
         "registered_departments": registry.list_ids(),
         "live_llm_enabled": os.getenv("ENABLE_LIVE_LLM", "false").lower() in ("1", "true", "yes"),
         "live_signals_enabled": is_live_signals_enabled(),
+        "alert_webhooks_enabled": is_alert_webhooks_enabled(),
     }
 
 
@@ -946,6 +950,48 @@ def api_ack_alert_event(
         ev = acknowledge_alert_event(conn, event_id, actor_role=x_bdi_role)
         conn.commit()
     return {"event": ev}
+
+
+class AlertDigestRequest(BaseModel):
+    scenario_ids: list[str] | None = None
+    dispatch_webhooks: bool = False
+
+
+class AlertDispatchRequest(BaseModel):
+    webhook_url: str | None = None
+
+
+@router.post("/alerts/digest")
+def api_run_alert_digest(
+    body: AlertDigestRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        digest = run_executive_digest(
+            conn,
+            scenario_ids=body.scenario_ids,
+            actor_role=x_bdi_role,
+            dispatch_webhooks=body.dispatch_webhooks,
+        )
+        conn.commit()
+    return digest
+
+
+@router.post("/alerts/events/{event_id}/dispatch")
+def api_dispatch_alert_event(
+    event_id: str,
+    body: AlertDispatchRequest | None = None,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        res = dispatch_alert_event(
+            conn,
+            event_id,
+            actor_role=x_bdi_role,
+            webhook_url=body.webhook_url if body else None,
+        )
+        conn.commit()
+    return res
 
 
 @router.get("/audit-log")

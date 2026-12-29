@@ -278,10 +278,10 @@ const ablationChartOption = computed(() => ({
   xAxis: {
     type: 'category',
     data: [
-      'Root-Cause Recall\n(S1–S5)',
-      'Root-Cause Precision\n(S1–S5)',
+      `Root-Cause Recall\n(${Math.max(1, (bm.value?.scenarios_evaluated || []).length - 1)} Incidents)`,
+      `Root-Cause Precision\n(${Math.max(1, (bm.value?.scenarios_evaluated || []).length - 1)} Incidents)`,
       'Citation Grounding\n(Postgres)',
-      'Red-Herring\nRejection (6/6)',
+      `Red-Herring\nRejection (${wc.value.red_herrings_rejected ?? 0}/${wc.value.red_herrings_total ?? 12})`,
       'S6 Seasonal\nNon-Alarm Guard',
     ],
     axisLabel: {

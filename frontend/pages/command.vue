@@ -502,9 +502,33 @@
             <h2 class="text-sm font-semibold text-slate-900">Proactive Alert Rules (RBAC: CEO / CFO Editable)</h2>
             <p class="text-xs text-slate-500">Seasonality guard suppresses alert fatigue automatically when YoY baseline clears the scenario (e.g., S6).</p>
           </div>
-          <button type="button" class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700" @click="handleScanAlerts">
-            Scan {{ selectedScenarioId }} Now
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              :disabled="runningDigest"
+              class="rounded-lg border border-indigo-600 bg-indigo-50 px-3.5 py-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-100 disabled:opacity-60"
+              @click="handleRunDigest"
+            >
+              {{ runningDigest ? 'Running Digest…' : 'Run 12-Scenario Executive Digest' }}
+            </button>
+            <button type="button" class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700" @click="handleScanAlerts">
+              Scan {{ selectedScenarioId }} Now
+            </button>
+          </div>
+        </div>
+        <div v-if="digestResult" class="mb-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-semibold text-indigo-950">
+              Executive Digest Complete — Scanned {{ digestResult.scenarios_scanned }} scenarios ·
+              {{ digestResult.incidents_detected }} incidents ·
+              {{ digestResult.seasonality_suppressed }} suppressed (S6 guard) ·
+              {{ digestResult.total_alerts_triggered }} alerts triggered
+            </div>
+            <span class="rounded border border-indigo-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-700">
+              {{ digestResult.webhooks_enabled ? 'Live Webhooks ON' : 'Preview Mode' }}
+            </span>
+          </div>
+          <pre class="mt-2 max-h-48 overflow-auto rounded-lg border border-indigo-100 bg-white p-3 font-mono text-[10.5px] text-slate-800">{{ digestResult.markdown_digest }}</pre>
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
@@ -544,12 +568,22 @@
             <article v-for="ev in alertEvents" :key="ev.event_id" class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono font-bold text-slate-900">{{ ev.scenario_id }} · {{ ev.channel.toUpperCase() }} · {{ ev.severity.toUpperCase() }}</span>
-                <button v-if="!ev.acknowledged" type="button" class="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold" @click="handleAckEvent(ev)">
-                  Acknowledge
-                </button>
-                <span v-else class="text-[10px] font-semibold text-emerald-700">ACK ✓</span>
+                <div class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    class="rounded border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-800 hover:bg-indigo-100"
+                    @click="handleDispatchEvent(ev)"
+                  >
+                    Webhook Preview
+                  </button>
+                  <button v-if="!ev.acknowledged" type="button" class="rounded border border-slate-300 bg-white px-2 py-0.5 text-[10px] font-semibold" @click="handleAckEvent(ev)">
+                    Acknowledge
+                  </button>
+                  <span v-else class="text-[10px] font-semibold text-emerald-700">ACK ✓</span>
+                </div>
               </div>
               <p class="mt-1 text-slate-700">{{ ev.summary }}</p>
+              <pre v-if="dispatchPreviews[ev.event_id]" class="mt-2 max-h-36 overflow-auto rounded border border-slate-200 bg-white p-2 font-mono text-[10px] text-slate-700">{{ JSON.stringify(dispatchPreviews[ev.event_id], null, 2) }}</pre>
             </article>
           </div>
         </div>
@@ -602,6 +636,8 @@ const {
   scanAlerts,
   fetchAlertEvents,
   ackAlertEvent,
+  runAlertDigest,
+  dispatchAlertEvent,
   fetchAuditLog,
   fetchScenarioPlanning,
   fetchOperatingBudgets,
@@ -671,6 +707,9 @@ const uploadValidation = ref<any>(null)
 const alertRules = ref<any[]>([])
 const alertEvents = ref<any[]>([])
 const auditEntries = ref<any[]>([])
+const runningDigest = ref(false)
+const digestResult = ref<any>(null)
+const dispatchPreviews = ref<Record<string, any>>({})
 
 const loadAll = async () => {
   const [actRes, tblRes, ruleRes, evRes, audRes, planRes, budRes] = await Promise.all([
@@ -696,9 +735,9 @@ const bvaChartOption = computed(() => {
   return {
     tooltip: { trigger: 'axis', backgroundColor: '#0f172a', borderColor: '#1e293b', textStyle: { color: '#f8fafc', fontSize: 11 } },
     legend: { top: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 20, right: 20, top: 38, bottom: 16, containLabel: true },
+    grid: { left: 20, right: 20, top: 56, bottom: 16, containLabel: true },
     xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
-    yAxis: { type: 'value', name: 'BHD', axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: { type: 'value', name: 'BHD', nameGap: 12, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
     series: [
       { name: 'Actual New MRR', type: 'bar', data: rows.map((r: any) => r.actual_new_business_mrr_bhd), itemStyle: { color: '#0f172a', borderRadius: [2, 2, 0, 0] } },
       { name: 'Board Plan New MRR', type: 'line', smooth: true, data: rows.map((r: any) => r.budget_new_business_mrr_bhd), lineStyle: { color: '#4f46e5', width: 2 }, itemStyle: { color: '#4f46e5' } },
@@ -711,9 +750,9 @@ const forecastChartOption = computed(() => {
   return {
     tooltip: { trigger: 'axis', backgroundColor: '#0f172a', borderColor: '#1e293b', textStyle: { color: '#f8fafc', fontSize: 11 } },
     legend: { top: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 20, right: 20, top: 38, bottom: 16, containLabel: true },
+    grid: { left: 20, right: 20, top: 56, bottom: 16, containLabel: true },
     xAxis: { type: 'category', data: hz.map((h: any) => `${h.horizon} (${h.target_month})`), axisLabel: { color: '#475569', fontSize: 10 } },
-    yAxis: { type: 'value', name: 'Ending MRR (BHD)', scale: true, axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: { type: 'value', name: 'Ending MRR (BHD)', nameGap: 12, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, scale: true, axisLabel: { color: '#64748b', fontSize: 10 } },
     series: [
       { name: 'Board Plan', type: 'line', data: hz.map((h: any) => h.board_plan_mrr_bhd), lineStyle: { color: '#4f46e5', width: 2, type: 'dashed' }, itemStyle: { color: '#4f46e5' } },
       { name: 'With Remediation', type: 'line', data: hz.map((h: any) => h.with_remediation_mrr_bhd), lineStyle: { color: '#059669', width: 2.5 }, itemStyle: { color: '#059669' } },
@@ -871,6 +910,37 @@ const handleScanAlerts = async () => {
 const handleAckEvent = async (ev: any) => {
   await ackAlertEvent(ev.event_id)
   await loadAll()
+}
+
+const handleRunDigest = async () => {
+  runningDigest.value = true
+  try {
+    digestResult.value = await runAlertDigest({ dispatch_webhooks: false })
+    notice.value = {
+      tone: 'success',
+      message: `Digest scanned ${digestResult.value.scenarios_scanned} scenarios (${digestResult.value.seasonality_suppressed} suppressed by seasonality guard, ${digestResult.value.total_alerts_triggered} alerts triggered).`,
+    }
+    await loadAll()
+  } catch (e: any) {
+    notice.value = { tone: 'error', message: e?.data?.detail || e?.message || 'Executive digest requires CEO or CFO role.' }
+  } finally {
+    runningDigest.value = false
+  }
+}
+
+const handleDispatchEvent = async (ev: any) => {
+  try {
+    const res = await dispatchAlertEvent(ev.event_id)
+    dispatchPreviews.value = { ...dispatchPreviews.value, [ev.event_id]: res }
+    notice.value = {
+      tone: res.dispatched ? 'success' : 'warning',
+      message: res.dispatched
+        ? `Dispatched webhook for ${ev.event_id} (HTTP ${res.http_status}).`
+        : `Preview mode: ${res.reason}`,
+    }
+  } catch (e: any) {
+    notice.value = { tone: 'error', message: e?.data?.detail || e?.message || 'Webhook dispatch failed (requires CEO or CFO).' }
+  }
 }
 
 onMounted(async () => {
