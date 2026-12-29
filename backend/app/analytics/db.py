@@ -33,6 +33,10 @@ ALLOWED_EVIDENCE_TABLES: dict[str, str] = {
     "finance_invoices": "invoice_id",
     "service_deliveries": "delivery_id",
     "team_capacity_monthly": "capacity_id",
+    "product_releases": "release_id",
+    "it_incidents": "incident_id",
+    "procurement_orders": "po_id",
+    "legal_contracts": "contract_id",
     "action_items": "action_id",
 }
 

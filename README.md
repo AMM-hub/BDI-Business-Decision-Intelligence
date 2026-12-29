@@ -12,13 +12,13 @@
 ```mermaid
 flowchart TD
     subgraph Data ["Data & Signal Layer (PostgreSQL 16)"]
-        GEN["Seeded Scenario Generator (seed=42, BHD)"] --> PG[("PostgreSQL 16 (22 Tables: 17 Scenario + 5 Governance)")]
+        GEN["Seeded Scenario Generator (seed=42, BHD)"] --> PG[("PostgreSQL 16 (26 Tables: 21 Scenario + 5 Governance)")]
         UPLOAD["Self-Service CSV Upload (LIVE_* Workspaces)"] --> PG
         LIVE["Optional Live RSS / GDELT Connector (Flagged Off for Eval)"] -.-> PG
     end
 
     subgraph Analytics ["Department-Agnostic Deterministic Core (Zero LLM Math)"]
-        CFG["config/metric_tree.yaml + industry_packs/*.yaml"] --> REG["DepartmentRegistry (6 Active Packs)"]
+        CFG["config/metric_tree.yaml + industry_packs/*.yaml"] --> REG["DepartmentRegistry (10 Active Packs)"]
         PG --> REG
         REG --> MKT["Marketing"]
         REG --> SLS["Sales"]
@@ -26,9 +26,13 @@ flowchart TD
         REG --> FIN["Finance, Margin & AR"]
         REG --> OPS["Operations & Fulfillment"]
         REG --> HRC["HR Workforce Capacity (Team-Level)"]
+        REG --> PRD["Product & Engineering"]
+        REG --> ITD["IT & Infrastructure"]
+        REG --> PRC["Procurement & Vendor Mgmt"]
+        REG --> LGL["Legal, Risk & Compliance"]
         PG --> MRR["MRR Bridge + Cohort Lag Tracer + Causal Path"]
         PG --> EXT["External & Competitor Correlator"]
-        MKT & SLS & SUP & FIN & OPS & HRC & MRR & EXT --> BUNDLE["Frozen DeterministicEvidenceBundle"]
+        MKT & SLS & SUP & FIN & OPS & HRC & PRD & ITD & PRC & LGL & MRR & EXT --> BUNDLE["Frozen DeterministicEvidenceBundle"]
     end
 
     subgraph AI ["3-Stage Controlled Investigation Pipeline + Verifier"]
@@ -42,8 +46,8 @@ flowchart TD
     end
 
     subgraph App ["API, Manager Command, Benchmark & 4-Screen Web App"]
-        VER --> API["FastAPI Backend (Port 8003) + RBAC / Audit / Actions / Simulator"]
-        VER --> EVAL["Benchmark & Ablation Harness (S1-S9)"]
+        VER --> API["FastAPI Backend (Port 8003) + RBAC / Audit / Actions / Simulator / FX"]
+        VER --> EVAL["Benchmark & Ablation Harness (S1-S12)"]
         API --> UI["Nuxt 3 + Apache ECharts (Port 3003)"]
         EVAL --> UI
     end
@@ -61,12 +65,12 @@ flowchart TD
 
 ## Pluggable N-Department & Multi-Industry Design
 
-- **Active Department Packs (6):** `Marketing Campaigns & Media`, `Sales Funnel & Execution`, `Support & Onboarding Health`, `Finance, Margin & AR`, `Operations & Fulfillment`, and `HR & Workforce Capacity` (strictly aggregate regional desk/team level — zero individual employee surveillance) registered dynamically via `DepartmentRegistry` (`backend/app/analytics/departments/`).
-- **Extensible Blueprints:** Declarative configurations under `config/industry_packs/` (`b2b_saas.yaml` active; `banking.yaml`, `telecom.yaml`, and `manufacturing.yaml` blueprints) and [docs/ADDING_A_DEPARTMENT.md](docs/ADDING_A_DEPARTMENT.md) document how additional departments (Product, IT Infrastructure, Procurement) and sectors attach cleanly without modifying core code.
+- **Active Department Packs (10):** `Marketing Campaigns & Media`, `Sales Funnel & Execution`, `Support & Onboarding Health`, `Finance, Margin & AR`, `Operations & Fulfillment`, `HR & Workforce Capacity` (strictly aggregate regional desk/team level — zero individual employee surveillance), `Product & Engineering`, `IT & Infrastructure`, `Procurement & Vendor Mgmt`, and `Legal, Risk & Compliance` registered dynamically via `DepartmentRegistry` (`backend/app/analytics/departments/`).
+- **Extensible Blueprints:** Declarative configurations under `config/industry_packs/` (`b2b_saas.yaml` active; `banking.yaml`, `telecom.yaml`, and `manufacturing.yaml` blueprints) and [docs/ADDING_A_DEPARTMENT.md](docs/ADDING_A_DEPARTMENT.md) document how additional departments and sectors attach cleanly without modifying core code.
 
-## Database Overview (22 PostgreSQL Tables)
+## Database Overview (26 PostgreSQL Tables)
 
-- **17 Scenario-Isolated Operational Tables** (composite `(scenario_id, entity_id)` keys with FK indexes): `scenarios`, `competitors`, `accounts`, `campaigns`, `leads`, `lead_stage_events`, `opportunities`, `opportunity_stage_events`, `subscriptions`, `support_tickets`, `campaign_daily_metrics`, `market_daily_metrics`, `mrr_ledger`, `external_signals`, `finance_invoices`, `service_deliveries`, `team_capacity_monthly`.
+- **21 Scenario-Isolated Operational Tables** (composite `(scenario_id, entity_id)` keys with FK indexes): `scenarios`, `competitors`, `accounts`, `campaigns`, `leads`, `lead_stage_events`, `opportunities`, `opportunity_stage_events`, `subscriptions`, `support_tickets`, `campaign_daily_metrics`, `market_daily_metrics`, `mrr_ledger`, `external_signals`, `finance_invoices`, `service_deliveries`, `team_capacity_monthly`, `product_releases`, `it_incidents`, `procurement_orders`, `legal_contracts`.
 - **5 Persistent Executive Governance Tables** (preserved across scenario reloads): `action_items`, `alert_rules`, `alert_events`, `audit_log`, `operating_budgets`.
 
 ## Quickstart
@@ -100,13 +104,13 @@ Useful switches:
 
 #### 3. One-Command Verification Suite (`scripts/run_checks.ps1`)
 
-Runs the 6-scenario benchmark & ablation harness (`--write-cache`), `pytest -v`, frontend `npm run build`, repository terminology hygiene checks, and `docker compose` validation:
+Runs the 12-scenario benchmark & ablation harness (`--write-cache`), `pytest -v`, frontend `npm run build`, repository terminology hygiene checks, and `docker compose` validation:
 
 ```powershell
 # Standard verification run against loaded PostgreSQL scenarios
 .\scripts\run_checks.ps1
 
-# Full reset: regenerate seed=42 fixtures and reload BASELINE + S1-S6 before checks
+# Full reset: regenerate seed=42 fixtures and reload BASELINE + S1-S12 before checks
 .\scripts\run_checks.ps1 -ReloadData
 
 # Backend-only checks (skip Nuxt build)
@@ -136,36 +140,36 @@ docker compose --profile full exec backend python -m eval.run_benchmark --modes 
 ## 4-Screen Executive Web Application (`http://127.0.0.1:3003`)
 
 - **Executive Brief (`/`)**
-  - Bilingual **English / Arabic (`العربية`, RTL)** executive summary toggle, role switcher (`CEO`, `CFO`, `VP_SALES`, `VP_MARKETING`, `VP_OPS_SUPPORT`, `CHRO`), verdict banner (`S6` displays explicit *Normal Seasonality — No Action Required* guard), 24-month MRR waterfall, and **6-Department Causal Metric-Tree & Lag Propagation Graph**.
+  - Bilingual **English / Arabic (`العربية`, RTL)** executive summary toggle, **GCC Multi-Currency FX display switcher (`BHD / SAR / AED / KWD / USD`)** anchored to PostgreSQL `BHD` base accounting, role switcher (`CEO`, `CFO`, `VP_SALES`, `VP_MARKETING`, `VP_OPS_SUPPORT`, `CHRO`, `CTO`, `GENERAL_COUNSEL`), verdict banner (`S6` displays explicit *Normal Seasonality — No Action Required* guard), 24-month MRR waterfall, and **10-Department Causal Metric-Tree & Lag Propagation Graph**.
   - Evidence-tiered findings clicking directly into the live PostgreSQL **Evidence Drawer** (search/filter, CSV copy, allowlisted SQL provenance).
-  - Custom date-range & entry-mode audit controls (`POST /api/scenarios/{id}/investigate` + `GET /api/scenarios/{id}/overview`), **Board Plan & 90-Day Lag Risk Strip**, **1-click Track Action** persistence to PostgreSQL, **Board Deck (`.pptx`)** 6-slide export (`GET /api/scenarios/{id}/board-deck.pptx`), **Export Brief (`.md`)**, Print/PDF view, and **Data Health Modal** (17 operational + 5 governance tables).
+  - Custom date-range & entry-mode audit controls (`POST /api/scenarios/{id}/investigate` + `GET /api/scenarios/{id}/overview`), **Board Plan & 90-Day Lag Risk Strip**, **1-click Track Action** persistence to PostgreSQL, **Board Deck (`.pptx`)** 6-slide export (`GET /api/scenarios/{id}/board-deck.pptx`), **Export Brief (`.md`)**, Print/PDF view, and **Data Health Modal** (21 operational + 5 governance tables).
 - **Department & Cohort Explorer (`/explorer`)**
-  - Metadata-driven tabs for all **6 active departments** (`Marketing`, `Sales`, `Support & Onboarding`, `Finance, Margin & AR`, `Operations & Fulfillment`, `HR & Workforce Capacity`) plus **Competitors & External Signals**.
+  - Metadata-driven tabs for all **10 active departments** (`Marketing`, `Sales`, `Support & Onboarding`, `Finance, Margin & AR`, `Operations & Fulfillment`, `HR & Workforce Capacity`, `Product & Engineering`, `IT & Infrastructure`, `Procurement & Vendor Mgmt`, `Legal, Risk & Compliance`) plus **Competitors & External Signals**.
 - **Manager Command Center (`/command`)**
   - **Budget & 90d Forecast (`?tab=planning`):** 8-KPI Budget vs. Actuals scorecard, 24-month New MRR vs. Board Plan chart, deterministic `T+30d/T+60d/T+90d` No-Action vs. Remediation forecast, inline 2026 operating budget editor (`CEO`/`CFO` RBAC), and 6-slide `.pptx` Board Deck export.
   - **Action Tracker & SQL Verification:** Create, update, and run post-incident `T+60d` SQL KPI recovery checks (`POST /api/actions/{id}/verify`).
   - **What-If Financial Simulator:** 4 deterministic SQL-anchored models (`pricing_discount`, `headcount_capacity`, `marketing_reallocation`, `working_capital_ops`).
   - **Self-Service CSV Upload:** Download templates, validate schemas, and ingest into isolated `LIVE_*` PostgreSQL workspaces.
-  - **Alerts, RBAC & Audit Log:** Seasonality-guarded alert scanning with Teams/Slack/Email payload previews, role-gated rule edits, and immutable governance audit log.
+  - **Alerts, RBAC & Audit Log:** Seasonality-guarded alert scanning across **10 department rules** with Teams/Slack/Email payload previews, role-gated rule edits, and immutable governance audit log.
 - **Benchmark & Ablation (`/benchmark`)**
-  - Live `S1–S9` pass/fail verification matrix, Stage 2 ablation delta callouts (`+50%` Precision, `+100%` Red-Herring Rejection, `+1` S6 Guard), and grouped bar chart comparison.
+  - Live `S1–S12` pass/fail verification matrix, Stage 2 ablation delta callouts (`+48%` Precision, `+100%` Red-Herring Rejection, `+1` S6 Guard), and grouped bar chart comparison.
 
-## Measured 9-Scenario Benchmark & Ablation Summary
+## Measured 12-Scenario Benchmark & Ablation Summary
 
-Source: `eval/results/latest_benchmark.json` (`provider_used: offline_deterministic`, `is_live_llm: false`, `2026-12-24T16:19:13.793121+00:00`):
+Source: `eval/results/latest_benchmark.json` (`provider_used: offline_deterministic`, `is_live_llm: false`, `2026-12-29T19:49:15.657392+00:00`):
 
 | Metric | Gate | `with_challenge` (Full 3-Stage) | `without_challenge` (Ablation) | Delta |
 | --- | --- | --- | --- | --- |
-| Root-Cause Recall (`S1–S5, S7–S9`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
-| Root-Cause Precision (`S1–S5, S7–S9`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
-| Citation Grounding Rate (`S1–S9`) | `100%` | **100.0%** (`67/67` IDs) | 100.0% (`81/81` IDs) | `0.0%` |
-| Arithmetic Match Rate (`S1–S9`) | `100%` | **100.0%** (`29/29` metrics) | 100.0% (`33/33` metrics) | `0.0%` |
-| Red-Herring Rejection (`S1–S9`) | `9 / 9` | **9 / 9 (100.0%)** | 0 / 9 (0.0%) | **`+100.0%`** |
+| Root-Cause Recall (`S1–S5, S7–S12`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
+| Root-Cause Precision (`S1–S5, S7–S12`) | `>= 80%` | **100.0%** | 52.0% | **`+48.0%`** |
+| Citation Grounding Rate (`S1–S12`) | `100%` | **100.0%** (`95/95` IDs) | 100.0% (`112/112` IDs) | `0.0%` |
+| Arithmetic Match Rate (`S1–S12`) | `100%` | **100.0%** (`47/47` metrics) | 100.0% (`51/51` metrics) | `0.0%` |
+| Red-Herring Rejection (`S1–S12`) | `12 / 12` | **12 / 12 (100.0%)** | 0 / 12 (0.0%) | **`+100.0%`** |
 | `S6` False-Alarm Guard | Strict Pass | **Pass** | Fail | **`+1`** |
 
 ## Key REST API Endpoints (`http://127.0.0.1:8003`)
 
-- **Core Diagnostics & AI:** `/api/health`, `/api/departments`, `/api/industry-packs`, `/api/scenarios`, `/api/scenarios/{id}/overview`, `/api/scenarios/{id}/departments/{slug}`, `/api/scenarios/{id}/competitors`, `/api/scenarios/{id}/investigation`, `/api/scenarios/{id}/investigate`, `/api/scenarios/{id}/ask`, `/api/scenarios/{id}/brief.md`, `/api/scenarios/{id}/data-health`, `/api/scenarios/{id}/evidence/{table}`, `/api/benchmark`.
+- **Core Diagnostics & AI:** `/api/health`, `/api/departments`, `/api/industry-packs`, `/api/fx-rates`, `/api/scenarios`, `/api/scenarios/{id}/overview`, `/api/scenarios/{id}/departments/{slug}`, `/api/scenarios/{id}/competitors`, `/api/scenarios/{id}/investigation`, `/api/scenarios/{id}/investigate`, `/api/scenarios/{id}/ask`, `/api/scenarios/{id}/brief.md`, `/api/scenarios/{id}/data-health`, `/api/scenarios/{id}/evidence/{table}`, `/api/benchmark`.
 - **Executive Planning & Board Exports:** `/api/planning/budgets`, `/api/planning/budgets/{budget_month}`, `/api/scenarios/{id}/planning`, `/api/scenarios/{id}/board-deck.pptx`.
 - **Manager Command Center & Governance:** `/api/roles`, `/api/actions`, `/api/actions/{id}`, `/api/actions/{id}/verify`, `/api/scenarios/{id}/simulate`, `/api/upload/tables`, `/api/upload/template/{table}`, `/api/upload/validate`, `/api/upload/ingest`, `/api/alerts/rules`, `/api/alerts/rules/{id}`, `/api/alerts/scan`, `/api/alerts/events`, `/api/alerts/events/{id}/ack`, `/api/audit-log`.
 

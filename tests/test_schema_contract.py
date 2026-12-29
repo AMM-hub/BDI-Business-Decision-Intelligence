@@ -16,7 +16,7 @@ SCHEMA_SQL = Path("database/schema.sql")
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://bdi_user:bdi_pass@localhost:5435/bdi_db")
 
 
-def test_schema_sql_declares_all_22_tables() -> None:
+def test_schema_sql_declares_all_26_tables() -> None:
     sql = SCHEMA_SQL.read_text(encoding="utf-8")
     for table in TABLE_ORDER:
         assert f"CREATE TABLE IF NOT EXISTS {table}" in sql, f"Missing CREATE TABLE for {table}"
@@ -25,7 +25,7 @@ def test_schema_sql_declares_all_22_tables() -> None:
     assert "ground_truth" not in sql.lower()
 
 
-def test_live_postgres_has_all_10_scenarios_and_22_tables() -> None:
+def test_live_postgres_has_all_13_scenarios_and_26_tables() -> None:
     expected_ids = {s.scenario_id for s in SCENARIO_SPECS}
     gov_tables = {"action_items", "alert_rules", "alert_events", "audit_log", "operating_budgets"}
     with psycopg.connect(DATABASE_URL) as conn:
@@ -58,7 +58,7 @@ def test_live_postgres_has_all_10_scenarios_and_22_tables() -> None:
 def test_live_postgres_mrr_ledger_reconciles_with_subscriptions() -> None:
     with psycopg.connect(DATABASE_URL) as conn:
         with conn.cursor() as cur:
-            for sid in ("BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"):
+            for sid in ("BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"):
                 cur.execute(
                     """
                     SELECT ROUND(COALESCE(SUM(mrr_bhd), 0), 2)
@@ -121,6 +121,17 @@ def test_live_postgres_no_cross_scenario_fk_corruption() -> None:
                 LEFT JOIN subscriptions s
                   ON s.scenario_id = t.scenario_id AND s.subscription_id = t.subscription_id
                 WHERE s.subscription_id IS NULL
+                """
+            )
+            assert cur.fetchone()[0] == 0
+
+            cur.execute(
+                """
+                SELECT COUNT(*)
+                FROM legal_contracts c
+                LEFT JOIN opportunities o
+                  ON o.scenario_id = c.scenario_id AND o.opportunity_id = c.opportunity_id
+                WHERE o.opportunity_id IS NULL
                 """
             )
             assert cur.fetchone()[0] == 0

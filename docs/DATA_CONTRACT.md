@@ -4,7 +4,7 @@
 
 BDI operates on **PostgreSQL 16** with `TZ=Asia/Bahrain` and monetary values denominated strictly in **BHD** (`NUMERIC(12,2)`). Every operational table is partitioned logically by `scenario_id` using composite `(scenario_id, entity_id)` primary and foreign keys.
 
-## Operational Scenario Tables (17)
+## Operational Scenario Tables (21)
 
 | Table | Composite Primary Key | Purpose |
 | --- | --- | --- |
@@ -25,6 +25,10 @@ BDI operates on **PostgreSQL 16** with `TZ=Asia/Bahrain` and monetary values den
 | `finance_invoices` | `(scenario_id, invoice_id)` | Monthly B2B invoices with discounting, recognized revenue, COGS, gross margin %, and AR aging |
 | `service_deliveries` | `(scenario_id, delivery_id)` | Hardware, deployment, integration, and activation deliveries with SLA compliance and delay reasons |
 | `team_capacity_monthly` | `(scenario_id, capacity_id)` | Strictly aggregate regional desk/team headcount, vacancies, ramp time, and utilization (no individual employee rows) |
+| `product_releases` | `(scenario_id, release_id)` | Weekly software releases per module & region with defect rate, active seat utilization, adoption, and bug MTTR |
+| `it_incidents` | `(scenario_id, incident_id)` | Infrastructure latency, downtime, SLA breach flags, and contractual SLA credits in BHD |
+| `procurement_orders` | `(scenario_id, po_id)` | Hardware supplier purchase orders with promised vs. actual lead times, unit costs, and delay causes |
+| `legal_contracts` | `(scenario_id, contract_id)` | Opportunity-linked contract redline review cycles, SLA breaches, compliance exceptions, and clause blockers |
 
 ## Persistent Executive Governance Tables (5)
 
@@ -42,8 +46,8 @@ These tables do **not** reference `scenarios` via foreign key and survive scenar
 
 1. **Event-History Truth:** Funnel conversions (`mql_to_sql_rate`, `sql_to_opp_rate`, `demo_to_proposal_rate`, `proposal_to_win_rate`) are computed exclusively from `lead_stage_events` and `opportunity_stage_events`.
 2. **Causal Media Separation:** `campaign_daily_metrics` (`spend_bhd -> impressions -> clicks`) are generated upstream of lead quality (`icp_score`, `mql_to_sql_rate`).
-3. **Unified Reason Taxonomies:** `loss_reason`, `churn_reason`, and `delay_reason` each use one shared `snake_case` taxonomy across `BASELINE` and all scenarios (`S1-S9`) with non-zero baseline shares.
+3. **Unified Reason Taxonomies:** `loss_reason`, `churn_reason`, `delay_reason`, `defect_cause`, `incident_type`, `procurement_orders.delay_cause`, and `blocker_type` each use one shared `snake_case` taxonomy across `BASELINE` and all scenarios (`S1-S12`) with non-zero baseline shares.
 4. **Neutral Signal Identifiers:** `external_signals` uses opaque chronological IDs (`SIG-YYYY-NNN`) and neutral source URLs; no ground-truth labels exist in any operational table.
-5. **Accounting Precision:** Campaign return is labeled **`booked_new_arr_to_spend`** (never recognized-revenue ROAS). CAC payback states the explicit **`0.78` gross-margin assumption**. Recognized revenue is tracked distinctly from list billings and bookings inside `finance_invoices`.
+5. **Accounting Precision:** Underlying PostgreSQL storage is strictly denominated in **`BHD`**. Multi-currency GCC display conversion (`SAR`, `AED`, `KWD`, `USD` via `/api/fx-rates`) is display-only. Campaign return is labeled **`booked_new_arr_to_spend`** (never recognized-revenue ROAS). CAC payback states the explicit **`0.78` gross-margin assumption**. Recognized revenue is tracked distinctly from list billings and bookings inside `finance_invoices`.
 6. **Zero Individual Surveillance:** `team_capacity_monthly` strictly aggregates team/desk-level staffing metrics without individual employee tracking.
 7. **Evaluation Isolation:** `ground_truth.json` lives strictly offline in `data/generated/<scenario_id>/ground_truth.json` and is never loaded into PostgreSQL or served by any API endpoint.

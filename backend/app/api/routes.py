@@ -35,7 +35,7 @@ from backend.app.analytics.metrics_registry import load_industry_packs, load_met
 from backend.app.board_export import build_board_deck_pptx
 from backend.app.connectors.live_signals import is_live_signals_enabled, sync_live_signals_for_scenario
 from backend.app.governance import list_audit_log, list_roles, log_audit_event, normalize_role
-from backend.app.planning_engine import get_scenario_planning, list_operating_budgets, update_operating_budget
+from backend.app.planning_engine import get_fx_rates_payload, get_scenario_planning, list_operating_budgets, update_operating_budget
 from backend.app.simulator import run_simulation
 from backend.app.uploader import get_csv_template, ingest_csv_upload, list_uploadable_tables, validate_csv_upload
 
@@ -44,7 +44,7 @@ router = APIRouter(prefix="/api")
 CACHE_DIR = Path("backend/app/cache")
 BENCHMARK_PATH = Path("eval/results/latest_benchmark.json")
 
-# All 17 operational PostgreSQL scenario tables (allowlisted for health telemetry).
+# All 21 operational PostgreSQL scenario tables (allowlisted for health telemetry).
 OPERATIONAL_TABLES: tuple[str, ...] = (
     "scenarios",
     "competitors",
@@ -63,6 +63,10 @@ OPERATIONAL_TABLES: tuple[str, ...] = (
     "finance_invoices",
     "service_deliveries",
     "team_capacity_monthly",
+    "product_releases",
+    "it_incidents",
+    "procurement_orders",
+    "legal_contracts",
 )
 
 GOVERNANCE_TABLES: tuple[str, ...] = ("action_items", "alert_rules", "alert_events", "audit_log", "operating_budgets")
@@ -137,6 +141,11 @@ def list_industry_packs() -> dict[str, Any]:
     return {"industry_packs": load_industry_packs()}
 
 
+@router.get("/fx-rates")
+def get_fx_rates() -> dict[str, Any]:
+    return get_fx_rates_payload()
+
+
 @router.get("/scenarios")
 def list_scenarios() -> dict[str, Any]:
     with get_conn() as conn:
@@ -148,7 +157,10 @@ def list_scenarios() -> dict[str, Any]:
                    baseline_start, baseline_end, default_entry_mode, trigger_question
             FROM scenarios
             WHERE scenario_id <> 'BASELINE'
-            ORDER BY scenario_id
+            ORDER BY
+                CASE WHEN scenario_id ~ '^S[0-9]+$' THEN 0 ELSE 1 END,
+                CASE WHEN scenario_id ~ '^S[0-9]+$' THEN SUBSTRING(scenario_id FROM 2)::int ELSE 999 END,
+                scenario_id
             """,
         )
     for r in rows:

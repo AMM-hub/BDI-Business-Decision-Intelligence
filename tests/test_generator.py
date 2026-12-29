@@ -92,6 +92,9 @@ def test_foreign_key_integrity_across_all_scenarios() -> None:
         for r in _read_csv(sid, "service_deliveries"):
             assert r["account_id"] in accounts
             assert r["subscription_id"] in subs
+        for r in _read_csv(sid, "legal_contracts"):
+            assert r["opportunity_id"] in opps
+            assert r["account_id"] in accounts
 
 
 def test_stage_event_chronology_monotonic() -> None:
@@ -161,19 +164,22 @@ def test_unified_reason_taxonomies_present_in_baseline() -> None:
     base_loss = Counter(r["loss_reason"] for r in _read_csv("BASELINE", "opportunities") if r["loss_reason"])
     base_churn = Counter(r["churn_reason"] for r in _read_csv("BASELINE", "subscriptions") if r["churn_reason"])
     base_delay = Counter(r["delay_reason"] for r in _read_csv("BASELINE", "service_deliveries") if r["delay_reason"])
+    base_defect = Counter(r["defect_cause"] for r in _read_csv("BASELINE", "product_releases") if r["defect_cause"])
+    base_inc = Counter(r["incident_type"] for r in _read_csv("BASELINE", "it_incidents") if r["incident_type"])
+    base_po_delay = Counter(r["delay_cause"] for r in _read_csv("BASELINE", "procurement_orders") if r["delay_cause"])
+    base_blocker = Counter(r["blocker_type"] for r in _read_csv("BASELINE", "legal_contracts") if r["blocker_type"])
 
     assert len(base_loss) == 6
     assert len(base_churn) == 5
     assert len(base_delay) == 5
-    for val, cnt in base_loss.items():
-        assert val == val.lower() and " " not in val
-        assert cnt > 0
-    for val, cnt in base_churn.items():
-        assert val == val.lower() and " " not in val
-        assert cnt > 0
-    for val, cnt in base_delay.items():
-        assert val == val.lower() and " " not in val
-        assert cnt > 0
+    assert len(base_defect) == 5
+    assert len(base_inc) == 5
+    assert len(base_po_delay) == 5
+    assert len(base_blocker) == 5
+    for tax in (base_loss, base_churn, base_delay, base_defect, base_inc, base_po_delay, base_blocker):
+        for val, cnt in tax.items():
+            assert val == val.lower() and " " not in val
+            assert cnt > 0
 
     for spec in SCENARIO_SPECS:
         if spec.scenario_id == "BASELINE":
@@ -181,9 +187,17 @@ def test_unified_reason_taxonomies_present_in_baseline() -> None:
         scen_loss = {r["loss_reason"] for r in _read_csv(spec.scenario_id, "opportunities") if r["loss_reason"]}
         scen_churn = {r["churn_reason"] for r in _read_csv(spec.scenario_id, "subscriptions") if r["churn_reason"]}
         scen_delay = {r["delay_reason"] for r in _read_csv(spec.scenario_id, "service_deliveries") if r["delay_reason"]}
+        scen_defect = {r["defect_cause"] for r in _read_csv(spec.scenario_id, "product_releases") if r["defect_cause"]}
+        scen_inc = {r["incident_type"] for r in _read_csv(spec.scenario_id, "it_incidents") if r["incident_type"]}
+        scen_po_delay = {r["delay_cause"] for r in _read_csv(spec.scenario_id, "procurement_orders") if r["delay_cause"]}
+        scen_blocker = {r["blocker_type"] for r in _read_csv(spec.scenario_id, "legal_contracts") if r["blocker_type"]}
         assert scen_loss.issubset(base_loss.keys()), f"Unseen loss_reason in {spec.scenario_id}: {scen_loss - base_loss.keys()}"
         assert scen_churn.issubset(base_churn.keys()), f"Unseen churn_reason in {spec.scenario_id}: {scen_churn - base_churn.keys()}"
         assert scen_delay.issubset(base_delay.keys()), f"Unseen delay_reason in {spec.scenario_id}: {scen_delay - base_delay.keys()}"
+        assert scen_defect.issubset(base_defect.keys()), f"Unseen defect_cause in {spec.scenario_id}: {scen_defect - base_defect.keys()}"
+        assert scen_inc.issubset(base_inc.keys()), f"Unseen incident_type in {spec.scenario_id}: {scen_inc - base_inc.keys()}"
+        assert scen_po_delay.issubset(base_po_delay.keys()), f"Unseen delay_cause in {spec.scenario_id}: {scen_po_delay - base_po_delay.keys()}"
+        assert scen_blocker.issubset(base_blocker.keys()), f"Unseen blocker_type in {spec.scenario_id}: {scen_blocker - base_blocker.keys()}"
 
 
 def test_s6_year2_seasonal_window_and_baseline_parity() -> None:

@@ -2,14 +2,14 @@
 
 ## Evaluation Boundary & Anti-Leakage Controls
 
-Every scenario `S1–S9` carries an offline `data/generated/<scenario_id>/ground_truth.json` file containing `expected_anomaly`, `expected_root_causes`, `corroborated_signal_ids`, and `red_herring_signal_ids`.
+Every scenario `S1–S12` carries an offline `data/generated/<scenario_id>/ground_truth.json` file containing `expected_anomaly`, `expected_root_causes`, `corroborated_signal_ids`, and `red_herring_signal_ids`.
 
 - `ground_truth.json` is **never** loaded into PostgreSQL, **never** read by `backend/`, **never** included in any AI prompt, and **never** returned by FastAPI.
 - External signals use opaque chronological IDs (`SIG-2025-001`, `SIG-2026-001`, `SIG-2026-002`) and neutral source URLs.
-- Loss, churn, and delivery delay reason enums share one unified `snake_case` taxonomy across `BASELINE` and `S1–S9` with non-zero baseline shares.
+- All reason enums (`loss_reason`, `churn_reason`, `service_deliveries.delay_reason`, `defect_cause`, `incident_type`, `procurement_orders.delay_cause`, `blocker_type`) share one unified `snake_case` taxonomy across `BASELINE` and `S1–S12` with non-zero baseline shares.
 - `S6` runs identically to `BASELINE` in Year 2 Summer (`2026-07-01` to `2026-08-31`) evaluated against Year 1 Summer (`2025-07-01` to `2025-08-31`).
 
-## Scenario Suite (`S1–S9`)
+## Scenario Suite (`S1–S12`)
 
 | Scenario | Primary Condition | Expected Root Cause Code | Distractor Signal | Expected Alert |
 | --- | --- | --- | --- | --- |
@@ -22,21 +22,24 @@ Every scenario `S1–S9` carries an offline `data/generated/<scenario_id>/ground
 | `S7` | `AE Mid-Market` discount margin erosion & `SA Enterprise` AR collection stall | `finance_discount_margin_erosion`, `finance_ar_collection_stall` | `SIG-2026-001` (Bahrain SMB referral promo) | `true` |
 | `S8` | `SA` fulfillment backlog & stockouts driving technical escalations and 90-day early churn | `operations_fulfillment_backlog` | `SIG-2026-001` (UAE Enterprise ERP feature launch) | `true` |
 | `S9` | Aggregate desk capacity deficit (`Team-KSA`, `Support-BH`) driving uniform regional lag | `hr_team_capacity_deficit` | `SIG-2026-001` (UAE SMB interest-rate headline) | `true` |
+| `S10` | `field_mobile` release defects & seat utilization drop + `gcc_api_gateway` latency & SLA credits (`SA`/`AE`) | `product_release_defect_spike`, `it_infrastructure_latency_outage` | `SIG-2026-001` (Bahrain SMB onboarding promo) | `true` |
+| `S11` | `SUP-RIYADH-IOT` hardware lead-time slippage & unit cost inflation (`SA`) | `procurement_supplier_cost_slippage` | `SIG-2026-001` (UAE SMB trial promotion) | `true` |
+| `S12` | `AE Enterprise` contract legal redline cycle, SLA breaches & compliance exceptions | `legal_contract_redline_bottleneck` | `SIG-2026-001` (Saudi SMB scheduling launch) | `true` |
 
 ## Latest Measured Benchmark Results
 
 Generated from `eval/results/latest_benchmark.json`:
 
 - **Provider Used:** `offline_deterministic` (`bdi-deterministic-3stage-v1`, `is_live_llm: false`)
-- **Timestamp:** `2026-12-24T16:19:13.793121+00:00`
+- **Timestamp:** `2026-12-29T19:49:15.657392+00:00`
 
 | Metric | Gate | `with_challenge` (Full 3-Stage) | `without_challenge` (Ablation) | Delta |
 | --- | --- | --- | --- | --- |
-| Root-Cause Recall (`S1–S5, S7–S9`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
-| Root-Cause Precision (`S1–S5, S7–S9`) | `>= 80%` | **100.0%** | 50.0% | **`+50.0%`** |
-| Citation Grounding Rate (`S1–S9`) | `100%` | **100.0%** (`67/67` IDs) | 100.0% (`81/81` IDs) | `0.0%` |
-| Arithmetic Match Rate (`S1–S9`) | `100%` | **100.0%** (`29/29` metrics) | 100.0% (`33/33` metrics) | `0.0%` |
-| Red-Herring Rejection (`S1–S9`) | `9 / 9` | **9 / 9 (100.0%)** | 0 / 9 (0.0%) | **`+100.0%`** |
+| Root-Cause Recall (`S1–S5, S7–S12`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
+| Root-Cause Precision (`S1–S5, S7–S12`) | `>= 80%` | **100.0%** | 52.0% | **`+48.0%`** |
+| Citation Grounding Rate (`S1–S12`) | `100%` | **100.0%** (`95/95` IDs) | 100.0% (`112/112` IDs) | `0.0%` |
+| Arithmetic Match Rate (`S1–S12`) | `100%` | **100.0%** (`47/47` metrics) | 100.0% (`51/51` metrics) | `0.0%` |
+| Red-Herring Rejection (`S1–S12`) | `12 / 12` | **12 / 12 (100.0%)** | 0 / 12 (0.0%) | **`+100.0%`** |
 | `S6` False-Alarm Guard | Strict Pass | **Pass** (`false`) | Fail (`true`) | **`+1`** |
 | **All Hard Gates Passed** | — | **Yes** | No | — |
 

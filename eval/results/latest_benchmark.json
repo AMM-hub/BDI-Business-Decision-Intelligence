@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T18:12:17.465134+00:00",
+  "generated_at": "2026-12-29T19:51:06.509655+00:00",
   "provider_used": "offline_deterministic",
   "model_used": "bdi-deterministic-3stage-v1",
   "is_live_llm": false,
@@ -12,7 +12,10 @@
     "S6",
     "S7",
     "S8",
-    "S9"
+    "S9",
+    "S10",
+    "S11",
+    "S12"
   ],
   "modes": {
     "with_challenge": {
@@ -23,8 +26,8 @@
         "citation_grounding_rate": 1.0,
         "arithmetic_match_rate": 1.0,
         "red_herring_rejection_rate": 1.0,
-        "red_herrings_rejected": 9,
-        "red_herrings_total": 9,
+        "red_herrings_rejected": 12,
+        "red_herrings_total": 12,
         "s6_false_alarm_rejected": true,
         "all_gates_passed": true
       },
@@ -340,6 +343,110 @@
           "verifier_passed": true,
           "verifier_violation_count": 0,
           "s6_false_alarm_rejected": null
+        },
+        {
+          "scenario_id": "S10",
+          "expected_anomaly": true,
+          "predicted_anomaly": true,
+          "expected_root_causes": [
+            "it_infrastructure_latency_outage",
+            "product_release_defect_spike"
+          ],
+          "emitted_elevated_codes": [
+            "product_release_defect_spike",
+            "it_infrastructure_latency_outage"
+          ],
+          "matched_expected_count": 2,
+          "total_expected_count": 2,
+          "matched_emitted_count": 2,
+          "total_emitted_count": 2,
+          "red_herrings_rejected": 1,
+          "red_herrings_total": 1,
+          "red_herring_details": [
+            {
+              "signal_id": "SIG-2026-001",
+              "not_promoted": true,
+              "explicitly_rejected_in_log": true,
+              "passed": true
+            }
+          ],
+          "citation_grounding_rate": 1.0,
+          "arithmetic_match_rate": 1.0,
+          "verified_record_ids": 16,
+          "total_record_ids_checked": 16,
+          "verified_metrics": 12,
+          "total_metrics_checked": 12,
+          "verifier_passed": true,
+          "verifier_violation_count": 0,
+          "s6_false_alarm_rejected": null
+        },
+        {
+          "scenario_id": "S11",
+          "expected_anomaly": true,
+          "predicted_anomaly": true,
+          "expected_root_causes": [
+            "procurement_supplier_cost_slippage"
+          ],
+          "emitted_elevated_codes": [
+            "procurement_supplier_cost_slippage"
+          ],
+          "matched_expected_count": 1,
+          "total_expected_count": 1,
+          "matched_emitted_count": 1,
+          "total_emitted_count": 1,
+          "red_herrings_rejected": 1,
+          "red_herrings_total": 1,
+          "red_herring_details": [
+            {
+              "signal_id": "SIG-2026-001",
+              "not_promoted": true,
+              "explicitly_rejected_in_log": true,
+              "passed": true
+            }
+          ],
+          "citation_grounding_rate": 1.0,
+          "arithmetic_match_rate": 1.0,
+          "verified_record_ids": 6,
+          "total_record_ids_checked": 6,
+          "verified_metrics": 3,
+          "total_metrics_checked": 3,
+          "verifier_passed": true,
+          "verifier_violation_count": 0,
+          "s6_false_alarm_rejected": null
+        },
+        {
+          "scenario_id": "S12",
+          "expected_anomaly": true,
+          "predicted_anomaly": true,
+          "expected_root_causes": [
+            "legal_contract_redline_bottleneck"
+          ],
+          "emitted_elevated_codes": [
+            "legal_contract_redline_bottleneck"
+          ],
+          "matched_expected_count": 1,
+          "total_expected_count": 1,
+          "matched_emitted_count": 1,
+          "total_emitted_count": 1,
+          "red_herrings_rejected": 1,
+          "red_herrings_total": 1,
+          "red_herring_details": [
+            {
+              "signal_id": "SIG-2026-001",
+              "not_promoted": true,
+              "explicitly_rejected_in_log": true,
+              "passed": true
+            }
+          ],
+          "citation_grounding_rate": 1.0,
+          "arithmetic_match_rate": 1.0,
+          "verified_record_ids": 6,
+          "total_record_ids_checked": 6,
+          "verified_metrics": 3,
+          "total_metrics_checked": 3,
+          "verifier_passed": true,
+          "verifier_violation_count": 0,
+          "s6_false_alarm_rejected": null
         }
       ]
     },
@@ -347,12 +454,12 @@
       "mode": "without_challenge",
       "summary": {
         "root_cause_recall": 1.0,
-        "root_cause_precision": 0.5,
+        "root_cause_precision": 0.52,
         "citation_grounding_rate": 1.0,
         "arithmetic_match_rate": 1.0,
         "red_herring_rejection_rate": 0.0,
         "red_herrings_rejected": 0,
-        "red_herrings_total": 9,
+        "red_herrings_total": 12,
         "s6_false_alarm_rejected": false,
         "all_gates_passed": false
       },
@@ -680,13 +787,120 @@
           "verifier_passed": false,
           "verifier_violation_count": 1,
           "s6_false_alarm_rejected": null
+        },
+        {
+          "scenario_id": "S10",
+          "expected_anomaly": true,
+          "predicted_anomaly": true,
+          "expected_root_causes": [
+            "it_infrastructure_latency_outage",
+            "product_release_defect_spike"
+          ],
+          "emitted_elevated_codes": [
+            "product_release_defect_spike",
+            "it_infrastructure_latency_outage",
+            "other_unclassified"
+          ],
+          "matched_expected_count": 2,
+          "total_expected_count": 2,
+          "matched_emitted_count": 2,
+          "total_emitted_count": 3,
+          "red_herrings_rejected": 0,
+          "red_herrings_total": 1,
+          "red_herring_details": [
+            {
+              "signal_id": "SIG-2026-001",
+              "not_promoted": false,
+              "explicitly_rejected_in_log": false,
+              "passed": false
+            }
+          ],
+          "citation_grounding_rate": 1.0,
+          "arithmetic_match_rate": 1.0,
+          "verified_record_ids": 17,
+          "total_record_ids_checked": 17,
+          "verified_metrics": 12,
+          "total_metrics_checked": 12,
+          "verifier_passed": false,
+          "verifier_violation_count": 1,
+          "s6_false_alarm_rejected": null
+        },
+        {
+          "scenario_id": "S11",
+          "expected_anomaly": true,
+          "predicted_anomaly": true,
+          "expected_root_causes": [
+            "procurement_supplier_cost_slippage"
+          ],
+          "emitted_elevated_codes": [
+            "procurement_supplier_cost_slippage",
+            "other_unclassified"
+          ],
+          "matched_expected_count": 1,
+          "total_expected_count": 1,
+          "matched_emitted_count": 1,
+          "total_emitted_count": 2,
+          "red_herrings_rejected": 0,
+          "red_herrings_total": 1,
+          "red_herring_details": [
+            {
+              "signal_id": "SIG-2026-001",
+              "not_promoted": false,
+              "explicitly_rejected_in_log": false,
+              "passed": false
+            }
+          ],
+          "citation_grounding_rate": 1.0,
+          "arithmetic_match_rate": 1.0,
+          "verified_record_ids": 7,
+          "total_record_ids_checked": 7,
+          "verified_metrics": 3,
+          "total_metrics_checked": 3,
+          "verifier_passed": false,
+          "verifier_violation_count": 1,
+          "s6_false_alarm_rejected": null
+        },
+        {
+          "scenario_id": "S12",
+          "expected_anomaly": true,
+          "predicted_anomaly": true,
+          "expected_root_causes": [
+            "legal_contract_redline_bottleneck"
+          ],
+          "emitted_elevated_codes": [
+            "legal_contract_redline_bottleneck",
+            "other_unclassified"
+          ],
+          "matched_expected_count": 1,
+          "total_expected_count": 1,
+          "matched_emitted_count": 1,
+          "total_emitted_count": 2,
+          "red_herrings_rejected": 0,
+          "red_herrings_total": 1,
+          "red_herring_details": [
+            {
+              "signal_id": "SIG-2026-001",
+              "not_promoted": false,
+              "explicitly_rejected_in_log": false,
+              "passed": false
+            }
+          ],
+          "citation_grounding_rate": 1.0,
+          "arithmetic_match_rate": 1.0,
+          "verified_record_ids": 7,
+          "total_record_ids_checked": 7,
+          "verified_metrics": 3,
+          "total_metrics_checked": 3,
+          "verifier_passed": false,
+          "verifier_violation_count": 1,
+          "s6_false_alarm_rejected": null
         }
       ]
     }
   },
   "ablation_delta": {
     "recall_delta": 0.0,
-    "precision_delta": 0.5,
+    "precision_delta": 0.48,
     "red_herring_rejection_delta": 1.0,
     "s6_false_alarm_guard_improvement": 1
   },

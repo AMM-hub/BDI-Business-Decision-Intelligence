@@ -14,7 +14,10 @@ CREATE TABLE IF NOT EXISTS scenarios (
     analysis_end         DATE NOT NULL,
     baseline_start       DATE NOT NULL,
     baseline_end         DATE NOT NULL,
-    default_entry_mode   TEXT NOT NULL CHECK (default_entry_mode IN ('outcome_first', 'marketing', 'sales', 'support', 'finance', 'operations', 'hr_capacity')),
+    default_entry_mode   TEXT NOT NULL CHECK (default_entry_mode IN (
+        'outcome_first', 'marketing', 'sales', 'support', 'finance', 'operations',
+        'hr_capacity', 'product', 'it_infra', 'procurement', 'legal_compliance'
+    )),
     trigger_question     TEXT NOT NULL,
     seed                 INTEGER NOT NULL
 );
@@ -295,6 +298,79 @@ CREATE TABLE IF NOT EXISTS team_capacity_monthly (
     PRIMARY KEY (scenario_id, capacity_id)
 );
 
+CREATE TABLE IF NOT EXISTS product_releases (
+    scenario_id                 TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    release_id                  TEXT NOT NULL,
+    release_date                DATE NOT NULL,
+    module_name                 TEXT NOT NULL CHECK (module_name IN ('field_mobile', 'dispatch_core', 'billing_portal', 'analytics_hub')),
+    region                      TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE')),
+    defect_rate_pct             NUMERIC(6, 2) NOT NULL CHECK (defect_rate_pct BETWEEN 0 AND 100),
+    active_seat_utilization_pct NUMERIC(6, 2) NOT NULL CHECK (active_seat_utilization_pct BETWEEN 0 AND 100),
+    feature_adoption_pct        NUMERIC(6, 2) NOT NULL CHECK (feature_adoption_pct BETWEEN 0 AND 100),
+    bug_mttr_hours              NUMERIC(8, 2) NOT NULL CHECK (bug_mttr_hours >= 0),
+    release_severity            TEXT NOT NULL CHECK (release_severity IN ('routine', 'minor_regression', 'major_defect')),
+    defect_cause                TEXT NOT NULL CHECK (defect_cause IN ('regression_bug', 'sync_timeout', 'schema_drift', 'ui_crash', 'third_party_sdk')),
+    PRIMARY KEY (scenario_id, release_id)
+);
+
+CREATE TABLE IF NOT EXISTS it_incidents (
+    scenario_id      TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    incident_id      TEXT NOT NULL,
+    occurred_at      TIMESTAMPTZ NOT NULL,
+    service_name     TEXT NOT NULL CHECK (service_name IN ('gcc_api_gateway', 'mobile_sync_edge', 'erp_webhook_bus', 'auth_sso_cluster')),
+    region           TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE')),
+    downtime_minutes NUMERIC(8, 2) NOT NULL CHECK (downtime_minutes >= 0),
+    p95_latency_ms   NUMERIC(8, 2) NOT NULL CHECK (p95_latency_ms >= 0),
+    sla_credit_bhd   NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (sla_credit_bhd >= 0),
+    incident_type    TEXT NOT NULL CHECK (incident_type IN ('latency_spike', 'gateway_timeout', 'db_lock_contention', 'dns_routing', 'cert_expiry')),
+    severity         TEXT NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+    sla_breached     BOOLEAN NOT NULL,
+    PRIMARY KEY (scenario_id, incident_id)
+);
+
+CREATE TABLE IF NOT EXISTS procurement_orders (
+    scenario_id            TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    po_id                  TEXT NOT NULL,
+    ordered_date           DATE NOT NULL,
+    supplier_id            TEXT NOT NULL,
+    supplier_name          TEXT NOT NULL,
+    region                 TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE')),
+    item_category          TEXT NOT NULL CHECK (item_category IN ('iot_sensors', 'field_tablets', 'rugged_printers', 'fleet_gateways')),
+    promised_lead_days     NUMERIC(6, 2) NOT NULL CHECK (promised_lead_days > 0),
+    actual_lead_days       NUMERIC(6, 2) NOT NULL CHECK (actual_lead_days >= 0),
+    on_time                BOOLEAN NOT NULL,
+    unit_cost_bhd          NUMERIC(12, 2) NOT NULL CHECK (unit_cost_bhd > 0),
+    baseline_unit_cost_bhd NUMERIC(12, 2) NOT NULL CHECK (baseline_unit_cost_bhd > 0),
+    order_qty              INTEGER NOT NULL CHECK (order_qty > 0),
+    delay_cause            TEXT CHECK (delay_cause IS NULL OR delay_cause IN (
+                               'supplier_capacity', 'port_customs', 'raw_material_shortage', 'freight_congestion', 'qa_rework'
+                           )),
+    PRIMARY KEY (scenario_id, po_id)
+);
+
+CREATE TABLE IF NOT EXISTS legal_contracts (
+    scenario_id          TEXT NOT NULL REFERENCES scenarios (scenario_id) ON DELETE CASCADE,
+    contract_id          TEXT NOT NULL,
+    opportunity_id       TEXT NOT NULL,
+    account_id           TEXT NOT NULL,
+    region               TEXT NOT NULL CHECK (region IN ('BH', 'SA', 'AE')),
+    segment              TEXT NOT NULL CHECK (segment IN ('SMB', 'Mid-Market', 'Enterprise')),
+    submitted_date       DATE NOT NULL,
+    approved_date        DATE,
+    redline_cycle_days   NUMERIC(6, 2) NOT NULL CHECK (redline_cycle_days >= 0),
+    sla_target_days      NUMERIC(6, 2) NOT NULL CHECK (sla_target_days > 0),
+    sla_breached         BOOLEAN NOT NULL,
+    compliance_exception BOOLEAN NOT NULL,
+    blocker_type         TEXT CHECK (blocker_type IS NULL OR blocker_type IN (
+                             'data_residency_clause', 'liability_cap', 'indemnity_scope', 'payment_terms', 'audit_rights'
+                         )),
+    contract_value_bhd   NUMERIC(12, 2) NOT NULL CHECK (contract_value_bhd > 0),
+    PRIMARY KEY (scenario_id, contract_id),
+    FOREIGN KEY (scenario_id, opportunity_id) REFERENCES opportunities (scenario_id, opportunity_id) ON DELETE CASCADE,
+    FOREIGN KEY (scenario_id, account_id) REFERENCES accounts (scenario_id, account_id) ON DELETE CASCADE,
+    CHECK (approved_date IS NULL OR approved_date >= submitted_date)
+);
+
 -- Persistent executive workflow & governance tables (not deleted by scenario CSV reloads).
 CREATE TABLE IF NOT EXISTS action_items (
     action_id              TEXT PRIMARY KEY,
@@ -432,3 +508,14 @@ CREATE INDEX IF NOT EXISTS idx_tickets_scenario_account     ON support_tickets (
 CREATE INDEX IF NOT EXISTS idx_mrr_ledger_account           ON mrr_ledger (scenario_id, account_id);
 CREATE INDEX IF NOT EXISTS idx_fin_inv_scenario_account     ON finance_invoices (scenario_id, account_id);
 CREATE INDEX IF NOT EXISTS idx_svc_del_scenario_account     ON service_deliveries (scenario_id, account_id);
+
+CREATE INDEX IF NOT EXISTS idx_prod_rel_scenario_date       ON product_releases (scenario_id, release_date);
+CREATE INDEX IF NOT EXISTS idx_prod_rel_scenario_mod        ON product_releases (scenario_id, module_name, region);
+CREATE INDEX IF NOT EXISTS idx_it_inc_scenario_occ          ON it_incidents (scenario_id, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_it_inc_scenario_svc          ON it_incidents (scenario_id, service_name, region);
+CREATE INDEX IF NOT EXISTS idx_proc_po_scenario_date        ON procurement_orders (scenario_id, ordered_date);
+CREATE INDEX IF NOT EXISTS idx_proc_po_scenario_sup         ON procurement_orders (scenario_id, supplier_id, region);
+CREATE INDEX IF NOT EXISTS idx_legal_con_scenario_sub       ON legal_contracts (scenario_id, submitted_date);
+CREATE INDEX IF NOT EXISTS idx_legal_con_scenario_reg_seg   ON legal_contracts (scenario_id, region, segment);
+CREATE INDEX IF NOT EXISTS idx_legal_con_scenario_opp       ON legal_contracts (scenario_id, opportunity_id);
+CREATE INDEX IF NOT EXISTS idx_legal_con_scenario_acct      ON legal_contracts (scenario_id, account_id);

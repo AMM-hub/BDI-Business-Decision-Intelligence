@@ -80,9 +80,9 @@
               {{ formatDelta(bm.ablation_delta?.red_herring_rejection_delta, 0) }} Rejection
             </p>
             <div class="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs tabular-nums">
-              <span class="text-slate-500">Without Challenge: <strong class="font-mono text-rose-700">{{ wo.red_herrings_rejected ?? 0 }}/{{ wo.red_herrings_total ?? 6 }}</strong></span>
+              <span class="text-slate-500">Without Challenge: <strong class="font-mono text-rose-700">{{ wo.red_herrings_rejected ?? 0 }}/{{ wo.red_herrings_total ?? 12 }}</strong></span>
               <span class="text-slate-400">→</span>
-              <span class="text-slate-700">3-Stage: <strong class="font-mono text-emerald-700">{{ wc.red_herrings_rejected ?? 6 }}/{{ wc.red_herrings_total ?? 6 }}</strong></span>
+              <span class="text-slate-700">3-Stage: <strong class="font-mono text-emerald-700">{{ wc.red_herrings_rejected ?? 12 }}/{{ wc.red_herrings_total ?? 12 }}</strong></span>
             </div>
           </div>
 

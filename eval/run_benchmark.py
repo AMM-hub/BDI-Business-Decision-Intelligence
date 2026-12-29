@@ -1,4 +1,4 @@
-"""Automated 6-scenario benchmark and adversarial ablation harness.
+"""Automated 12-scenario benchmark and adversarial ablation harness.
 
 ground_truth.json files are read strictly inside this offline evaluator and are
 never loaded into PostgreSQL, passed to any AI prompt, or exposed by FastAPI.
@@ -17,7 +17,7 @@ from backend.app.ai.pipeline import run_investigation_pipeline
 from backend.app.ai.schemas import ExecutiveInvestigationBrief
 from backend.app.analytics.db import close_pool
 
-EVAL_SCENARIOS = ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9")
+EVAL_SCENARIOS = ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12")
 GENERATED_ROOT = Path("data/generated")
 RESULTS_PATH = Path("eval/results/latest_benchmark.json")
 CACHE_DIR = Path("backend/app/cache")

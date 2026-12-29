@@ -24,7 +24,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
     "CFO": {
         "role_id": "CFO",
         "label": "Chief Financial Officer",
-        "scope_depts": ["finance", "finance_outcomes", "marketing", "sales", "support", "operations"],
+        "scope_depts": ["finance", "finance_outcomes", "marketing", "sales", "support", "operations", "procurement", "legal_compliance"],
         "can_edit_alert_rules": True,
         "can_edit_budgets": True,
         "can_upload_csv": True,
@@ -54,7 +54,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
     "VP_OPS_SUPPORT": {
         "role_id": "VP_OPS_SUPPORT",
         "label": "VP Operations & Support",
-        "scope_depts": ["operations", "support"],
+        "scope_depts": ["operations", "support", "procurement"],
         "can_edit_alert_rules": False,
         "can_edit_budgets": False,
         "can_upload_csv": True,
@@ -65,6 +65,26 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "role_id": "CHRO",
         "label": "CHRO / People Operations",
         "scope_depts": ["hr_capacity"],
+        "can_edit_alert_rules": False,
+        "can_edit_budgets": False,
+        "can_upload_csv": True,
+        "can_manage_all_actions": False,
+        "can_verify_actions": True,
+    },
+    "CTO": {
+        "role_id": "CTO",
+        "label": "Chief Technology Officer",
+        "scope_depts": ["product", "it_infra"],
+        "can_edit_alert_rules": False,
+        "can_edit_budgets": False,
+        "can_upload_csv": True,
+        "can_manage_all_actions": False,
+        "can_verify_actions": True,
+    },
+    "GENERAL_COUNSEL": {
+        "role_id": "GENERAL_COUNSEL",
+        "label": "General Counsel & Risk",
+        "scope_depts": ["legal_compliance", "procurement"],
         "can_edit_alert_rules": False,
         "can_edit_budgets": False,
         "can_upload_csv": True,
@@ -164,27 +184,29 @@ def list_audit_log(conn: psycopg.Connection, limit: int = 80) -> list[dict[str, 
 
 
 def ensure_default_governance_seeds(conn: psycopg.Connection) -> None:
-    """Idempotently seed 6 default alert rules (1 per department) and 6 initial action items."""
-    rule_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM alert_rules")
-    if not rule_cnt or int(rule_cnt["cnt"]) == 0:
-        default_rules = [
-            ("ALR-MKT-01", "Marketing MQL→SQL Floor", "marketing", "mql_to_sql_rate", "lt", 0.35, "slack", "VP_MARKETING"),
-            ("ALR-SLS-01", "Sales First-Response SLA Ceiling", "sales", "median_first_response_hours", "gt", 8.0, "teams", "VP_SALES"),
-            ("ALR-SUP-01", "Onboarding SLA Breach Ceiling", "support", "onboarding_sla_breach_rate", "gt", 0.30, "teams", "VP_OPS_SUPPORT"),
-            ("ALR-FIN-01", "Gross Margin Floor (%)", "finance", "gross_margin_pct", "lt", 74.0, "email", "CFO"),
-            ("ALR-OPS-01", "On-Time Delivery SLA Floor", "operations", "on_time_delivery_rate", "lt", 0.80, "teams", "VP_OPS_SUPPORT"),
-            ("ALR-HRC-01", "Desk Workload / Capacity Ceiling", "hr_capacity", "workload_to_capacity_ratio", "gt", 1.15, "email", "CHRO"),
-        ]
-        with conn.cursor() as cur:
-            for rid, name, dept, mid, op, thr, ch, rec_role in default_rules:
-                cur.execute(
-                    """
-                    INSERT INTO alert_rules (rule_id, name, department_id, metric_id, operator, threshold_value, channel, recipient_role, enabled, updated_by_role)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'CEO')
-                    ON CONFLICT (rule_id) DO NOTHING
-                    """,
-                    (rid, name, dept, mid, op, thr, ch, rec_role),
-                )
+    """Idempotently seed 10 default alert rules (1 per department) and initial action items."""
+    default_rules = [
+        ("ALR-MKT-01", "Marketing MQL→SQL Floor", "marketing", "mql_to_sql_rate", "lt", 0.35, "slack", "VP_MARKETING"),
+        ("ALR-SLS-01", "Sales First-Response SLA Ceiling", "sales", "median_first_response_hours", "gt", 8.0, "teams", "VP_SALES"),
+        ("ALR-SUP-01", "Onboarding SLA Breach Ceiling", "support", "onboarding_sla_breach_rate", "gt", 0.30, "teams", "VP_OPS_SUPPORT"),
+        ("ALR-FIN-01", "Gross Margin Floor (%)", "finance", "gross_margin_pct", "lt", 74.0, "email", "CFO"),
+        ("ALR-OPS-01", "On-Time Delivery SLA Floor", "operations", "on_time_delivery_rate", "lt", 0.80, "teams", "VP_OPS_SUPPORT"),
+        ("ALR-HRC-01", "Desk Workload / Capacity Ceiling", "hr_capacity", "workload_to_capacity_ratio", "gt", 1.15, "email", "CHRO"),
+        ("ALR-PRD-01", "Release Defect Rate Ceiling (%)", "product", "release_defect_rate_pct", "gt", 10.0, "slack", "CTO"),
+        ("ALR-IT-01", "API P95 Latency Ceiling (ms)", "it_infra", "api_p95_latency_ms", "gt", 350.0, "teams", "CTO"),
+        ("ALR-PRC-01", "Vendor On-Time PO SLA Floor", "procurement", "vendor_on_time_rate", "lt", 0.78, "teams", "VP_OPS_SUPPORT"),
+        ("ALR-LGL-01", "Legal SLA Breach Ceiling", "legal_compliance", "legal_sla_breach_rate", "gt", 0.25, "email", "GENERAL_COUNSEL"),
+    ]
+    with conn.cursor() as cur:
+        for rid, name, dept, mid, op, thr, ch, rec_role in default_rules:
+            cur.execute(
+                """
+                INSERT INTO alert_rules (rule_id, name, department_id, metric_id, operator, threshold_value, channel, recipient_role, enabled, updated_by_role)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE, 'CEO')
+                ON CONFLICT (rule_id) DO NOTHING
+                """,
+                (rid, name, dept, mid, op, thr, ch, rec_role),
+            )
 
     act_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM action_items")
     if not act_cnt or int(act_cnt["cnt"]) == 0:

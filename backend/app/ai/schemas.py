@@ -17,6 +17,10 @@ RootCauseCode = Literal[
     "finance_ar_collection_stall",
     "operations_fulfillment_backlog",
     "hr_team_capacity_deficit",
+    "product_release_defect_spike",
+    "it_infrastructure_latency_outage",
+    "procurement_supplier_cost_slippage",
+    "legal_contract_redline_bottleneck",
     "normal_seasonality",
     "other_unclassified",
 ]

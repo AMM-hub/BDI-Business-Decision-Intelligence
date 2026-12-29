@@ -15,7 +15,7 @@
             <div class="flex items-center gap-2">
               <span class="text-sm font-semibold tracking-tight text-white">Business Decision Intelligence</span>
               <span class="rounded border border-slate-700 bg-slate-800/90 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-300">
-                GCC · BHD
+                GCC · {{ displayCurrency }}
               </span>
             </div>
             <button
@@ -80,6 +80,21 @@
             <option value="VP_MARKETING">Role: VP Mkt</option>
             <option value="VP_OPS_SUPPORT">Role: VP Ops</option>
             <option value="CHRO">Role: CHRO</option>
+            <option value="CTO">Role: CTO</option>
+            <option value="GENERAL_COUNSEL">Role: Gen Counsel</option>
+          </select>
+
+          <select
+            v-model="displayCurrency"
+            aria-label="Display Currency"
+            title="Display-only GCC FX conversion (underlying PostgreSQL accounting remains in BHD)"
+            class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 font-mono text-[11px] font-semibold text-indigo-200 focus:border-indigo-400 focus:outline-none"
+          >
+            <option value="BHD">BHD</option>
+            <option value="SAR">SAR</option>
+            <option value="AED">AED</option>
+            <option value="KWD">KWD</option>
+            <option value="USD">USD</option>
           </select>
 
           <button
@@ -105,7 +120,7 @@
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
-            title="Inspect PostgreSQL 17 operational + 5 governance table counts, MRR ledger reconciliation, and cohort cutoffs"
+            title="Inspect PostgreSQL 21 operational + 5 governance table counts, MRR ledger reconciliation, and cohort cutoffs"
             @click="dataHealthModalOpen = true"
           >
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -160,6 +175,7 @@ const route = useRoute()
 const {
   selectedScenarioId,
   activeRole,
+  displayCurrency,
   briefLang,
   scenarios,
   industryModalOpen,
@@ -178,7 +194,7 @@ const navItems = [
 
 const scenarioButtons = computed(() => {
   if (scenarios.value.length) return scenarios.value
-  return ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9'].map(id => ({ scenario_id: id, name: id }))
+  return ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12'].map(id => ({ scenario_id: id, name: id }))
 })
 
 const activeScenario = computed(() =>

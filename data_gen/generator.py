@@ -213,6 +213,75 @@ CAPACITY_TEAMS = (
     {"department_id": "finance", "team_name": "FinOps-BH", "region": "BH", "planned": 5, "workload_per_fte": 34.0},
 )
 
+PRODUCT_MODULES = ("field_mobile", "dispatch_core", "billing_portal", "analytics_hub")
+BASELINE_DEFECT_CAUSES = (
+    ("regression_bug", 0.30),
+    ("sync_timeout", 0.24),
+    ("schema_drift", 0.18),
+    ("ui_crash", 0.16),
+    ("third_party_sdk", 0.12),
+)
+
+IT_SERVICES = ("gcc_api_gateway", "mobile_sync_edge", "erp_webhook_bus", "auth_sso_cluster")
+BASELINE_INCIDENT_TYPES = (
+    ("latency_spike", 0.28),
+    ("gateway_timeout", 0.24),
+    ("db_lock_contention", 0.20),
+    ("dns_routing", 0.16),
+    ("cert_expiry", 0.12),
+)
+
+PROCUREMENT_SUPPLIERS = (
+    {
+        "supplier_id": "SUP-RIYADH-IOT",
+        "supplier_name": "Riyadh IoT Hardware Supply",
+        "region": "SA",
+        "item_category": "iot_sensors",
+        "promised_days": 6.0,
+        "base_cost": 145.0,
+    },
+    {
+        "supplier_id": "SUP-GULF-TAB",
+        "supplier_name": "Gulf Rugged Tablets LLC",
+        "region": "BH",
+        "item_category": "field_tablets",
+        "promised_days": 5.0,
+        "base_cost": 260.0,
+    },
+    {
+        "supplier_id": "SUP-EMIRATES-GW",
+        "supplier_name": "Emirates Fleet Gateways",
+        "region": "AE",
+        "item_category": "fleet_gateways",
+        "promised_days": 7.0,
+        "base_cost": 195.0,
+    },
+    {
+        "supplier_id": "SUP-MANAMA-PRT",
+        "supplier_name": "Manama Field Print Systems",
+        "region": "BH",
+        "item_category": "rugged_printers",
+        "promised_days": 5.0,
+        "base_cost": 120.0,
+    },
+)
+
+BASELINE_PROC_DELAY_CAUSES = (
+    ("supplier_capacity", 0.26),
+    ("port_customs", 0.22),
+    ("raw_material_shortage", 0.20),
+    ("freight_congestion", 0.18),
+    ("qa_rework", 0.14),
+)
+
+BASELINE_LEGAL_BLOCKERS = (
+    ("data_residency_clause", 0.26),
+    ("liability_cap", 0.24),
+    ("indemnity_scope", 0.20),
+    ("payment_terms", 0.16),
+    ("audit_rights", 0.14),
+)
+
 SEGMENT_MRR_RANGE = {
     "SMB": (240.0, 480.0),
     "Mid-Market": (720.0, 1450.0),
@@ -250,6 +319,10 @@ TABLE_ORDER = (
     "finance_invoices",
     "service_deliveries",
     "team_capacity_monthly",
+    "product_releases",
+    "it_incidents",
+    "procurement_orders",
+    "legal_contracts",
 )
 
 
@@ -611,6 +684,96 @@ SCENARIO_SPECS: tuple[ScenarioSpec, ...] = (
         corroborated_signal_ids=(),
         distractor_signal_ids=("SIG-2026-001",),
     ),
+    ScenarioSpec(
+        scenario_id="S10",
+        name="S10 — Product Defect Spike & IT Portal Latency",
+        description="field_mobile releases in SA/AE suffer elevated defect rates, longer bug MTTR, and seat utilization decline alongside gcc_api_gateway latency and SLA credit spikes during May-Jul 2026.",
+        analysis_start=date(2026, 5, 1),
+        analysis_end=date(2026, 7, 31),
+        baseline_start=date(2025, 11, 1),
+        baseline_end=date(2026, 4, 30),
+        default_entry_mode="product",
+        trigger_question="Why did field-mobile release defects, active seat utilization, and GCC API gateway latency degrade sharply in May-Jul 2026?",
+        signals=(
+            {
+                "signal_id": "SIG-2026-001",
+                "published_date": date(2026, 5, 14),
+                "signal_scope": "competitor_move",
+                "signal_type": "promo_campaign",
+                "region": "BH",
+                "segment": "SMB",
+                "competitor_id": "COMP-GAMMA",
+                "title": "GammaServe Runs Short-Term SMB Onboarding Promo in Bahrain",
+                "summary": "GammaServe Local offered limited onboarding credits for micro and SMB teams exclusively in Bahrain.",
+                "source_name": "Gulf SaaS Digest",
+                "source_url": "https://replay.local/market-feed/2026/item-01",
+            },
+        ),
+        expected_anomaly=True,
+        expected_root_causes=("product_release_defect_spike", "it_infrastructure_latency_outage"),
+        corroborated_signal_ids=(),
+        distractor_signal_ids=("SIG-2026-001",),
+    ),
+    ScenarioSpec(
+        scenario_id="S11",
+        name="S11 — Procurement Supplier Slippage & Cost Inflation",
+        description="SUP-RIYADH-IOT hardware purchase orders in Saudi Arabia suffer severe lead-time slippage, on-time delivery drop, and unit cost inflation during Mar-May 2026.",
+        analysis_start=date(2026, 3, 1),
+        analysis_end=date(2026, 5, 31),
+        baseline_start=date(2025, 9, 1),
+        baseline_end=date(2026, 2, 28),
+        default_entry_mode="procurement",
+        trigger_question="Why did Saudi hardware purchase-order lead times and unit procurement costs spike sharply in Mar-May 2026?",
+        signals=(
+            {
+                "signal_id": "SIG-2026-001",
+                "published_date": date(2026, 3, 19),
+                "signal_scope": "competitor_move",
+                "signal_type": "promo_campaign",
+                "region": "AE",
+                "segment": "SMB",
+                "competitor_id": "COMP-BETA",
+                "title": "BetaOps Launches Limited SMB Trial Promotion in UAE",
+                "summary": "BetaOps offered a short-term trial rebate focused solely on small UAE retail operators.",
+                "source_name": "Regional Tech Brief",
+                "source_url": "https://replay.local/market-feed/2026/item-01",
+            },
+        ),
+        expected_anomaly=True,
+        expected_root_causes=("procurement_supplier_cost_slippage",),
+        corroborated_signal_ids=(),
+        distractor_signal_ids=("SIG-2026-001",),
+    ),
+    ScenarioSpec(
+        scenario_id="S12",
+        name="S12 — Legal Contract Redline Bottleneck (AE Enterprise)",
+        description="UAE Enterprise contract legal review cycles, SLA breaches, and compliance exceptions spike sharply during Q2 2026 due to data residency and liability clause redlines.",
+        analysis_start=date(2026, 4, 1),
+        analysis_end=date(2026, 6, 30),
+        baseline_start=date(2025, 10, 1),
+        baseline_end=date(2026, 3, 31),
+        default_entry_mode="legal_compliance",
+        trigger_question="Why did UAE Enterprise contract legal review cycles and compliance SLA breaches spike in Q2 2026?",
+        signals=(
+            {
+                "signal_id": "SIG-2026-001",
+                "published_date": date(2026, 4, 12),
+                "signal_scope": "competitor_move",
+                "signal_type": "feature_launch",
+                "region": "SA",
+                "segment": "SMB",
+                "competitor_id": "COMP-GAMMA",
+                "title": "GammaServe Adds Arabic Scheduling Templates for Saudi SMBs",
+                "summary": "GammaServe published small-team scheduling templates targeting single-site SMB accounts in Saudi Arabia.",
+                "source_name": "GCC Market Monitor",
+                "source_url": "https://replay.local/market-feed/2026/item-01",
+            },
+        ),
+        expected_anomaly=True,
+        expected_root_causes=("legal_contract_redline_bottleneck",),
+        corroborated_signal_ids=(),
+        distractor_signal_ids=("SIG-2026-001",),
+    ),
 )
 
 
@@ -700,7 +863,7 @@ def _in_date_range(d: date, start: date, end: date) -> bool:
 
 
 def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict[str, Any]]]:
-    """Generate all 17 operational table row sets for a single scenario."""
+    """Generate all 21 operational table row sets for a single scenario."""
     rng = random.Random(seed)
     # Dedicated media RNG ensures spend -> impressions -> clicks -> lead count are
     # causally independent of downstream conversion/ticket outcomes.
@@ -709,6 +872,8 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
     fx_rng = random.Random(seed + 10_000)
     # Dedicated V2 RNG keeps BASELINE and S1-S6 V1 tables bit-for-bit invariant.
     v2_rng = random.Random(seed + 75_000)
+    # Dedicated V3 RNG keeps BASELINE and S1-S9 V1/V2 tables bit-for-bit invariant.
+    v3_rng = random.Random(seed + 120_000)
 
     sid = spec.scenario_id
     all_dates = _iter_dates(WINDOW_START, WINDOW_END)
@@ -1767,6 +1932,242 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                 }
             )
 
+    # 5d. Product releases (weekly per module x region, V3 RNG).
+    product_releases_rows: list[dict[str, Any]] = []
+    rel_seq = 0
+    release_dates = [WINDOW_START + timedelta(days=offset) for offset in range(0, (WINDOW_END - WINDOW_START).days + 1, 7)]
+    for rel_d in release_dates:
+        is_s10_rel_win = sid == "S10" and _in_date_range(rel_d, date(2026, 5, 1), date(2026, 7, 31))
+        for mod_name in PRODUCT_MODULES:
+            for reg in REGIONS:
+                is_target = is_s10_rel_win and mod_name == "field_mobile" and reg in ("SA", "AE")
+                if is_target:
+                    defect_pct = round(_clamp(v3_rng.gauss(18.8, 2.8), 11.0, 32.0), 2)
+                    seat_util = round(_clamp(v3_rng.gauss(56.5, 3.5), 42.0, 70.0), 2)
+                    feat_adopt = round(_clamp(v3_rng.gauss(46.0, 4.0), 30.0, 60.0), 2)
+                    bug_mttr = round(_clamp(v3_rng.gauss(29.5, 4.2), 16.0, 48.0), 2)
+                    sev = _weighted_choice(v3_rng, (("major_defect", 0.65), ("minor_regression", 0.25), ("routine", 0.10)))
+                    cause = _weighted_choice(
+                        v3_rng,
+                        (
+                            ("regression_bug", 0.44),
+                            ("sync_timeout", 0.30),
+                            ("ui_crash", 0.12),
+                            ("schema_drift", 0.08),
+                            ("third_party_sdk", 0.06),
+                        ),
+                    )
+                else:
+                    defect_pct = round(_clamp(v3_rng.gauss(3.2, 0.7), 0.8, 6.2), 2)
+                    seat_util = round(_clamp(v3_rng.gauss(81.5, 2.8), 70.0, 93.0), 2)
+                    feat_adopt = round(_clamp(v3_rng.gauss(68.0, 3.5), 54.0, 82.0), 2)
+                    bug_mttr = round(_clamp(v3_rng.gauss(6.4, 1.3), 2.5, 12.0), 2)
+                    sev = _weighted_choice(v3_rng, (("routine", 0.86), ("minor_regression", 0.11), ("major_defect", 0.03)))
+                    cause = _weighted_choice(v3_rng, BASELINE_DEFECT_CAUSES)
+
+                rel_seq += 1
+                product_releases_rows.append(
+                    {
+                        "scenario_id": sid,
+                        "release_id": f"REL-{rel_seq:05d}",
+                        "release_date": rel_d.isoformat(),
+                        "module_name": mod_name,
+                        "region": reg,
+                        "defect_rate_pct": f"{defect_pct:.2f}",
+                        "active_seat_utilization_pct": f"{seat_util:.2f}",
+                        "feature_adoption_pct": f"{feat_adopt:.2f}",
+                        "bug_mttr_hours": f"{bug_mttr:.2f}",
+                        "release_severity": sev,
+                        "defect_cause": cause,
+                    }
+                )
+
+    # 5e. IT infrastructure incidents (3 events/week per service x region, V3 RNG).
+    it_incidents_rows: list[dict[str, Any]] = []
+    inc_seq = 0
+    for rel_d in release_dates:
+        for slot_offset in (0, 2, 4):
+            inc_d = rel_d + timedelta(days=slot_offset)
+            if inc_d > WINDOW_END:
+                continue
+            is_s10_it_win = sid == "S10" and _in_date_range(inc_d, date(2026, 5, 1), date(2026, 7, 31))
+            for svc_name in IT_SERVICES:
+                for reg in REGIONS:
+                    is_target = is_s10_it_win and svc_name == "gcc_api_gateway" and reg in ("SA", "AE")
+                    occ_dt = _random_ts_on_day(v3_rng, inc_d)
+                    if is_target:
+                        p95_ms = round(_clamp(v3_rng.gauss(685.0, 85.0), 390.0, 1150.0), 2)
+                        downtime_m = round(_clamp(v3_rng.gauss(36.0, 8.5), 14.0, 72.0), 2)
+                        breached = v3_rng.random() < 0.62
+                        credit_bhd = round(v3_rng.uniform(320.0, 680.0), 2) if breached else 0.0
+                        inc_type = _weighted_choice(
+                            v3_rng,
+                            (
+                                ("latency_spike", 0.44),
+                                ("gateway_timeout", 0.34),
+                                ("db_lock_contention", 0.12),
+                                ("dns_routing", 0.06),
+                                ("cert_expiry", 0.04),
+                            ),
+                        )
+                        sev = _weighted_choice(v3_rng, (("critical", 0.32), ("high", 0.48), ("medium", 0.16), ("low", 0.04)))
+                    else:
+                        p95_ms = round(_clamp(v3_rng.gauss(185.0, 24.0), 110.0, 275.0), 2)
+                        downtime_m = round(_clamp(v3_rng.gauss(3.8, 1.8), 0.2, 11.5), 2)
+                        breached = (p95_ms > 245.0) or (downtime_m > 9.0) or (v3_rng.random() < 0.04)
+                        credit_bhd = round(v3_rng.uniform(45.0, 130.0), 2) if breached else 0.0
+                        inc_type = _weighted_choice(v3_rng, BASELINE_INCIDENT_TYPES)
+                        sev = _weighted_choice(v3_rng, (("low", 0.38), ("medium", 0.44), ("high", 0.15), ("critical", 0.03)))
+
+                    inc_seq += 1
+                    it_incidents_rows.append(
+                        {
+                            "scenario_id": sid,
+                            "incident_id": f"INC-{inc_seq:05d}",
+                            "occurred_at": _iso_ts(occ_dt),
+                            "service_name": svc_name,
+                            "region": reg,
+                            "downtime_minutes": f"{downtime_m:.2f}",
+                            "p95_latency_ms": f"{p95_ms:.2f}",
+                            "sla_credit_bhd": f"{credit_bhd:.2f}",
+                            "incident_type": inc_type,
+                            "severity": sev,
+                            "sla_breached": "true" if breached else "false",
+                        }
+                    )
+
+    # 5f. Procurement purchase orders (4 POs/week per supplier, V3 RNG).
+    procurement_rows: list[dict[str, Any]] = []
+    po_seq = 0
+    for rel_d in release_dates:
+        for slot_offset in (0, 1, 3, 5):
+            po_d = rel_d + timedelta(days=slot_offset)
+            if po_d > WINDOW_END:
+                continue
+            is_s11_win = sid == "S11" and _in_date_range(po_d, date(2026, 3, 1), date(2026, 5, 31))
+            for sup in PROCUREMENT_SUPPLIERS:
+                is_target = is_s11_win and sup["supplier_id"] == "SUP-RIYADH-IOT"
+                promised = float(sup["promised_days"])
+                base_cost = float(sup["base_cost"])
+                qty = v3_rng.randint(18, 55)
+
+                if is_target:
+                    on_time_flag = v3_rng.random() < 0.38
+                    if on_time_flag:
+                        actual_days = round(v3_rng.uniform(promised * 0.80, promised), 2)
+                        delay_cause = ""
+                    else:
+                        actual_days = round(promised + v3_rng.uniform(9.5, 18.5), 2)
+                        delay_cause = _weighted_choice(
+                            v3_rng,
+                            (
+                                ("raw_material_shortage", 0.45),
+                                ("supplier_capacity", 0.35),
+                                ("port_customs", 0.08),
+                                ("freight_congestion", 0.07),
+                                ("qa_rework", 0.05),
+                            ),
+                        )
+                    unit_cost = round(_clamp(base_cost * v3_rng.gauss(1.24, 0.035), base_cost * 1.12, base_cost * 1.38), 2)
+                else:
+                    on_time_flag = v3_rng.random() < 0.925
+                    if on_time_flag:
+                        actual_days = round(v3_rng.uniform(promised * 0.75, promised * 0.98), 2)
+                        delay_cause = ""
+                    else:
+                        actual_days = round(promised + v3_rng.uniform(2.0, 5.5), 2)
+                        delay_cause = _weighted_choice(v3_rng, BASELINE_PROC_DELAY_CAUSES)
+                    unit_cost = round(_clamp(base_cost * v3_rng.gauss(1.00, 0.025), base_cost * 0.92, base_cost * 1.09), 2)
+
+                po_seq += 1
+                procurement_rows.append(
+                    {
+                        "scenario_id": sid,
+                        "po_id": f"PO-{po_seq:05d}",
+                        "ordered_date": po_d.isoformat(),
+                        "supplier_id": sup["supplier_id"],
+                        "supplier_name": sup["supplier_name"],
+                        "region": sup["region"],
+                        "item_category": sup["item_category"],
+                        "promised_lead_days": f"{promised:.2f}",
+                        "actual_lead_days": f"{actual_days:.2f}",
+                        "on_time": "true" if on_time_flag else "false",
+                        "unit_cost_bhd": f"{unit_cost:.2f}",
+                        "baseline_unit_cost_bhd": f"{base_cost:.2f}",
+                        "order_qty": qty,
+                        "delay_cause": delay_cause,
+                    }
+                )
+
+    # 5g. Legal contract redline reviews (1 per opportunity, V3 RNG).
+    legal_rows: list[dict[str, Any]] = []
+    con_seq = 0
+    sla_by_seg = {"Enterprise": 7.0, "Mid-Market": 5.0, "SMB": 3.0}
+    for opp in opps_rows:
+        opp_d = datetime.fromisoformat(opp["created_at"]).date()
+        sub_d = max(WINDOW_START, min(WINDOW_END, opp_d))
+        reg = opp["region"]
+        seg = opp["segment"]
+        sla_tgt = sla_by_seg[seg]
+        is_target = (
+            sid == "S12"
+            and reg == "AE"
+            and seg == "Enterprise"
+            and _in_date_range(sub_d, date(2026, 4, 1), date(2026, 6, 30))
+        )
+
+        if is_target:
+            breached = v3_rng.random() < 0.66
+            redline_days = round(
+                (sla_tgt + v3_rng.uniform(7.5, 15.0)) if breached else v3_rng.uniform(sla_tgt * 0.60, sla_tgt * 0.98),
+                2,
+            )
+            comp_exc = v3_rng.random() < 0.38
+            blocker = (
+                _weighted_choice(
+                    v3_rng,
+                    (
+                        ("data_residency_clause", 0.48),
+                        ("liability_cap", 0.30),
+                        ("indemnity_scope", 0.10),
+                        ("payment_terms", 0.06),
+                        ("audit_rights", 0.06),
+                    ),
+                )
+                if (breached or comp_exc)
+                else ""
+            )
+        else:
+            breached = v3_rng.random() < 0.095
+            redline_days = round(
+                (sla_tgt + v3_rng.uniform(1.5, 4.5)) if breached else v3_rng.uniform(sla_tgt * 0.45, sla_tgt * 0.92),
+                2,
+            )
+            comp_exc = v3_rng.random() < 0.065
+            blocker = _weighted_choice(v3_rng, BASELINE_LEGAL_BLOCKERS) if (breached or comp_exc) else ""
+
+        app_cand = sub_d + timedelta(days=int(round(redline_days)))
+        app_d_str = app_cand.isoformat() if app_cand <= WINDOW_END else ""
+        con_seq += 1
+        legal_rows.append(
+            {
+                "scenario_id": sid,
+                "contract_id": f"CON-{con_seq:06d}",
+                "opportunity_id": opp["opportunity_id"],
+                "account_id": opp["account_id"],
+                "region": reg,
+                "segment": seg,
+                "submitted_date": sub_d.isoformat(),
+                "approved_date": app_d_str,
+                "redline_cycle_days": f"{redline_days:.2f}",
+                "sla_target_days": f"{sla_tgt:.2f}",
+                "sla_breached": "true" if breached else "false",
+                "compliance_exception": "true" if comp_exc else "false",
+                "blocker_type": blocker,
+                "contract_value_bhd": opp["acv_bhd"],
+            }
+        )
+
     # 6. External signals with neutral chronological IDs and URLs.
     signals_rows = [
         {
@@ -1805,6 +2206,10 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
         "finance_invoices": invoices_rows,
         "service_deliveries": deliveries_rows,
         "team_capacity_monthly": capacity_rows,
+        "product_releases": product_releases_rows,
+        "it_incidents": it_incidents_rows,
+        "procurement_orders": procurement_rows,
+        "legal_contracts": legal_rows,
     }
 
 
@@ -1860,7 +2265,9 @@ def generate_all(seed: int = 42, out_root: Path = GENERATED_ROOT) -> None:
             f"Generated {spec.scenario_id:8s} | accounts={len(tables['accounts']):5d} "
             f"leads={len(tables['leads']):5d} opps={len(tables['opportunities']):5d} "
             f"subs={len(tables['subscriptions']):4d} inv={len(tables['finance_invoices']):5d} "
-            f"del={len(tables['service_deliveries']):4d} cap={len(tables['team_capacity_monthly']):3d}"
+            f"del={len(tables['service_deliveries']):4d} cap={len(tables['team_capacity_monthly']):3d} "
+            f"rel={len(tables['product_releases']):4d} it={len(tables['it_incidents']):4d} "
+            f"po={len(tables['procurement_orders']):4d} lgl={len(tables['legal_contracts']):5d}"
         )
 
 

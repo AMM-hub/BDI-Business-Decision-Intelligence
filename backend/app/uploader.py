@@ -98,7 +98,7 @@ UPLOADABLE_TABLES: dict[str, dict[str, Any]] = {
     },
 }
 
-RESERVED_SCENARIOS = {"BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"}
+RESERVED_SCENARIOS = {"BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"}
 WORKSPACE_RE = re.compile(r"^[A-Z0-9_-]{3,24}$")
 
 
@@ -279,7 +279,11 @@ def _clone_baseline_spine(
             )
     # Refresh planner stats so investigations over freshly cloned workspaces stay sub-second.
     with conn.cursor() as cur:
-        for tbl in ("leads", "lead_stage_events", "opportunities", "opportunity_stage_events", "subscriptions", "support_tickets", "finance_invoices", "service_deliveries", "mrr_ledger"):
+        for tbl in (
+            "leads", "lead_stage_events", "opportunities", "opportunity_stage_events",
+            "subscriptions", "support_tickets", "finance_invoices", "service_deliveries",
+            "mrr_ledger", "product_releases", "it_incidents", "procurement_orders", "legal_contracts",
+        ):
             cur.execute(f"ANALYZE {tbl}")
 
 

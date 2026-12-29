@@ -30,6 +30,14 @@ flowchart LR
     DEC -->|"30-90d"| MC
     VAC["vacancy_rate"] -->|"0-30d"| WC["workload_to_capacity_ratio"]
     WC -->|"0-30d"| FR
+    RD["release_defect_rate_pct"] -->|"0-14d"| SU["active_seat_utilization_pct"]
+    SU -->|"30-90d"| EC
+    LAT["api_p95_latency_ms"] -->|"0-7d"| ITSLA["it_sla_breach_rate"]
+    ITSLA -->|"0-30d"| ITCR["it_sla_credit_bhd"]
+    VLT["vendor_lead_time_days"] -->|"7-21d"| ST
+    UCV["unit_cost_variance_pct"] -->|"15-45d"| GM
+    LRC["legal_redline_cycle_days"] -->|"0-14d"| LSLA["legal_sla_breach_rate"]
+    LSLA -->|"7-30d"| BA
 ```
 
 ## Metric Groups
@@ -44,3 +52,7 @@ flowchart LR
 | Finance, Margin & AR | `avg_discount_pct`, `gross_margin_pct`, `recognized_revenue_bhd`, `bookings_to_recognized_ratio`, `dso_days`, `ar_overdue_60d_pct`, `gross_profit_bhd` | `finance_invoices`, `mrr_ledger` | `yoy_robust_z` / `two_proportion_z` |
 | Operations & Fulfillment | `delivery_volume`, `median_fulfillment_days`, `p90_fulfillment_days`, `on_time_delivery_rate`, `stockout_or_delay_rate`, `delayed_delivery_early_churn_rate` | `service_deliveries`, `subscriptions` | `yoy_robust_z` / `two_proportion_z` |
 | HR & Workforce Capacity | `vacancy_rate`, `workload_to_capacity_ratio`, `avg_ramp_months`, `team_attrition_rate`, `active_vs_planned_headcount_ratio` | `team_capacity_monthly` | `yoy_robust_z` / `two_proportion_z` |
+| Product & Engineering | `release_defect_rate_pct`, `active_seat_utilization_pct`, `feature_adoption_pct`, `bug_mttr_hours`, `major_defect_release_rate` | `product_releases` | `yoy_robust_z` / `two_proportion_z` |
+| IT & Infrastructure | `api_p95_latency_ms`, `mean_downtime_minutes`, `it_sla_breach_rate`, `it_sla_credit_bhd` | `it_incidents` | `yoy_robust_z` / `two_proportion_z` |
+| Procurement & Vendor Mgmt | `vendor_lead_time_days`, `vendor_on_time_rate`, `unit_cost_variance_pct`, `procurement_cost_overrun_bhd` | `procurement_orders` | `yoy_robust_z` / `two_proportion_z` |
+| Legal, Risk & Compliance | `legal_redline_cycle_days`, `legal_sla_breach_rate`, `compliance_exception_rate`, `legal_blocked_acv_bhd` | `legal_contracts` | `yoy_robust_z` / `two_proportion_z` |

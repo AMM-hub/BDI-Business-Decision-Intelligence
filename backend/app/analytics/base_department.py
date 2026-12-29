@@ -54,6 +54,10 @@ class EntityBottleneck(BaseModel):
         "ar_collection_stall",
         "fulfillment_backlog_delay",
         "team_capacity_deficit",
+        "product_defect_regression",
+        "it_latency_sla_degradation",
+        "supplier_slippage_cost_inflation",
+        "legal_redline_bottleneck",
         "healthy",
     ]
     summary: str

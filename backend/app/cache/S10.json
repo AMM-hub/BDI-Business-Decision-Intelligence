@@ -1,0 +1,319 @@
+{
+  "scenario_id": "S10",
+  "entry_mode": "product",
+  "trigger_question": "Why did field-mobile release defects, active seat utilization, and GCC API gateway latency degrade sharply in May-Jul 2026?",
+  "analysis_window": "2026-05-01 to 2026-07-31",
+  "baseline_window": "2025-11-01 to 2026-04-30",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in product, it_infra (2026-05-01 to 2026-07-31); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "product",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "product_release_defect_spike",
+      "statement": "Product release defects surged across field_mobile (AE), field_mobile (SA) with elongated bug MTTR and declining active seat utilization (estimated utilization-at-risk exposure: BHD 122,101.20).",
+      "metric_citations": [
+        {
+          "metric_key": "product::field_mobile (AE)::release_defect_rate_pct",
+          "metric_id": "release_defect_rate_pct",
+          "scope_label": "field_mobile (AE)",
+          "current_value": 18.84,
+          "baseline_value": 3.3325,
+          "delta": 15.5075,
+          "stat_test_value": 25.846,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "product::field_mobile (AE)::active_seat_utilization_pct",
+          "metric_id": "active_seat_utilization_pct",
+          "scope_label": "field_mobile (AE)",
+          "current_value": 54.7,
+          "baseline_value": 81.863,
+          "delta": -27.163,
+          "stat_test_value": -18.109,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "product::field_mobile (AE)::bug_mttr_hours",
+          "metric_id": "bug_mttr_hours",
+          "scope_label": "field_mobile (AE)",
+          "current_value": 32.37,
+          "baseline_value": 6.2725,
+          "delta": 26.0975,
+          "stat_test_value": 26.097,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "product::field_mobile (SA)::release_defect_rate_pct",
+          "metric_id": "release_defect_rate_pct",
+          "scope_label": "field_mobile (SA)",
+          "current_value": 16.36,
+          "baseline_value": 3.178,
+          "delta": 13.182,
+          "stat_test_value": 21.97,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "product::field_mobile (SA)::active_seat_utilization_pct",
+          "metric_id": "active_seat_utilization_pct",
+          "scope_label": "field_mobile (SA)",
+          "current_value": 55.81,
+          "baseline_value": 80.7087,
+          "delta": -24.8987,
+          "stat_test_value": -16.599,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "product::field_mobile (SA)::bug_mttr_hours",
+          "metric_id": "bug_mttr_hours",
+          "scope_label": "field_mobile (SA)",
+          "current_value": 28.33,
+          "baseline_value": 6.067,
+          "delta": 22.263,
+          "stat_test_value": 22.263,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "product_releases",
+          "ids": [
+            "REL-00879",
+            "REL-00903",
+            "REL-00891",
+            "REL-00963",
+            "REL-00914",
+            "REL-00854",
+            "REL-00842",
+            "REL-00962"
+          ],
+          "sample_count": 8
+        }
+      ],
+      "recoverable_impact_bhd": 122101.2
+    },
+    {
+      "claim_id": "CLM-02",
+      "department_scope": "it_infra",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "it_infrastructure_latency_outage",
+      "statement": "Infrastructure latency, downtime, and SLA breach rates spiked on gcc_api_gateway (AE), gcc_api_gateway (SA), generating direct contractual SLA credits of BHD 19,383.33 above baseline.",
+      "metric_citations": [
+        {
+          "metric_key": "it_infra::gcc_api_gateway (AE)::api_p95_latency_ms",
+          "metric_id": "api_p95_latency_ms",
+          "scope_label": "gcc_api_gateway (AE)",
+          "current_value": 690.85,
+          "baseline_value": 178.3035,
+          "delta": 512.5465,
+          "stat_test_value": 42.712,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "it_infra::gcc_api_gateway (AE)::it_sla_breach_rate",
+          "metric_id": "it_sla_breach_rate",
+          "scope_label": "gcc_api_gateway (AE)",
+          "current_value": 0.55,
+          "baseline_value": 0.013,
+          "delta": 0.537,
+          "stat_test_value": 6.933,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "it_infra::gcc_api_gateway (AE)::mean_downtime_minutes",
+          "metric_id": "mean_downtime_minutes",
+          "scope_label": "gcc_api_gateway (AE)",
+          "current_value": 35.48,
+          "baseline_value": 4.0627,
+          "delta": 31.4173,
+          "stat_test_value": 39.272,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "it_infra::gcc_api_gateway (SA)::api_p95_latency_ms",
+          "metric_id": "api_p95_latency_ms",
+          "scope_label": "gcc_api_gateway (SA)",
+          "current_value": 700.4,
+          "baseline_value": 183.7612,
+          "delta": 516.6388,
+          "stat_test_value": 43.053,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "it_infra::gcc_api_gateway (SA)::it_sla_breach_rate",
+          "metric_id": "it_sla_breach_rate",
+          "scope_label": "gcc_api_gateway (SA)",
+          "current_value": 0.45,
+          "baseline_value": 0.0649,
+          "delta": 0.3851,
+          "stat_test_value": 4.971,
+          "p_value": 1e-06
+        },
+        {
+          "metric_key": "it_infra::gcc_api_gateway (SA)::mean_downtime_minutes",
+          "metric_id": "mean_downtime_minutes",
+          "scope_label": "gcc_api_gateway (SA)",
+          "current_value": 36.22,
+          "baseline_value": 3.67,
+          "delta": 32.55,
+          "stat_test_value": 40.687,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "it_incidents",
+          "ids": [
+            "INC-02907",
+            "INC-02631",
+            "INC-02547",
+            "INC-02871",
+            "INC-02606",
+            "INC-02750",
+            "INC-02810",
+            "INC-02582"
+          ],
+          "sample_count": 8
+        }
+      ],
+      "recoverable_impact_bhd": 19383.33
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "module_region",
+      "entity_id": "field_mobile::AE",
+      "department_id": "product",
+      "classification": "product_defect_regression",
+      "coaching_or_action_feedback": "Freeze non-critical releases on field_mobile (AE) until regression defect rate returns below 5% and prioritize hotfix triage to restore active seat utilization.",
+      "recoverable_bhd": 63694.8,
+      "cited_record_ids": [
+        "REL-00879",
+        "REL-00903",
+        "REL-00891",
+        "REL-00963"
+      ]
+    },
+    {
+      "entity_type": "module_region",
+      "entity_id": "field_mobile::SA",
+      "department_id": "product",
+      "classification": "product_defect_regression",
+      "coaching_or_action_feedback": "Freeze non-critical releases on field_mobile (SA) until regression defect rate returns below 5% and prioritize hotfix triage to restore active seat utilization.",
+      "recoverable_bhd": 58406.4,
+      "cited_record_ids": [
+        "REL-00914",
+        "REL-00854",
+        "REL-00842",
+        "REL-00962"
+      ]
+    },
+    {
+      "entity_type": "service_region",
+      "entity_id": "gcc_api_gateway::AE",
+      "department_id": "it_infra",
+      "classification": "it_latency_sla_degradation",
+      "coaching_or_action_feedback": "Scale regional edge capacity and remediate timeout bottlenecks on gcc_api_gateway (AE) to bring P95 latency below 250ms and halt contractual SLA credits.",
+      "recoverable_bhd": 10457.22,
+      "cited_record_ids": [
+        "INC-02907",
+        "INC-02631",
+        "INC-02547",
+        "INC-02871"
+      ]
+    },
+    {
+      "entity_type": "service_region",
+      "entity_id": "gcc_api_gateway::SA",
+      "department_id": "it_infra",
+      "classification": "it_latency_sla_degradation",
+      "coaching_or_action_feedback": "Scale regional edge capacity and remediate timeout bottlenecks on gcc_api_gateway (SA) to bring P95 latency below 250ms and halt contractual SLA credits.",
+      "recoverable_bhd": 8926.11,
+      "cited_record_ids": [
+        "INC-02606",
+        "INC-02750",
+        "INC-02810",
+        "INC-02582"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-05-01..2026-07-31",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in product, it_infra."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: GammaServe Runs Short-Term SMB Onboarding Promo in Bahrain",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=BH, affected=['AE', 'SA']); segment mismatch (signal=SMB, affected=['none']); no significant CRM mention surge for COMP-GAMMA (18.9% -> 18.5%, p=0.969798)."
+    },
+    {
+      "hypothesis_tested": "Sales or Support execution caused May-Jul 2026 product/latency impact",
+      "signal_or_entity_ref": "product_it_vs_commercial",
+      "check_category": "lag_attribution",
+      "verdict": "rejected",
+      "evidence_reason": "Sales execution, Marketing quality, and Support onboarding remained within baseline bounds; degradation originated in field_mobile releases and gcc_api_gateway latency across SA and AE."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "product",
+      "target_entity": "field_mobile (SA/AE)",
+      "action": "Roll back faulty field_mobile build regressions, add automated mobile sync QA gates, and track weekly defect rate and seat utilization recovery.",
+      "recoverable_impact_bhd": 122101.2,
+      "expected_verification_metric": "release_defect_rate_pct",
+      "expected_lag_days": 30
+    },
+    {
+      "priority": "high",
+      "owner_dept": "it_infra",
+      "target_entity": "gcc_api_gateway (SA/AE)",
+      "action": "Autoscale regional GCC API gateway edge nodes, remediate gateway timeouts, and verify P95 latency stays below 250ms.",
+      "recoverable_impact_bhd": 19383.33,
+      "expected_verification_metric": "api_p95_latency_ms",
+      "expected_lag_days": 14
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 16,
+    "verified_record_ids": 16,
+    "total_metrics_checked": 12,
+    "verified_metrics": 12,
+    "violations": []
+  }
+}

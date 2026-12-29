@@ -22,8 +22,29 @@ DEPT_LAG_WEIGHTS: dict[str, tuple[float, float, float]] = {
     "operations": (0.50, 0.85, 1.00),
     "finance": (0.80, 0.95, 1.00),
     "hr_capacity": (0.60, 0.90, 1.00),
+    "product": (0.45, 0.85, 1.00),
+    "it_infra": (0.85, 1.00, 1.00),
+    "procurement": (0.60, 0.90, 1.00),
+    "legal_compliance": (0.75, 0.95, 1.00),
     "external_market": (0.70, 0.95, 1.00),
 }
+
+# Reference GCC pegged FX display conversion rates anchored to accounting base BHD.
+GCC_FX_RATES: dict[str, dict[str, Any]] = {
+    "BHD": {"currency": "BHD", "label": "Bahraini Dinar (Base)", "rate_from_bhd": 1.0, "peg_note": "Accounting base currency in PostgreSQL"},
+    "SAR": {"currency": "SAR", "label": "Saudi Riyal", "rate_from_bhd": 9.9470, "peg_note": "Official USD-pegged GCC parity (3.75 / 0.377)"},
+    "AED": {"currency": "AED", "label": "UAE Dirham", "rate_from_bhd": 9.7414, "peg_note": "Official USD-pegged GCC parity (3.6725 / 0.377)"},
+    "KWD": {"currency": "KWD", "label": "Kuwaiti Dinar", "rate_from_bhd": 0.8140, "peg_note": "Reference GCC basket rate"},
+    "USD": {"currency": "USD", "label": "US Dollar", "rate_from_bhd": 2.6525, "peg_note": "Official CBB peg (1 BHD = 2.6525 USD)"},
+}
+
+
+def get_fx_rates_payload() -> dict[str, Any]:
+    return {
+        "base_currency": "BHD",
+        "disclaimer": "All PostgreSQL ledger, invoice, and KPI accounting remains denominated in BHD; FX conversion is display-only.",
+        "rates": list(GCC_FX_RATES.values()),
+    }
 
 # Transparent remediation capture curve (fraction of active drag recovered at T+30 / T+60 / T+90).
 REMEDIATION_RECOVERY_CURVE: tuple[float, float, float] = (0.25, 0.65, 0.85)

@@ -19,14 +19,22 @@ def test_health_and_dynamic_metadata_endpoints(client: TestClient) -> None:
     assert h.status_code == 200
     body = h.json()
     assert body["database"] == "connected"
-    assert set(["BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]).issubset(body["loaded_scenarios"])
-    assert body["registered_departments"] == ["marketing", "sales", "support", "finance", "operations", "hr_capacity"]
+    assert set(["BASELINE", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"]).issubset(body["loaded_scenarios"])
+    expected_depts = [
+        "marketing", "sales", "support", "finance", "operations",
+        "hr_capacity", "product", "it_infra", "procurement", "legal_compliance",
+    ]
+    assert body["registered_departments"] == expected_depts
 
     depts = client.get("/api/departments")
     assert depts.status_code == 200
-    assert [d["department_id"] for d in depts.json()["departments"]] == [
-        "marketing", "sales", "support", "finance", "operations", "hr_capacity"
-    ]
+    assert [d["department_id"] for d in depts.json()["departments"]] == expected_depts
+
+    fx = client.get("/api/fx-rates")
+    assert fx.status_code == 200
+    fx_body = fx.json()
+    assert fx_body["base_currency"] == "BHD"
+    assert {"BHD", "SAR", "AED", "KWD", "USD"}.issubset({r["currency"] for r in fx_body["rates"]})
 
     packs = client.get("/api/industry-packs")
     assert packs.status_code == 200
@@ -38,7 +46,7 @@ def test_scenarios_endpoint_excludes_ground_truth(client: TestClient) -> None:
     assert res.status_code == 200
     scenarios = res.json()["scenarios"]
     ids = [s["scenario_id"] for s in scenarios]
-    assert ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"] == [i for i in ids if i.startswith("S")]
+    assert ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"] == [i for i in ids if i.startswith("S")]
     forbidden = {"expected_anomaly", "expected_root_causes", "red_herring_signal_ids", "corroborated_signal_ids"}
     for sc in scenarios:
         assert forbidden.isdisjoint(sc.keys())
@@ -49,7 +57,7 @@ def test_overview_and_department_explorer_endpoints(client: TestClient) -> None:
     assert ov.status_code == 200
     assert ov.json()["departments"]["marketing"]["health_status"] == "critical"
 
-    for slug in ("marketing", "sales", "support", "finance", "operations", "hr_capacity"):
+    for slug in ("marketing", "sales", "support", "finance", "operations", "hr_capacity", "product", "it_infra", "procurement", "legal_compliance"):
         resp = client.get(f"/api/scenarios/S1/departments/{slug}")
         assert resp.status_code == 200
         assert resp.json()["metadata"]["department_id"] == slug
@@ -195,8 +203,12 @@ def test_data_health_endpoint_all_scenarios(client: TestClient) -> None:
         "finance_invoices",
         "service_deliveries",
         "team_capacity_monthly",
+        "product_releases",
+        "it_incidents",
+        "procurement_orders",
+        "legal_contracts",
     }
-    for sid in ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"):
+    for sid in ("S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12"):
         resp = client.get(f"/api/scenarios/{sid}/data-health")
         assert resp.status_code == 200
         data = resp.json()
@@ -205,7 +217,7 @@ def test_data_health_endpoint_all_scenarios(client: TestClient) -> None:
         assert data["timezone"] == "Asia/Bahrain"
         assert data["currency"] == "BHD"
         assert set(data["table_counts"].keys()) == expected_tables
-        assert len(data["table_counts"]) == 17
+        assert len(data["table_counts"]) == 21
         assert set(data["governance_counts"].keys()) == {"action_items", "alert_rules", "alert_events", "audit_log", "operating_budgets"}
         assert all(v > 0 for v in data["table_counts"].values())
         assert "ground_truth" not in data["table_counts"]
@@ -360,11 +372,14 @@ def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: Test
     assert aud.status_code == 200
     assert len(aud.json()["entries"]) > 0
 
-    # 7. New S7-S9 cached investigations, brief.md exports & Case AI Q&A grounded in Postgres
+    # 7. New S7-S12 cached investigations, brief.md exports & Case AI Q&A grounded in Postgres
     for sid, expected_tok in (
         ("S7", "finance_discount_margin_erosion"),
         ("S8", "operations_fulfillment_backlog"),
         ("S9", "hr_team_capacity_deficit"),
+        ("S10", "product_release_defect_spike"),
+        ("S11", "procurement_supplier_cost_slippage"),
+        ("S12", "legal_contract_redline_bottleneck"),
     ):
         inv = client.get(f"/api/scenarios/{sid}/investigation")
         assert inv.status_code == 200
@@ -372,6 +387,30 @@ def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: Test
         md = client.get(f"/api/scenarios/{sid}/brief.md")
         assert md.status_code == 200
         assert expected_tok in md.text
+
+    s10_ai = client.post("/api/scenarios/S10/ask", json={"question": "Show product release defects and MTTR"})
+    assert s10_ai.status_code == 200
+    assert s10_ai.json()["verified_postgres"] is True
+    assert any(r["table"] == "product_releases" for r in s10_ai.json()["cited_records"])
+
+    s10_it = client.post("/api/scenarios/S10/ask", json={"question": "Show API P95 latency and SLA credits"})
+    assert s10_it.status_code == 200
+    assert s10_it.json()["verified_postgres"] is True
+    assert any(r["table"] == "it_incidents" for r in s10_it.json()["cited_records"])
+
+    s11_ai = client.post("/api/scenarios/S11/ask", json={"question": "Which supplier drove procurement lead-time slippage?"})
+    assert s11_ai.status_code == 200
+    assert s11_ai.json()["verified_postgres"] is True
+    assert any(r["table"] == "procurement_orders" for r in s11_ai.json()["cited_records"])
+
+    s12_ai = client.post("/api/scenarios/S12/ask", json={"question": "Show legal contract redline bottleneck for AE Enterprise"})
+    assert s12_ai.status_code == 200
+    assert s12_ai.json()["verified_postgres"] is True
+    assert any(r["table"] == "legal_contracts" for r in s12_ai.json()["cited_records"])
+
+    rules = client.get("/api/alerts/rules")
+    assert rules.status_code == 200
+    assert len(rules.json()["rules"]) == 10
 
     s7_ai = client.post("/api/scenarios/S7/ask", json={"question": "Show finance margin erosion and DSO"})
     assert s7_ai.status_code == 200
@@ -439,7 +478,7 @@ def test_v3_planning_budget_forecast_rbac_and_pptx_board_deck(client: TestClient
     assert s6_fc["cumulative_90d_gp_at_risk_bhd"] == 0.0
 
     # 4. Native 6-slide OOXML .pptx Board Deck export check.
-    for sid, expected_token in (("S1", "REP-03"), ("S6", "NORMAL SEASONALITY")):
+    for sid, expected_token in (("S1", "REP-03"), ("S6", "NORMAL SEASONALITY"), ("S10", "Product & Engineering"), ("S12", "Legal, Risk & Compliance")):
         resp = client.get(f"/api/scenarios/{sid}/board-deck.pptx", headers={"X-BDI-Role": "CEO"})
         assert resp.status_code == 200
         assert "presentationml.presentation" in resp.headers["content-type"]

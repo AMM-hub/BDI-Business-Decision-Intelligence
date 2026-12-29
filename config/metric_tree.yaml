@@ -895,6 +895,248 @@ metrics:
     higher_is_better: true
     typical_lag_days_to_mrr: 30
 
+  # Product & Engineering
+  - metric_id: release_defect_rate_pct
+    display_name: Release Defect Rate (%)
+    department_id: product
+    formula_description: "AVG(product_releases.defect_rate_pct)"
+    numerator: "sum_defect_rate_pct"
+    denominator: "release_count"
+    grain: "module_region"
+    date_basis: "product_releases.release_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 4.5
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: active_seat_utilization_pct
+    display_name: Active Seat Utilization (%)
+    department_id: product
+    formula_description: "AVG(product_releases.active_seat_utilization_pct)"
+    numerator: "sum_seat_utilization_pct"
+    denominator: "release_count"
+    grain: "module_region"
+    date_basis: "product_releases.release_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 8.0
+    min_rel_delta: 0.10
+    higher_is_better: true
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: feature_adoption_pct
+    display_name: Feature Adoption Rate (%)
+    department_id: product
+    formula_description: "AVG(product_releases.feature_adoption_pct)"
+    numerator: "sum_feature_adoption_pct"
+    denominator: "release_count"
+    grain: "module_region"
+    date_basis: "product_releases.release_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 8.0
+    min_rel_delta: 0.12
+    higher_is_better: true
+    typical_lag_days_to_mrr: 60
+
+  - metric_id: bug_mttr_hours
+    display_name: Bug MTTR (Hours)
+    department_id: product
+    formula_description: "AVG(product_releases.bug_mttr_hours)"
+    numerator: "sum_bug_mttr_hours"
+    denominator: "release_count"
+    grain: "module_region"
+    date_basis: "product_releases.release_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 6.0
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  - metric_id: major_defect_release_rate
+    display_name: Major Defect Release Rate
+    department_id: product
+    formula_description: "COUNT(release_severity = 'major_defect') / NULLIF(COUNT(*), 0)"
+    numerator: "major_defect_releases"
+    denominator: "release_count"
+    grain: "module_region"
+    date_basis: "product_releases.release_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.80
+    higher_is_better: false
+    typical_lag_days_to_mrr: 45
+
+  # IT & Infrastructure
+  - metric_id: api_p95_latency_ms
+    display_name: API P95 Latency (ms)
+    department_id: it_infra
+    formula_description: "AVG(it_incidents.p95_latency_ms)"
+    numerator: "sum_p95_latency_ms"
+    denominator: "incident_count"
+    grain: "service_region"
+    date_basis: "it_incidents.occurred_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 120.0
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 15
+
+  - metric_id: mean_downtime_minutes
+    display_name: Mean Downtime (Minutes)
+    department_id: it_infra
+    formula_description: "AVG(it_incidents.downtime_minutes)"
+    numerator: "sum_downtime_minutes"
+    denominator: "incident_count"
+    grain: "service_region"
+    date_basis: "it_incidents.occurred_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 8.0
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 15
+
+  - metric_id: it_sla_breach_rate
+    display_name: IT Infrastructure SLA Breach Rate
+    department_id: it_infra
+    formula_description: "COUNT(sla_breached = true) / NULLIF(COUNT(*), 0)"
+    numerator: "breached_incidents"
+    denominator: "incident_count"
+    grain: "service_region"
+    date_basis: "it_incidents.occurred_at"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 15
+
+  - metric_id: it_sla_credit_bhd
+    display_name: IT SLA Credits (BHD)
+    department_id: it_infra
+    formula_description: "SUM(it_incidents.sla_credit_bhd)"
+    numerator: "sla_credit_bhd"
+    denominator: "1"
+    grain: "service_region"
+    date_basis: "it_incidents.occurred_at"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 500.0
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 0
+
+  # Procurement & Vendor Management
+  - metric_id: vendor_lead_time_days
+    display_name: Vendor Lead Time (Days)
+    department_id: procurement
+    formula_description: "AVG(procurement_orders.actual_lead_days)"
+    numerator: "sum_actual_lead_days"
+    denominator: "po_count"
+    grain: "supplier"
+    date_basis: "procurement_orders.ordered_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 3.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: vendor_on_time_rate
+    display_name: Vendor On-Time Rate
+    department_id: procurement
+    formula_description: "COUNT(on_time = true) / NULLIF(COUNT(*), 0)"
+    numerator: "on_time_pos"
+    denominator: "po_count"
+    grain: "supplier"
+    date_basis: "procurement_orders.ordered_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.15
+    higher_is_better: true
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: unit_cost_variance_pct
+    display_name: Unit Cost Variance (%)
+    department_id: procurement
+    formula_description: "AVG(((unit_cost_bhd - baseline_unit_cost_bhd) / baseline_unit_cost_bhd) * 100)"
+    numerator: "sum_cost_variance_pct"
+    denominator: "po_count"
+    grain: "supplier"
+    date_basis: "procurement_orders.ordered_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 6.0
+    min_rel_delta: 0.50
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: procurement_cost_overrun_bhd
+    display_name: Procurement Cost Overrun (BHD)
+    department_id: procurement
+    formula_description: "SUM(GREATEST(0, unit_cost_bhd - baseline_unit_cost_bhd) * order_qty)"
+    numerator: "cost_overrun_bhd"
+    denominator: "1"
+    grain: "supplier"
+    date_basis: "procurement_orders.ordered_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 2000.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 0
+
+  # Legal, Risk & Compliance
+  - metric_id: legal_redline_cycle_days
+    display_name: Legal Redline Cycle Time (Days)
+    department_id: legal_compliance
+    formula_description: "PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY redline_cycle_days)"
+    numerator: "median_redline_cycle_days"
+    denominator: "1"
+    grain: "region_segment"
+    date_basis: "legal_contracts.submitted_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 3.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: legal_sla_breach_rate
+    display_name: Legal Review SLA Breach Rate
+    department_id: legal_compliance
+    formula_description: "COUNT(sla_breached = true) / NULLIF(COUNT(*), 0)"
+    numerator: "breached_contracts"
+    denominator: "contract_count"
+    grain: "region_segment"
+    date_basis: "legal_contracts.submitted_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.15
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: compliance_exception_rate
+    display_name: Compliance Exception Rate
+    department_id: legal_compliance
+    formula_description: "COUNT(compliance_exception = true) / NULLIF(COUNT(*), 0)"
+    numerator: "exception_contracts"
+    denominator: "contract_count"
+    grain: "region_segment"
+    date_basis: "legal_contracts.submitted_date"
+    test_type: "two_proportion_z"
+    min_abs_delta: 0.12
+    min_rel_delta: 0.60
+    higher_is_better: false
+    typical_lag_days_to_mrr: 30
+
+  - metric_id: legal_blocked_acv_bhd
+    display_name: Legal-Breached Contract ACV (BHD)
+    department_id: legal_compliance
+    formula_description: "SUM(contract_value_bhd) WHERE sla_breached = true"
+    numerator: "breached_acv_bhd"
+    denominator: "1"
+    grain: "region_segment"
+    date_basis: "legal_contracts.submitted_date"
+    test_type: "yoy_robust_z"
+    min_abs_delta: 15000.0
+    min_rel_delta: 0.40
+    higher_is_better: false
+    typical_lag_days_to_mrr: 15
+
 lag_edges:
   - from_metric: market_demand_index
     to_metric: leads_generated
@@ -981,3 +1223,43 @@ lag_edges:
     lag_min_days: 0
     lag_max_days: 30
     description: "Overloaded regional desks lengthen response times uniformly across team members."
+  - from_metric: release_defect_rate_pct
+    to_metric: active_seat_utilization_pct
+    lag_min_days: 0
+    lag_max_days: 14
+    description: "Defective module releases suppress active customer seat utilization."
+  - from_metric: active_seat_utilization_pct
+    to_metric: early_90d_churn_rate
+    lag_min_days: 30
+    lag_max_days: 90
+    description: "Sustained drops in active seat utilization elevate 90-day early churn exposure."
+  - from_metric: api_p95_latency_ms
+    to_metric: it_sla_breach_rate
+    lag_min_days: 0
+    lag_max_days: 7
+    description: "Elevated API P95 latency immediately drives infrastructure SLA breaches."
+  - from_metric: it_sla_breach_rate
+    to_metric: it_sla_credit_bhd
+    lag_min_days: 0
+    lag_max_days: 30
+    description: "Breached uptime and latency SLAs generate contractual service credits."
+  - from_metric: vendor_lead_time_days
+    to_metric: stockout_or_delay_rate
+    lag_min_days: 7
+    lag_max_days: 21
+    description: "Upstream hardware supplier slippage feeds field stockouts and fulfillment delays."
+  - from_metric: unit_cost_variance_pct
+    to_metric: gross_margin_pct
+    lag_min_days: 15
+    lag_max_days: 45
+    description: "Higher hardware unit purchase costs compress realized gross margin."
+  - from_metric: legal_redline_cycle_days
+    to_metric: legal_sla_breach_rate
+    lag_min_days: 0
+    lag_max_days: 14
+    description: "Extended legal redline cycles push enterprise agreements past review SLA targets."
+  - from_metric: legal_sla_breach_rate
+    to_metric: booked_new_arr
+    lag_min_days: 7
+    lag_max_days: 30
+    description: "Delayed legal approvals defer closed-won enterprise bookings and ARR recognition."

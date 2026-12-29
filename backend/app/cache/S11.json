@@ -1,0 +1,151 @@
+{
+  "scenario_id": "S11",
+  "entry_mode": "procurement",
+  "trigger_question": "Why did Saudi hardware purchase-order lead times and unit procurement costs spike sharply in Mar-May 2026?",
+  "analysis_window": "2026-03-01 to 2026-05-31",
+  "baseline_window": "2025-09-01 to 2026-02-28",
+  "currency": "BHD",
+  "provider_used": "offline_deterministic",
+  "model_used": "bdi-deterministic-3stage-v1",
+  "pipeline_mode": "with_challenge",
+  "is_live_llm": false,
+  "anomaly_confirmed": true,
+  "headline_summary": "Incident confirmed in procurement (2026-03-01 to 2026-05-31); 1 uncorroborated external signal(s) rejected.",
+  "claims": [
+    {
+      "claim_id": "CLM-01",
+      "department_scope": "procurement",
+      "evidence_tier": "confirmed_cause",
+      "root_cause_code": "procurement_supplier_cost_slippage",
+      "statement": "Supplier Riyadh IoT Hardware Supply (SA) on-time PO delivery dropped 89.4% -> 42.3% with lead times rising 5.7d -> 13.8d and unit cost variance hitting +23.3% (cost overrun: BHD 63,001.53).",
+      "metric_citations": [
+        {
+          "metric_key": "procurement::SUP-RIYADH-IOT::vendor_on_time_rate",
+          "metric_id": "vendor_on_time_rate",
+          "scope_label": "SUP-RIYADH-IOT",
+          "current_value": 0.4231,
+          "baseline_value": 0.8942,
+          "delta": -0.4712,
+          "stat_test_value": -6.302,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "procurement::SUP-RIYADH-IOT::vendor_lead_time_days",
+          "metric_id": "vendor_lead_time_days",
+          "scope_label": "SUP-RIYADH-IOT",
+          "current_value": 13.75,
+          "baseline_value": 5.6126,
+          "delta": 8.1374,
+          "stat_test_value": 10.172,
+          "p_value": 0.0
+        },
+        {
+          "metric_key": "procurement::SUP-RIYADH-IOT::unit_cost_variance_pct",
+          "metric_id": "unit_cost_variance_pct",
+          "scope_label": "SUP-RIYADH-IOT",
+          "current_value": 23.32,
+          "baseline_value": 0.1203,
+          "delta": 23.1997,
+          "stat_test_value": 23.2,
+          "p_value": 0.0
+        }
+      ],
+      "record_citations": [
+        {
+          "table": "procurement_orders",
+          "ids": [
+            "PO-01037",
+            "PO-00973",
+            "PO-01157",
+            "PO-01049",
+            "PO-01025",
+            "PO-01033"
+          ],
+          "sample_count": 6
+        }
+      ],
+      "recoverable_impact_bhd": 63001.53
+    }
+  ],
+  "team_execution_feedback": [
+    {
+      "entity_type": "supplier",
+      "entity_id": "SUP-RIYADH-IOT",
+      "department_id": "procurement",
+      "classification": "supplier_slippage_cost_inflation",
+      "coaching_or_action_feedback": "Qualify backup supplier capacity for iot_sensors in SA, renegotiate price-lock clauses, and audit raw-material shortage exposure.",
+      "recoverable_bhd": 63001.53,
+      "cited_record_ids": [
+        "PO-01037",
+        "PO-00973",
+        "PO-01157",
+        "PO-01049",
+        "PO-01025"
+      ]
+    }
+  ],
+  "competitor_counter_moves": [],
+  "challenge_log": [
+    {
+      "hypothesis_tested": "Observed shift is explained solely by seasonal variance",
+      "signal_or_entity_ref": "2026-03-01..2026-05-31",
+      "check_category": "seasonality",
+      "verdict": "rejected",
+      "evidence_reason": "Seasonality-adjusted and YoY tests still show statistically significant anomalies in procurement."
+    },
+    {
+      "hypothesis_tested": "External signal contributed to variance: BetaOps Launches Limited SMB Trial Promotion in UAE",
+      "signal_or_entity_ref": "SIG-2026-001",
+      "check_category": "red_herring_scope",
+      "verdict": "rejected",
+      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['SA']); segment mismatch (signal=SMB, affected=['none']); no significant CRM mention surge for COMP-BETA (0.0% -> 16.7%, p=0.4)."
+    },
+    {
+      "hypothesis_tested": "Internal warehouse dispatch alone caused Saudi supplier lead-time spike",
+      "signal_or_entity_ref": "procurement_vs_internal_ops",
+      "check_category": "lag_attribution",
+      "verdict": "rejected",
+      "evidence_reason": "Operations deliveries remained normal while external supplier SUP-RIYADH-IOT purchase orders showed severe on-time collapse and unit cost inflation."
+    },
+    {
+      "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
+      "signal_or_entity_ref": "all_adverse_findings",
+      "check_category": "sample_size",
+      "verdict": "rejected",
+      "evidence_reason": "All confirmed anomalies exceed minimum denominator guardrails (n >= 20 / n >= 15 for loss shares)."
+    },
+    {
+      "hypothesis_tested": "All potential causal confounders are observed inside PostgreSQL",
+      "signal_or_entity_ref": "data_coverage",
+      "check_category": "missing_data",
+      "verdict": "upheld",
+      "evidence_reason": "Unobserved qualitative sales negotiations and offline pricing rebates remain disclosed as limitations."
+    }
+  ],
+  "recommended_actions": [
+    {
+      "priority": "high",
+      "owner_dept": "procurement",
+      "target_entity": "SUP-RIYADH-IOT",
+      "action": "Shift 35% of Saudi IoT sensor volume to pre-qualified backup vendors, enforce price-cap addenda, and track PO on-time delivery recovery.",
+      "recoverable_impact_bhd": 63001.53,
+      "expected_verification_metric": "vendor_on_time_rate",
+      "expected_lag_days": 30
+    }
+  ],
+  "unknowns_and_limitations": [
+    "Campaign return is reported as Booked New ARR / Spend rather than GAAP recognized-revenue ROAS.",
+    "CAC payback assumes a constant gross margin of 0.78 across segments.",
+    "External news feeds are replay-isolated during structured benchmark runs; qualitative call transcripts are not ingested in V1."
+  ],
+  "verification_report": {
+    "passed": true,
+    "citation_grounding_rate": 1.0,
+    "arithmetic_match_rate": 1.0,
+    "total_record_ids_checked": 6,
+    "verified_record_ids": 6,
+    "total_metrics_checked": 3,
+    "verified_metrics": 3,
+    "violations": []
+  }
+}

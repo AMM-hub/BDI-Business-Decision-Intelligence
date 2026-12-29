@@ -1,6 +1,6 @@
 # Adding a Department Pack to BDI
 
-BDI separates its **department-agnostic core** (`backend/app/analytics/`) from **pluggable department packs** (`backend/app/analytics/departments/`). With **6 active packs** registered out of the box (`marketing`, `sales`, `support`, `finance`, `operations`, `hr_capacity`), adding Product, IT Infrastructure, or Procurement requires zero edits to the anomaly detector, cohort tracer, external correlator, AI pipeline, or verifier.
+BDI separates its **department-agnostic core** (`backend/app/analytics/`) from **pluggable department packs** (`backend/app/analytics/departments/`). With **10 active packs** registered out of the box (`marketing`, `sales`, `support`, `finance`, `operations`, `hr_capacity`, `product`, `it_infra`, `procurement`, `legal_compliance`), adding an 11th department requires zero edits to the anomaly detector, cohort tracer, external correlator, AI pipeline, or verifier.
 
 ## Integration Checklist
 

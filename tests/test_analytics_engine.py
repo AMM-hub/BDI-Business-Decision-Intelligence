@@ -35,7 +35,18 @@ def test_department_registry_dynamic_discovery() -> None:
     registry = create_default_registry()
     assert isinstance(registry, DepartmentRegistry)
     ids = registry.list_ids()
-    assert ids == ["marketing", "sales", "support", "finance", "operations", "hr_capacity"]
+    assert ids == [
+        "marketing",
+        "sales",
+        "support",
+        "finance",
+        "operations",
+        "hr_capacity",
+        "product",
+        "it_infra",
+        "procurement",
+        "legal_compliance",
+    ]
     metas = registry.list_departments()
     assert all(m.kpi_ids and m.primary_tables for m in metas)
 
@@ -359,3 +370,43 @@ def test_s9_hr_capacity_deficit_detected_and_rejects_uae_rate_signal() -> None:
     assert {"Team-KSA", "Support-BH"}.issubset(desks)
     sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
     assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"
+
+
+def test_s10_product_defect_and_it_latency_detected_and_rejects_bh_promo() -> None:
+    bundle = build_evidence_bundle("S10")
+    assert bundle.anomaly_detected is True
+    assert {"product", "it_infra"}.issubset(set(bundle.primary_anomaly_departments))
+    prd = bundle.department_diagnostics["product"]
+    itd = bundle.department_diagnostics["it_infra"]
+    assert any(b.classification == "product_defect_regression" and "field_mobile" in b.entity_id for b in prd.bottlenecks)
+    assert any(b.classification == "it_latency_sla_degradation" and "gcc_api_gateway" in b.entity_id for b in itd.bottlenecks)
+    sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
+    assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"
+    for clean_dept in ("marketing", "sales", "support", "finance", "operations", "hr_capacity", "procurement", "legal_compliance"):
+        assert bundle.department_diagnostics[clean_dept].bottlenecks == [], f"Unexpected bottleneck in S10.{clean_dept}"
+
+
+def test_s11_procurement_supplier_slippage_and_cost_inflation_detected() -> None:
+    bundle = build_evidence_bundle("S11")
+    assert bundle.anomaly_detected is True
+    assert "procurement" in bundle.primary_anomaly_departments
+    prc = bundle.department_diagnostics["procurement"]
+    assert any(b.entity_id == "SUP-RIYADH-IOT" and b.classification == "supplier_slippage_cost_inflation" for b in prc.bottlenecks)
+    assert prc.recoverable_impact_bhd > 0
+    sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
+    assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"
+    for clean_dept in ("product", "it_infra", "legal_compliance", "operations"):
+        assert bundle.department_diagnostics[clean_dept].bottlenecks == [], f"Unexpected bottleneck in S11.{clean_dept}"
+
+
+def test_s12_legal_redline_bottleneck_detected_for_ae_enterprise() -> None:
+    bundle = build_evidence_bundle("S12")
+    assert bundle.anomaly_detected is True
+    assert "legal_compliance" in bundle.primary_anomaly_departments
+    lgl = bundle.department_diagnostics["legal_compliance"]
+    assert any(b.entity_id == "AE::Enterprise" and b.classification == "legal_redline_bottleneck" for b in lgl.bottlenecks)
+    assert lgl.recoverable_impact_bhd > 0
+    sigs = {s.signal_id: s for s in bundle.external_corroboration.signal_assessments}
+    assert sigs["SIG-2026-001"].corroboration_status == "no_overlap"
+    for clean_dept in ("product", "it_infra", "procurement", "sales"):
+        assert bundle.department_diagnostics[clean_dept].bottlenecks == [], f"Unexpected bottleneck in S12.{clean_dept}"

@@ -67,7 +67,7 @@
       </span>
     </div>
 
-    <EChartBox :option="graphOption" :height="540" />
+    <EChartBox :option="graphOption" :height="680" />
   </section>
 </template>
 
@@ -105,6 +105,15 @@ const METRIC_LABELS: Record<string, { label: string; dept: string; x: number; y:
   median_fulfillment_days: { label: 'Median\nFulfillment (d)', dept: 'operations', x: 375, y: 486 },
   delayed_delivery_early_churn_rate: { label: 'Delayed-Deliv\n90d Churn', dept: 'operations', x: 660, y: 486 },
   mrr_churn: { label: 'Churned MRR\n(BHD)', dept: 'finance_outcomes', x: 945, y: 452 },
+  release_defect_rate_pct: { label: 'Release Defect\nRate %', dept: 'product', x: 95, y: 556 },
+  active_seat_utilization_pct: { label: 'Active Seat\nUtilization %', dept: 'product', x: 375, y: 556 },
+  api_p95_latency_ms: { label: 'API P95\nLatency (ms)', dept: 'it_infra', x: 660, y: 556 },
+  it_sla_breach_rate: { label: 'IT SLA\nBreach Rate', dept: 'it_infra', x: 945, y: 556 },
+  it_sla_credit_bhd: { label: 'IT SLA\nCredits (BHD)', dept: 'it_infra', x: 1180, y: 556 },
+  vendor_lead_time_days: { label: 'Vendor Lead\nTime (Days)', dept: 'procurement', x: 95, y: 626 },
+  unit_cost_variance_pct: { label: 'Unit Cost\nVariance %', dept: 'procurement', x: 375, y: 626 },
+  legal_redline_cycle_days: { label: 'Legal Redline\nCycle (Days)', dept: 'legal_compliance', x: 660, y: 626 },
+  legal_sla_breach_rate: { label: 'Legal SLA\nBreach Rate', dept: 'legal_compliance', x: 945, y: 626 },
 }
 
 const DEPT_DISPLAY: Record<string, string> = {
@@ -115,6 +124,10 @@ const DEPT_DISPLAY: Record<string, string> = {
   finance: 'Finance, Margin & AR',
   operations: 'Operations & Fulfillment',
   hr_capacity: 'HR & Workforce Capacity',
+  product: 'Product & Engineering',
+  it_infra: 'IT & Infrastructure',
+  procurement: 'Procurement & Vendor Mgmt',
+  legal_compliance: 'Legal, Risk & Compliance',
   finance_outcomes: 'Finance / MRR',
 }
 

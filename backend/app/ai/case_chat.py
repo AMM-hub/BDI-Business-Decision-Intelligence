@@ -195,6 +195,27 @@ def _build_follow_ups(bundle: DeterministicEvidenceBundle, topic: str) -> list[s
             "Why was the UAE interest-rate headline rejected?",
             "Draft a capacity backfill and cross-desk load-balancing plan",
         ]
+    elif sid == "S10":
+        pool = [
+            "Show field_mobile defect rate, MTTR, and seat utilization drops",
+            "How severe are gcc_api_gateway latency and SLA credits in SA/AE?",
+            "Why was the Bahrain SMB promo signal rejected?",
+            "Draft a CTO stabilization plan across Product and IT Infrastructure",
+        ]
+    elif sid == "S11":
+        pool = [
+            "Which supplier drove PO lead-time slippage and cost overrun?",
+            "Show vendor on-time delivery and unit cost variance in BHD",
+            "Why was the UAE SMB trial promo rejected?",
+            "Draft a dual-sourcing and price-lock procurement plan",
+        ]
+    elif sid == "S12":
+        pool = [
+            "Show AE Enterprise legal redline cycle days and SLA breach rate",
+            "Which contract clauses are blocking Enterprise approvals?",
+            "Why was the Saudi SMB scheduling launch rejected?",
+            "Draft a General Counsel clause-playbook remediation plan",
+        ]
     else:
         pool = [
             "Why is Summer 2026 classified as normal seasonality instead of an incident?",
@@ -745,6 +766,158 @@ def _answer_hr_capacity(
     return "\n".join(lines), tier, metrics[:4], refs
 
 
+def _answer_product(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    prd = bundle.department_diagnostics.get("product")
+    if not prd:
+        return "Product & Engineering diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = prd.summary_kpis
+    lines = [
+        f"**Product & Engineering Summary (`{bundle.scenario_id}` — Status: `{prd.health_status.upper()}`):**",
+        f"- **Releases:** {kpis.get('total_releases')} | **Defect Rate:** {kpis.get('release_defect_rate_pct')}% | **Active Seat Utilization:** {kpis.get('active_seat_utilization_pct')}% | **Bug MTTR:** {kpis.get('bug_mttr_hours')}h",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if prd.bottlenecks else "diagnostic_context"
+    if prd.bottlenecks:
+        lines.append("")
+        lines.append("**Defective Release Cohorts:**")
+        for bn in prd.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+            if bn.evidence_ids:
+                refs.append(CaseChatRecordRef(table="product_releases", ids=bn.evidence_ids[:4]))
+        for f in prd.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.2f}",
+                    baseline=f"{st.baseline_value:.2f}",
+                    delta=f"{st.delta:+.2f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Weekly release defect rates and seat utilization remained within baseline control bands.")
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
+def _answer_it_infra(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    itd = bundle.department_diagnostics.get("it_infra")
+    if not itd:
+        return "IT & Infrastructure diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = itd.summary_kpis
+    lines = [
+        f"**IT & Infrastructure Summary (`{bundle.scenario_id}` — Status: `{itd.health_status.upper()}`):**",
+        f"- **Incidents:** {kpis.get('incident_count')} | **API P95 Latency:** {kpis.get('api_p95_latency_ms')}ms | **SLA Breach Rate:** {_fmt_pct(kpis.get('it_sla_breach_rate'))} | **SLA Credits:** {_fmt_bhd(kpis.get('it_sla_credit_bhd'))}",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if itd.bottlenecks else "diagnostic_context"
+    if itd.bottlenecks:
+        lines.append("")
+        lines.append("**Degraded Infrastructure Services:**")
+        for bn in itd.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+            if bn.evidence_ids:
+                refs.append(CaseChatRecordRef(table="it_incidents", ids=bn.evidence_ids[:4]))
+        for f in itd.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.2f}",
+                    baseline=f"{st.baseline_value:.2f}",
+                    delta=f"{st.delta:+.2f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Regional API latency and SLA breach rates remained within healthy baselines.")
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
+def _answer_procurement(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    prc = bundle.department_diagnostics.get("procurement")
+    if not prc:
+        return "Procurement diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = prc.summary_kpis
+    lines = [
+        f"**Procurement & Vendor Management Summary (`{bundle.scenario_id}` — Status: `{prc.health_status.upper()}`):**",
+        f"- **POs:** {kpis.get('po_count')} | **Vendor On-Time Rate:** {_fmt_pct(kpis.get('vendor_on_time_rate'))} | **Avg Lead Time:** {kpis.get('vendor_lead_time_days')}d | **Cost Overrun:** {_fmt_bhd(kpis.get('procurement_cost_overrun_bhd'))}",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if prc.bottlenecks else "diagnostic_context"
+    if prc.bottlenecks:
+        lines.append("")
+        lines.append("**Supplier Slippage & Unit Cost Inflation:**")
+        for bn in prc.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+            if bn.evidence_ids:
+                refs.append(CaseChatRecordRef(table="procurement_orders", ids=bn.evidence_ids[:6]))
+        for f in prc.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.2f}",
+                    baseline=f"{st.baseline_value:.2f}",
+                    delta=f"{st.delta:+.2f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Supplier PO lead times and unit costs remained within historical control bounds.")
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
+def _answer_legal_compliance(
+    bundle: DeterministicEvidenceBundle,
+) -> tuple[str, ChatEvidenceTier, list[CaseChatMetric], list[CaseChatRecordRef]]:
+    lgl = bundle.department_diagnostics.get("legal_compliance")
+    if not lgl:
+        return "Legal & Compliance diagnostics are not registered for this scenario.", "diagnostic_context", [], []
+    kpis = lgl.summary_kpis
+    lines = [
+        f"**Legal, Risk & Compliance Summary (`{bundle.scenario_id}` — Status: `{lgl.health_status.upper()}`):**",
+        f"- **Contracts:** {kpis.get('contract_count')} | **Median Redline Cycle:** {kpis.get('legal_redline_cycle_days')}d | **SLA Breach Rate:** {_fmt_pct(kpis.get('legal_sla_breach_rate'))} | **Blocked ACV:** {_fmt_bhd(kpis.get('legal_blocked_acv_bhd'))}",
+    ]
+    metrics: list[CaseChatMetric] = []
+    refs: list[CaseChatRecordRef] = []
+    tier: ChatEvidenceTier = "confirmed_cause" if lgl.bottlenecks else "diagnostic_context"
+    if lgl.bottlenecks:
+        lines.append("")
+        lines.append("**Contract Redline Bottlenecks:**")
+        for bn in lgl.bottlenecks:
+            lines.append(f"- **`{bn.entity_label}`**: {bn.summary}")
+            if bn.evidence_ids:
+                refs.append(CaseChatRecordRef(table="legal_contracts", ids=bn.evidence_ids[:6]))
+        for f in lgl.adverse_anomalies[:4]:
+            st = f.stat_test
+            metrics.append(
+                CaseChatMetric(
+                    label=f"{f.scope_label} {f.display_name}",
+                    current=f"{st.current_value:.2f}",
+                    baseline=f"{st.baseline_value:.2f}",
+                    delta=f"{st.delta:+.2f}",
+                    stat=_fmt_z(st.z_score),
+                )
+            )
+    else:
+        lines.append("")
+        lines.append("**Clearance Check:** Legal contract review turnarounds and compliance exception rates stayed normal.")
+    return "\n".join(lines), tier, metrics[:4], refs
+
+
 def _answer_overview(
     bundle: DeterministicEvidenceBundle,
     brief: dict[str, Any],
@@ -777,7 +950,7 @@ def _answer_overview(
         lines.append(brief.get("headline_summary", ""))
         lines.append("")
         lines.append(
-            f"- **Zero Internal Faults:** Marketing, Sales, and Support & Onboarding all cleared statistical thresholds.\n"
+            f"- **Zero Internal Faults:** All {len(bundle.department_diagnostics)} active departments cleared statistical thresholds.\n"
             f"- **Retention Stable:** Monthly GRR averaged **{_fmt_pct(mrr.analysis_avg_grr, 2)}** vs. {_fmt_pct(mrr.baseline_avg_grr, 2)} in Summer 2025."
         )
         for s in bundle.external_corroboration.uncorroborated_signals:
@@ -880,6 +1053,18 @@ def answer_case_question(
     elif any(k in ql for k in ("hr", "headcount", "vacancy", "vacancies", "capacity", "staff", "hiring", "ramp", "utilization", "workload")):
         answer, tier, metrics, refs = _answer_hr_capacity(bundle)
         topic = "hr_capacity"
+    elif any(k in ql for k in ("product", "release", "defect", "bug", "mttr", "field_mobile", "seat")):
+        answer, tier, metrics, refs = _answer_product(bundle)
+        topic = "product"
+    elif any(k in ql for k in ("latency", "uptime", "downtime", "gateway", "p95", "it_infra", "infra", "credit", "api")):
+        answer, tier, metrics, refs = _answer_it_infra(bundle)
+        topic = "it_infra"
+    elif any(k in ql for k in ("procure", "vendor", "supplier", "po ", "purchase", "riyadh", "unit cost", "overrun", "lead time")):
+        answer, tier, metrics, refs = _answer_procurement(bundle)
+        topic = "procurement"
+    elif any(k in ql for k in ("legal", "contract", "redline", "compliance", "clause", "residency", "liability", "counsel")):
+        answer, tier, metrics, refs = _answer_legal_compliance(bundle)
+        topic = "legal_compliance"
     elif any(k in ql for k in ("support", "onboard", "ticket", "sla", "csat", "churn", "retention", "grr")):
         answer, tier, metrics, refs = _answer_support(bundle)
         topic = "support"
@@ -898,6 +1083,18 @@ def answer_case_question(
     elif scope == "hr_capacity":
         answer, tier, metrics, refs = _answer_hr_capacity(bundle)
         topic = "hr_capacity"
+    elif scope == "product":
+        answer, tier, metrics, refs = _answer_product(bundle)
+        topic = "product"
+    elif scope == "it_infra":
+        answer, tier, metrics, refs = _answer_it_infra(bundle)
+        topic = "it_infra"
+    elif scope == "procurement":
+        answer, tier, metrics, refs = _answer_procurement(bundle)
+        topic = "procurement"
+    elif scope == "legal_compliance":
+        answer, tier, metrics, refs = _answer_legal_compliance(bundle)
+        topic = "legal_compliance"
     elif scope == "sales":
         answer, tier, metrics, refs = _answer_sales(bundle)
         topic = "sales"

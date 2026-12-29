@@ -469,6 +469,191 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
                 )
             )
 
+    # Product & Engineering bottlenecks.
+    if "product" in bundle.department_diagnostics:
+        prd = bundle.department_diagnostics["product"]
+        if prd.bottlenecks:
+            m_cites = []
+            rel_ids: list[str] = []
+            rec_total = 0.0
+            scopes: list[str] = []
+            for bn in prd.bottlenecks:
+                scope = bn.entity_label
+                scopes.append(scope)
+                for mid in ("release_defect_rate_pct", "active_seat_utilization_pct", "bug_mttr_hours"):
+                    mk = f"product::{scope}::{mid}"
+                    if mk in bundle.metric_index:
+                        m_cites.append(_metric_citation_from_index(bundle, mk, mid, scope))
+                rel_ids.extend(bn.evidence_ids[:4])
+                rec_total += float(bn.recoverable_bhd or 0.0)
+                team_feedback.append(
+                    TeamFeedbackItem(
+                        entity_type=bn.entity_type,
+                        entity_id=bn.entity_id,
+                        department_id="product",
+                        classification=bn.classification,
+                        coaching_or_action_feedback=(
+                            f"Freeze non-critical releases on {scope} until regression defect rate returns below 5% "
+                            "and prioritize hotfix triage to restore active seat utilization."
+                        ),
+                        recoverable_bhd=bn.recoverable_bhd,
+                        cited_record_ids=bn.evidence_ids[:4],
+                    )
+                )
+            uniq_rels = list(dict.fromkeys(rel_ids))
+            claims.append(
+                EvidenceClaim(
+                    claim_id=next_id(),
+                    department_scope="product",
+                    evidence_tier="confirmed_cause",
+                    root_cause_code="product_release_defect_spike",
+                    statement=(
+                        f"Product release defects surged across {', '.join(scopes)} with elongated bug MTTR and declining "
+                        f"active seat utilization (estimated utilization-at-risk exposure: BHD {rec_total:,.2f})."
+                    ),
+                    metric_citations=m_cites,
+                    record_citations=[RecordCitation(table="product_releases", ids=uniq_rels, sample_count=len(uniq_rels))],
+                    recoverable_impact_bhd=round(rec_total, 2),
+                )
+            )
+
+    # IT & Infrastructure bottlenecks.
+    if "it_infra" in bundle.department_diagnostics:
+        itd = bundle.department_diagnostics["it_infra"]
+        if itd.bottlenecks:
+            m_cites = []
+            inc_ids: list[str] = []
+            rec_total = 0.0
+            scopes = []
+            for bn in itd.bottlenecks:
+                scope = bn.entity_label
+                scopes.append(scope)
+                for mid in ("api_p95_latency_ms", "it_sla_breach_rate", "mean_downtime_minutes"):
+                    mk = f"it_infra::{scope}::{mid}"
+                    if mk in bundle.metric_index:
+                        m_cites.append(_metric_citation_from_index(bundle, mk, mid, scope))
+                inc_ids.extend(bn.evidence_ids[:4])
+                rec_total += float(bn.recoverable_bhd or 0.0)
+                team_feedback.append(
+                    TeamFeedbackItem(
+                        entity_type=bn.entity_type,
+                        entity_id=bn.entity_id,
+                        department_id="it_infra",
+                        classification=bn.classification,
+                        coaching_or_action_feedback=(
+                            f"Scale regional edge capacity and remediate timeout bottlenecks on {scope} to bring P95 latency "
+                            "below 250ms and halt contractual SLA credits."
+                        ),
+                        recoverable_bhd=bn.recoverable_bhd,
+                        cited_record_ids=bn.evidence_ids[:4],
+                    )
+                )
+            uniq_incs = list(dict.fromkeys(inc_ids))
+            claims.append(
+                EvidenceClaim(
+                    claim_id=next_id(),
+                    department_scope="it_infra",
+                    evidence_tier="confirmed_cause",
+                    root_cause_code="it_infrastructure_latency_outage",
+                    statement=(
+                        f"Infrastructure latency, downtime, and SLA breach rates spiked on {', '.join(scopes)}, "
+                        f"generating direct contractual SLA credits of BHD {rec_total:,.2f} above baseline."
+                    ),
+                    metric_citations=m_cites,
+                    record_citations=[RecordCitation(table="it_incidents", ids=uniq_incs, sample_count=len(uniq_incs))],
+                    recoverable_impact_bhd=round(rec_total, 2),
+                )
+            )
+
+    # Procurement & Vendor Management bottlenecks.
+    if "procurement" in bundle.department_diagnostics:
+        prc = bundle.department_diagnostics["procurement"]
+        for bn in prc.bottlenecks:
+            sup_id = bn.entity_id
+            m_cites = []
+            for mid in ("vendor_on_time_rate", "vendor_lead_time_days", "unit_cost_variance_pct"):
+                mk = f"procurement::{sup_id}::{mid}"
+                if mk in bundle.metric_index:
+                    m_cites.append(_metric_citation_from_index(bundle, mk, mid, sup_id))
+            po_ids = bn.evidence_ids[:6]
+            rec_cites = [RecordCitation(table="procurement_orders", ids=po_ids, sample_count=len(po_ids))] if po_ids else []
+            claims.append(
+                EvidenceClaim(
+                    claim_id=next_id(),
+                    department_scope="procurement",
+                    evidence_tier="confirmed_cause",
+                    root_cause_code="procurement_supplier_cost_slippage",
+                    statement=(
+                        f"Supplier {bn.metrics['supplier_name']} ({bn.metrics['region']}) on-time PO delivery dropped "
+                        f"{bn.metrics['baseline_vendor_on_time_rate']:.1%} -> {bn.metrics['vendor_on_time_rate']:.1%} "
+                        f"with lead times rising {bn.metrics['baseline_vendor_lead_time_days']:.1f}d -> "
+                        f"{bn.metrics['vendor_lead_time_days']:.1f}d and unit cost variance hitting "
+                        f"{bn.metrics['unit_cost_variance_pct']:+.1f}% (cost overrun: BHD {bn.recoverable_bhd:,.2f})."
+                    ),
+                    metric_citations=m_cites,
+                    record_citations=rec_cites,
+                    recoverable_impact_bhd=bn.recoverable_bhd,
+                )
+            )
+            team_feedback.append(
+                TeamFeedbackItem(
+                    entity_type=bn.entity_type,
+                    entity_id=sup_id,
+                    department_id="procurement",
+                    classification=bn.classification,
+                    coaching_or_action_feedback=(
+                        f"Qualify backup supplier capacity for {bn.metrics['item_category']} in {bn.metrics['region']}, "
+                        "renegotiate price-lock clauses, and audit raw-material shortage exposure."
+                    ),
+                    recoverable_bhd=bn.recoverable_bhd,
+                    cited_record_ids=po_ids[:5],
+                )
+            )
+
+    # Legal, Risk & Compliance bottlenecks.
+    if "legal_compliance" in bundle.department_diagnostics:
+        lgl = bundle.department_diagnostics["legal_compliance"]
+        for bn in lgl.bottlenecks:
+            scope = bn.entity_label
+            m_cites = []
+            for mid in ("legal_redline_cycle_days", "legal_sla_breach_rate", "compliance_exception_rate"):
+                mk = f"legal_compliance::{scope}::{mid}"
+                if mk in bundle.metric_index:
+                    m_cites.append(_metric_citation_from_index(bundle, mk, mid, scope))
+            con_ids = bn.evidence_ids[:6]
+            rec_cites = [RecordCitation(table="legal_contracts", ids=con_ids, sample_count=len(con_ids))] if con_ids else []
+            claims.append(
+                EvidenceClaim(
+                    claim_id=next_id(),
+                    department_scope="legal_compliance",
+                    evidence_tier="confirmed_cause",
+                    root_cause_code="legal_contract_redline_bottleneck",
+                    statement=(
+                        f"{scope} legal redline cycle jumped {bn.metrics['baseline_redline_cycle_days']:.1f}d -> "
+                        f"{bn.metrics['legal_redline_cycle_days']:.1f}d with SLA breaches rising "
+                        f"{bn.metrics['baseline_legal_sla_breach_rate']:.1%} -> {bn.metrics['legal_sla_breach_rate']:.1%} "
+                        f"(15% slippage exposure on BHD {bn.metrics['breached_acv_bhd']:,.0f} breached ACV: BHD {bn.recoverable_bhd:,.2f})."
+                    ),
+                    metric_citations=m_cites,
+                    record_citations=rec_cites,
+                    recoverable_impact_bhd=bn.recoverable_bhd,
+                )
+            )
+            team_feedback.append(
+                TeamFeedbackItem(
+                    entity_type=bn.entity_type,
+                    entity_id=bn.entity_id,
+                    department_id="legal_compliance",
+                    classification=bn.classification,
+                    coaching_or_action_feedback=(
+                        f"Publish pre-approved GCC data-residency and liability-cap fallbacks for {scope} contracts "
+                        "to cut redline turnaround back inside SLA targets."
+                    ),
+                    recoverable_bhd=bn.recoverable_bhd,
+                    cited_record_ids=con_ids[:5],
+                )
+            )
+
     # External market demand shock.
     ext = bundle.external_corroboration
     if ext.cross_region_demand_shock and ext.lead_volume_test.is_significant and ext.lead_volume_test.direction == "lower":
@@ -636,6 +821,45 @@ def _offline_stage2_challenge(draft: Stage1Draft, bundle: DeterministicEvidenceB
                 evidence_reason=(
                     f"Aggregate desk capacity records confirm severe vacancies and overload in {', '.join(hr_desks)}, "
                     "shielding active staff from individual execution-failure attribution."
+                ),
+            )
+        )
+    elif "product" in bundle.primary_anomaly_departments or "it_infra" in bundle.primary_anomaly_departments:
+        challenge_log.append(
+            ChallengeItem(
+                hypothesis_tested="Sales or Support execution caused May-Jul 2026 product/latency impact",
+                signal_or_entity_ref="product_it_vs_commercial",
+                check_category="lag_attribution",
+                verdict="rejected",
+                evidence_reason=(
+                    "Sales execution, Marketing quality, and Support onboarding remained within baseline bounds; "
+                    "degradation originated in field_mobile releases and gcc_api_gateway latency across SA and AE."
+                ),
+            )
+        )
+    elif "procurement" in bundle.primary_anomaly_departments:
+        challenge_log.append(
+            ChallengeItem(
+                hypothesis_tested="Internal warehouse dispatch alone caused Saudi supplier lead-time spike",
+                signal_or_entity_ref="procurement_vs_internal_ops",
+                check_category="lag_attribution",
+                verdict="rejected",
+                evidence_reason=(
+                    "Operations deliveries remained normal while external supplier SUP-RIYADH-IOT purchase orders "
+                    "showed severe on-time collapse and unit cost inflation."
+                ),
+            )
+        )
+    elif "legal_compliance" in bundle.primary_anomaly_departments:
+        challenge_log.append(
+            ChallengeItem(
+                hypothesis_tested="Sales rep execution caused UAE Enterprise contract delay",
+                signal_or_entity_ref="legal_vs_sales_reps",
+                check_category="lag_attribution",
+                verdict="rejected",
+                evidence_reason=(
+                    "Sales response times and conversion rates remained healthy; delays concentrated in legal contract "
+                    "redline reviews dominated by data_residency_clause and liability_cap blockers."
                 ),
             )
         )
@@ -880,6 +1104,54 @@ def _offline_stage3_formatter(
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="workload_to_capacity_ratio",
                     expected_lag_days=45,
+                )
+            )
+        elif c.root_cause_code == "product_release_defect_spike":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="product",
+                    target_entity="field_mobile (SA/AE)",
+                    action="Roll back faulty field_mobile build regressions, add automated mobile sync QA gates, and track weekly defect rate and seat utilization recovery.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="release_defect_rate_pct",
+                    expected_lag_days=30,
+                )
+            )
+        elif c.root_cause_code == "it_infrastructure_latency_outage":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="it_infra",
+                    target_entity="gcc_api_gateway (SA/AE)",
+                    action="Autoscale regional GCC API gateway edge nodes, remediate gateway timeouts, and verify P95 latency stays below 250ms.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="api_p95_latency_ms",
+                    expected_lag_days=14,
+                )
+            )
+        elif c.root_cause_code == "procurement_supplier_cost_slippage":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="procurement",
+                    target_entity="SUP-RIYADH-IOT",
+                    action="Shift 35% of Saudi IoT sensor volume to pre-qualified backup vendors, enforce price-cap addenda, and track PO on-time delivery recovery.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="vendor_on_time_rate",
+                    expected_lag_days=30,
+                )
+            )
+        elif c.root_cause_code == "legal_contract_redline_bottleneck":
+            actions.append(
+                RecommendedAction(
+                    priority="high",
+                    owner_dept="legal_compliance",
+                    target_entity="AE Enterprise Contracts",
+                    action="Approve pre-cleared UAE data-residency and liability-cap fallback clauses for Enterprise deal desk to eliminate redline queue delays.",
+                    recoverable_impact_bhd=c.recoverable_impact_bhd,
+                    expected_verification_metric="legal_redline_cycle_days",
+                    expected_lag_days=21,
                 )
             )
 

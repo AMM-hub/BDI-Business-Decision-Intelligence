@@ -29,7 +29,7 @@
               </span>
             </div>
             <p class="mt-1 text-xs text-slate-500">
-              Audit telemetry across all 17 operational scenario tables (+ 5 persistent governance tables including operating_budgets), event spines, and cohort maturity cutoffs.
+              Audit telemetry across all 21 operational scenario tables (+ 5 persistent governance tables = 26 tables), event spines, and cohort maturity cutoffs.
             </p>
           </div>
           <button
@@ -172,6 +172,13 @@ const SCHEMA_TABLES = [
   'competitors',
   'market_daily_metrics',
   'external_signals',
+  'finance_invoices',
+  'service_deliveries',
+  'team_capacity_monthly',
+  'product_releases',
+  'it_incidents',
+  'procurement_orders',
+  'legal_contracts',
 ]
 
 const buildFallbackHealth = (): DataHealthResponse => {

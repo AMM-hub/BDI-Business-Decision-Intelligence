@@ -263,10 +263,10 @@ def build_board_deck_pptx(
         _add_text(s3, 1.0, 1.85, 11.3, 0.45, "No Operational Fault Detected — Normal GCC Seasonality Confirmed", size=20, color=C_EMERALD, bold=True)
         _add_text(
             s3, 1.0, 2.45, 11.3, 0.9,
-            "All 6 active departments cleared YoY and seasonality-adjusted statistical thresholds. "
+            f"All {len(bundle.department_diagnostics)} active departments cleared YoY and seasonality-adjusted statistical thresholds. "
             f"Monthly Gross Revenue Retention averaged {bundle.mrr_bridge.analysis_avg_grr:.2%} vs. {bundle.mrr_bridge.baseline_avg_grr:.2%} baseline "
             "(zero alert fatigue triggered)." if bundle.mrr_bridge.analysis_avg_grr and bundle.mrr_bridge.baseline_avg_grr else
-            "All 6 active departments cleared YoY and seasonality-adjusted statistical thresholds.",
+            f"All {len(bundle.department_diagnostics)} active departments cleared YoY and seasonality-adjusted statistical thresholds.",
             size=12, color=C_SLATE_700,
         )
     else:
@@ -300,38 +300,39 @@ def build_board_deck_pptx(
             y += card_h + 0.2
 
     # ------------------------------------------------------------------
-    # SLIDE 4 — 6-Department Health Matrix & Causal Lag Chain
+    # SLIDE 4 — 10-Department Health Matrix & Causal Lag Chain
     # ------------------------------------------------------------------
     s4 = prs.slides.add_slide(blank)
-    _add_slide_header(s4, "Cross-Department Lineage", "6-Department Health Matrix & Active Causal Lag Chain", scenario_id, 4)
-
     dept_list = list(bundle.department_diagnostics.values())
-    for idx, diag in enumerate(dept_list[:6]):
-        col = idx % 3
-        row = idx // 3
-        x = 0.6 + col * 4.15
-        y = 1.25 + row * 1.92
+    _add_slide_header(s4, "Cross-Department Lineage", f"{len(dept_list)}-Department Health Matrix & Active Causal Lag Chain", scenario_id, 4)
+
+    for idx, diag in enumerate(dept_list[:10]):
+        col = idx % 5
+        row = idx // 5
+        x = 0.6 + col * 2.46
+        y = 1.25 + row * 1.88
         st = diag.health_status
         border = C_ROSE if st == "critical" else (C_AMBER if st == "warning" else C_EMERALD)
         badge_bg = C_ROSE_BG if st == "critical" else (C_AMBER_BG if st == "warning" else C_EMERALD_BG)
-        _add_rect(s4, x, y, 3.85, 1.65, C_WHITE, border, 1.2)
-        _add_text(s4, x + 0.2, y + 0.16, 2.6, 0.32, diag.display_name, size=12, color=C_SLATE_900, bold=True)
-        _add_rect(s4, x + 2.75, y + 0.15, 0.92, 0.28, badge_bg, border, 0.5)
-        _add_text(s4, x + 2.75, y + 0.18, 0.92, 0.22, st.upper(), size=8, color=border, bold=True, align=PP_ALIGN.CENTER)
+        _add_rect(s4, x, y, 2.30, 1.66, C_WHITE, border, 1.1)
+        _add_text(s4, x + 0.12, y + 0.14, 1.48, 0.42, diag.display_name, size=9, color=C_SLATE_900, bold=True)
+        _add_rect(s4, x + 1.56, y + 0.14, 0.62, 0.24, badge_bg, border, 0.5)
+        _add_text(s4, x + 1.56, y + 0.16, 0.62, 0.20, st.upper(), size=6, color=border, bold=True, align=PP_ALIGN.CENTER)
 
-        _add_text(s4, x + 0.2, y + 0.56, 3.45, 0.28, f"Bottlenecks: {len(diag.bottlenecks)}  ·  Exposure: {_fmt_bhd(diag.recoverable_impact_bhd)}", size=9, color=C_SLATE_700, bold=True)
-        summary_line = diag.bottlenecks[0].summary if diag.bottlenecks else "All governed department KPIs within control bands."
-        _add_text(s4, x + 0.2, y + 0.88, 3.45, 0.65, summary_line[:145] + ("…" if len(summary_line) > 145 else ""), size=8.5, color=C_SLATE_500)
+        _add_text(s4, x + 0.12, y + 0.62, 2.06, 0.28, f"Hits: {len(diag.bottlenecks)} · {_fmt_bhd(diag.recoverable_impact_bhd)}", size=7.5, color=C_SLATE_700, bold=True)
+        summary_line = diag.bottlenecks[0].summary if diag.bottlenecks else "KPIs within seasonal control bands."
+        _add_text(s4, x + 0.12, y + 0.92, 2.06, 0.64, summary_line[:95] + ("…" if len(summary_line) > 95 else ""), size=7, color=C_SLATE_500)
 
     # Active Causal Chain Strip
-    active_edges = [e for e in (bundle.active_causal_path.get("edges") or []) if e.get("active")]
+    all_edges = bundle.active_causal_path.get("edges") or []
+    active_edges = [e for e in all_edges if e.get("active")]
     _add_rect(s4, 0.6, 5.20, 12.13, 1.55, C_WHITE, C_SLATE_200)
     _add_text(s4, 0.85, 5.36, 11.6, 0.28, "ACTIVE CAUSAL PROPAGATION EDGES (metric_tree.yaml)", size=9, color=C_INDIGO, bold=True)
     if active_edges:
         edge_lines = "   |   ".join(f"{e['from']}  —[{e['lag_label']}]→  {e['to']}" for e in active_edges[:5])
         _add_text(s4, 0.85, 5.72, 11.6, 0.72, edge_lines, size=10.5, color=C_ROSE, bold=True)
     else:
-        _add_text(s4, 0.85, 5.78, 11.6, 0.45, "All 17 cross-department lag paths remained within normal seasonal bounds — zero fault propagation.", size=11, color=C_EMERALD, bold=True)
+        _add_text(s4, 0.85, 5.78, 11.6, 0.45, f"All {len(all_edges)} cross-department lag paths remained within normal seasonal bounds — zero fault propagation.", size=11, color=C_EMERALD, bold=True)
 
     # ------------------------------------------------------------------
     # SLIDE 5 — Adversarial Challenge Log & Fair Attribution

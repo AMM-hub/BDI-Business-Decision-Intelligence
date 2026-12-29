@@ -75,7 +75,15 @@ export const useBdiApi = () => {
 
   const selectedScenarioId = useState<string>('bdi-scenario', () => 'S1')
   const activeRole = useState<string>('bdi-role', () => 'CEO')
+  const displayCurrency = useState<'BHD' | 'SAR' | 'AED' | 'KWD' | 'USD'>('bdi-currency', () => 'BHD')
   const briefLang = useState<'en' | 'ar'>('bdi-lang', () => 'en')
+  const FX_RATES: Record<string, number> = {
+    BHD: 1.0,
+    SAR: 9.947,
+    AED: 9.7414,
+    KWD: 0.814,
+    USD: 2.6525,
+  }
   const scenarios = useState<ScenarioMeta[]>('bdi-scenarios', () => [])
   const departments = useState<DepartmentMeta[]>('bdi-departments', () => [])
   const lagEdges = useState<LagEdgeMeta[]>('bdi-lag-edges', () => [])
@@ -154,6 +162,7 @@ export const useBdiApi = () => {
   const fetchEvidence = (sid: string, table: string, ids: string[]) =>
     apiGet(`/api/scenarios/${sid}/evidence/${table}?ids=${encodeURIComponent(ids.join(','))}`)
   const fetchBenchmark = () => apiGet('/api/benchmark')
+  const fetchFxRates = () => apiGet('/api/fx-rates')
 
   // V2 Manager Command Center APIs
   const fetchRoles = () => apiGet('/api/roles')
@@ -295,6 +304,34 @@ export const useBdiApi = () => {
         'Draft a backfill hiring and cross-desk load-balancing plan',
       ]
     }
+    if (deptScope === 'product') {
+      return [
+        'Which product module and region drove release defects and MTTR spikes?',
+        'How sharply did active seat utilization drop on affected releases?',
+        'Draft a rollback and QA release-gating plan for Engineering',
+      ]
+    }
+    if (deptScope === 'it_infra') {
+      return [
+        'Which GCC infrastructure service hit P95 latency and SLA breaches?',
+        'Show direct contractual SLA credits exposure in BHD',
+        'Draft an edge autoscaling and latency remediation plan',
+      ]
+    }
+    if (deptScope === 'procurement') {
+      return [
+        'Which hardware supplier drove PO lead-time slippage and cost inflation?',
+        'Show vendor on-time compliance and excess unit procurement spend',
+        'Draft a dual-sourcing and price-lock vendor recovery plan',
+      ]
+    }
+    if (deptScope === 'legal_compliance') {
+      return [
+        'Which region/segment hit legal redline cycle and SLA breaches?',
+        'Which contract clauses block Enterprise approvals most often?',
+        'Draft a clause-fallback playbook to accelerate redline turnaround',
+      ]
+    }
     if (deptScope === 'support') {
       return [
         'How strongly do onboarding SLA breaches link to 90-day early churn?',
@@ -348,6 +385,21 @@ export const useBdiApi = () => {
         'Why were Team-KSA reps shielded from individual blame?',
         'Why was the UAE interest-rate headline rejected?',
       ],
+      S10: [
+        'Show field_mobile defect rate, MTTR, and seat utilization drops',
+        'Show gcc_api_gateway latency and contractual SLA credits',
+        'Why was the Bahrain SMB promo signal rejected?',
+      ],
+      S11: [
+        'Which supplier drove PO lead-time slippage and cost overrun?',
+        'Show vendor on-time delivery and unit cost variance',
+        'Why was the UAE SMB trial promo rejected?',
+      ],
+      S12: [
+        'Show AE Enterprise legal redline cycle days and SLA breaches',
+        'Which clauses dominate blocked Enterprise contracts?',
+        'Why was the Saudi SMB scheduling launch rejected?',
+      ],
     }
     return byScenario[sid] || byScenario.S1
   }
@@ -366,7 +418,10 @@ export const useBdiApi = () => {
 
   const formatBhd = (val: number | null | undefined, digits = 0) => {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return '—'
-    return `BHD ${Number(val).toLocaleString('en-US', {
+    const ccy = displayCurrency.value || 'BHD'
+    const rate = FX_RATES[ccy] ?? 1.0
+    const converted = Number(val) * rate
+    return `${ccy} ${converted.toLocaleString('en-US', {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     })}`
@@ -396,6 +451,10 @@ export const useBdiApi = () => {
       finance_ar_collection_stall: 'Finance — AR Collection & DSO Stall',
       operations_fulfillment_backlog: 'Operations — Fulfillment Backlog Delay',
       hr_team_capacity_deficit: 'HR Capacity — Regional Desk Deficit',
+      product_release_defect_spike: 'Product — Release Defect & Utilization Drop',
+      it_infrastructure_latency_outage: 'IT Infra — Gateway Latency & SLA Credits',
+      procurement_supplier_cost_slippage: 'Procurement — Supplier Slippage & Cost Inflation',
+      legal_contract_redline_bottleneck: 'Legal — Contract Redline SLA Bottleneck',
       normal_seasonality: 'Normal GCC Seasonality',
       other_unclassified: 'Unclassified Shift',
     }
@@ -406,6 +465,8 @@ export const useBdiApi = () => {
     apiBase,
     selectedScenarioId,
     activeRole,
+    displayCurrency,
+    FX_RATES,
     briefLang,
     scenarios,
     departments,
@@ -431,6 +492,7 @@ export const useBdiApi = () => {
     syncLiveSignals,
     fetchEvidence,
     fetchBenchmark,
+    fetchFxRates,
     fetchRoles,
     fetchActions,
     createAction,

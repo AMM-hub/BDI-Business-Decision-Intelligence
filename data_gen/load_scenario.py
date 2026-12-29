@@ -65,7 +65,7 @@ def main() -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="Load BDI scenario CSVs into PostgreSQL.")
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--all", action="store_true", help="Load BASELINE and S1-S9")
+    group.add_argument("--all", action="store_true", help="Load BASELINE and S1-S12")
     group.add_argument("--scenario", type=str, help="Load a single scenario_id")
     parser.add_argument("--replace", action="store_true", help="Delete existing rows for target scenario_id before loading")
     parser.add_argument("--data-dir", type=Path, default=GENERATED_ROOT, help="Generated data root")
@@ -92,6 +92,8 @@ def main() -> None:
                 f"Loaded {sid:8s} | leads={counts['leads']:5d} opps={counts['opportunities']:5d} "
                 f"subs={counts['subscriptions']:4d} inv={counts['finance_invoices']:5d} "
                 f"del={counts['service_deliveries']:4d} cap={counts['team_capacity_monthly']:3d} "
+                f"rel={counts['product_releases']:4d} it={counts['it_incidents']:4d} "
+                f"po={counts['procurement_orders']:4d} lgl={counts['legal_contracts']:5d} "
                 f"ledger={counts['mrr_ledger']:5d} signals={counts['external_signals']:2d}"
             )
 

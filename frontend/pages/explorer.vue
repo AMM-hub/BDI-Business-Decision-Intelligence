@@ -747,6 +747,205 @@
         </section>
       </template>
 
+      <!-- Product & Engineering Pack -->
+      <template v-else-if="activeTab === 'product'">
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Release Defect Rate % vs. Active Seat Utilization %</h2>
+            <EChartBox :option="productTrendOption" :height="300" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Defect Root-Cause Breakdown</h2>
+            <EChartBox :option="productCauseOption" :height="300" />
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Module × Region Release Quality Matrix</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Module</th>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2 text-right">Releases</th>
+                  <th class="px-3 py-2 text-right">Defect %</th>
+                  <th class="px-3 py-2 text-right">Seat Util %</th>
+                  <th class="px-3 py-2 text-right">Adoption %</th>
+                  <th class="px-3 py-2 text-right">Bug MTTR</th>
+                  <th class="px-3 py-2 text-right">Major Defect %</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="m in deptData.explorer.modules"
+                  :key="`${m.module_name}-${m.region}`"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id === `${m.module_name}::${m.region}`) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-3 py-2 font-mono font-semibold text-slate-900">{{ m.module_name }}</td>
+                  <td class="px-3 py-2 font-mono">{{ m.region }}</td>
+                  <td class="px-3 py-2 text-right">{{ m.releases }}</td>
+                  <td class="px-3 py-2 text-right font-semibold" :class="m.defect_rate_pct >= 10 ? 'text-rose-700' : ''">{{ formatNum(m.defect_rate_pct, 1) }}%</td>
+                  <td class="px-3 py-2 text-right">{{ formatNum(m.active_seat_utilization_pct, 1) }}%</td>
+                  <td class="px-3 py-2 text-right">{{ formatNum(m.feature_adoption_pct, 1) }}%</td>
+                  <td class="px-3 py-2 text-right">{{ formatNum(m.bug_mttr_hours, 1) }}h</td>
+                  <td class="px-3 py-2 text-right">{{ formatPct(m.major_defect_rate) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- IT & Infrastructure Pack -->
+      <template v-else-if="activeTab === 'it_infra'">
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">API P95 Latency (ms) vs. SLA Breach Rate %</h2>
+            <EChartBox :option="itTrendOption" :height="300" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Infrastructure Incident Type Breakdown</h2>
+            <EChartBox :option="itTypeOption" :height="300" />
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Service × Region Latency &amp; SLA Credits</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Service</th>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2 text-right">Events</th>
+                  <th class="px-3 py-2 text-right">Avg P95 (ms)</th>
+                  <th class="px-3 py-2 text-right">Downtime (min)</th>
+                  <th class="px-3 py-2 text-right">SLA Breach</th>
+                  <th class="px-3 py-2 text-right">SLA Credits</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="s in deptData.explorer.services"
+                  :key="`${s.service_name}-${s.region}`"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id === `${s.service_name}::${s.region}`) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-3 py-2 font-mono font-semibold text-slate-900">{{ s.service_name }}</td>
+                  <td class="px-3 py-2 font-mono">{{ s.region }}</td>
+                  <td class="px-3 py-2 text-right">{{ s.incident_count }}</td>
+                  <td class="px-3 py-2 text-right font-semibold" :class="s.avg_p95_latency_ms >= 350 ? 'text-rose-700' : ''">{{ formatNum(s.avg_p95_latency_ms, 0) }} ms</td>
+                  <td class="px-3 py-2 text-right">{{ formatNum(s.avg_downtime_minutes, 1) }}m</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatPct(s.sla_breach_rate) }}</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatBhd(s.sla_credit_bhd) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- Procurement & Vendor Management Pack -->
+      <template v-else-if="activeTab === 'procurement'">
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Vendor Lead Time (Days) vs. Cost Variance %</h2>
+            <EChartBox :option="procTrendOption" :height="300" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Supplier Delay Cause Breakdown</h2>
+            <EChartBox :option="procDelayOption" :height="300" />
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Hardware Supplier SLA &amp; Cost Overrun Matrix</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Supplier</th>
+                  <th class="px-3 py-2">Category</th>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2 text-right">POs</th>
+                  <th class="px-3 py-2 text-right">Avg / Promised</th>
+                  <th class="px-3 py-2 text-right">On-Time %</th>
+                  <th class="px-3 py-2 text-right">Cost Var %</th>
+                  <th class="px-3 py-2 text-right">Overrun</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="s in deptData.explorer.suppliers"
+                  :key="s.supplier_id"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id === s.supplier_id) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-3 py-2">
+                    <div class="font-mono font-semibold text-slate-900">{{ s.supplier_id }}</div>
+                    <div class="text-[10px] text-slate-500">{{ s.supplier_name }}</div>
+                  </td>
+                  <td class="px-3 py-2 text-slate-600">{{ s.item_category }}</td>
+                  <td class="px-3 py-2 font-mono">{{ s.region }}</td>
+                  <td class="px-3 py-2 text-right">{{ s.po_count }}</td>
+                  <td class="px-3 py-2 text-right">{{ formatNum(s.avg_lead_days, 1) }}d / {{ formatNum(s.promised_lead_days, 1) }}d</td>
+                  <td class="px-3 py-2 text-right font-semibold" :class="s.on_time_rate < 0.78 ? 'text-rose-700' : ''">{{ formatPct(s.on_time_rate) }}</td>
+                  <td class="px-3 py-2 text-right font-semibold" :class="s.unit_cost_variance_pct >= 10 ? 'text-rose-700' : ''">{{ s.unit_cost_variance_pct >= 0 ? '+' : '' }}{{ formatNum(s.unit_cost_variance_pct, 1) }}%</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatBhd(s.cost_overrun_bhd) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
+      <!-- Legal, Risk & Compliance Pack -->
+      <template v-else-if="activeTab === 'legal_compliance'">
+        <section class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Median Redline Days vs. Legal SLA Breach %</h2>
+            <EChartBox :option="legalTrendOption" :height="300" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-sm font-semibold text-slate-900">Contract Clause Blocker Breakdown</h2>
+            <EChartBox :option="legalBlockerOption" :height="300" />
+          </div>
+        </section>
+
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Region × Segment Contract Review &amp; Blocked ACV</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Region</th>
+                  <th class="px-3 py-2">Segment</th>
+                  <th class="px-3 py-2 text-right">Contracts</th>
+                  <th class="px-3 py-2 text-right">Med Redline / SLA</th>
+                  <th class="px-3 py-2 text-right">SLA Breach %</th>
+                  <th class="px-3 py-2 text-right">Exception %</th>
+                  <th class="px-3 py-2 text-right">Breached ACV</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr
+                  v-for="c in deptData.explorer.cohorts"
+                  :key="`${c.region}-${c.segment}`"
+                  :class="deptData.diagnostics.bottlenecks?.some((b: any) => b.entity_id === `${c.region}::${c.segment}`) ? 'bg-rose-50/60' : 'hover:bg-slate-50/70'"
+                >
+                  <td class="px-3 py-2 font-mono font-semibold text-slate-900">{{ c.region }}</td>
+                  <td class="px-3 py-2 text-slate-700">{{ c.segment }}</td>
+                  <td class="px-3 py-2 text-right">{{ c.contract_count }}</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatNum(c.med_redline_days, 1) }}d / {{ formatNum(c.sla_target_days, 1) }}d</td>
+                  <td class="px-3 py-2 text-right font-semibold" :class="c.sla_breach_rate >= 0.30 ? 'text-rose-700' : ''">{{ formatPct(c.sla_breach_rate) }}</td>
+                  <td class="px-3 py-2 text-right">{{ formatPct(c.compliance_exception_rate) }}</td>
+                  <td class="px-3 py-2 text-right font-semibold">{{ formatBhd(c.breached_acv_bhd) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
       <!-- Generic Fallback for Future Pluggable Departments -->
       <template v-else>
         <section class="rounded-xl border border-slate-200 bg-white p-5">
@@ -853,7 +1052,7 @@ const handleSyncLiveSignals = async () => {
       syncFeedback.value = {
         tone: 'info',
         title: 'Benchmark Replay Isolation Active (ENABLE_LIVE_SIGNALS=false)',
-        message: 'Live RSS/GDELT ingestion is intentionally disabled during structured benchmark replay to keep S1–S6 external signal corroboration deterministic. Set ENABLE_LIVE_SIGNALS=true on the FastAPI server to ingest live GCC feeds.',
+        message: 'Live RSS/GDELT ingestion is intentionally disabled during structured benchmark replay to keep S1–S12 external signal corroboration deterministic. Set ENABLE_LIVE_SIGNALS=true on the FastAPI server to ingest live GCC feeds.',
       }
     } else {
       syncFeedback.value = {
@@ -1203,6 +1402,122 @@ const marketChartOption = computed(() => {
       { name: 'Demand (Baseline)', type: 'bar', data: checks.map((c: any) => c.demand_test.baseline_value), itemStyle: { color: '#94a3b8', borderRadius: [3, 3, 0, 0] } },
       { name: 'Search (Current)', type: 'bar', data: checks.map((c: any) => c.search_test.current_value), itemStyle: { color: '#e11d48', borderRadius: [3, 3, 0, 0] } },
     ],
+  }
+})
+
+const productTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'Defect %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'Seat Util %', min: 30, max: 100, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Release Defect %', type: 'bar', data: rows.map((r: any) => r.avg_defect_pct), itemStyle: { color: '#e11d48', borderRadius: [2, 2, 0, 0] } },
+      { name: 'Seat Utilization %', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map((r: any) => r.avg_seat_util_pct), lineStyle: { color: '#0f172a', width: 2 }, itemStyle: { color: '#0f172a' } },
+    ],
+  }
+})
+
+const productCauseOption = computed(() => {
+  const rows = deptData.value?.explorer?.defect_cause_breakdown || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.defect_cause), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    yAxis: { type: 'value', name: 'Releases', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [{ name: 'Releases', type: 'bar', data: rows.map((r: any) => r.release_count), itemStyle: { color: '#4f46e5', borderRadius: [3, 3, 0, 0] } }],
+  }
+})
+
+const itTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'P95 ms', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'SLA Breach %', min: 0, max: 100, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'API P95 Latency (ms)', type: 'bar', data: rows.map((r: any) => r.avg_p95_ms), itemStyle: { color: '#0f172a', borderRadius: [2, 2, 0, 0] } },
+      { name: 'SLA Breach %', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map((r: any) => Number((r.sla_breach_rate * 100).toFixed(1))), lineStyle: { color: '#e11d48', width: 2 }, itemStyle: { color: '#e11d48' } },
+    ],
+  }
+})
+
+const itTypeOption = computed(() => {
+  const rows = deptData.value?.explorer?.incident_type_breakdown || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.incident_type), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    yAxis: { type: 'value', name: 'Incidents', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [{ name: 'Incidents', type: 'bar', data: rows.map((r: any) => r.incident_count), itemStyle: { color: '#0f172a', borderRadius: [3, 3, 0, 0] } }],
+  }
+})
+
+const procTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'Lead Days', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'Cost Var %', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Avg Lead Days', type: 'bar', data: rows.map((r: any) => r.avg_lead_days), itemStyle: { color: '#4f46e5', borderRadius: [2, 2, 0, 0] } },
+      { name: 'Unit Cost Var %', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map((r: any) => r.cost_var_pct), lineStyle: { color: '#e11d48', width: 2 }, itemStyle: { color: '#e11d48' } },
+    ],
+  }
+})
+
+const procDelayOption = computed(() => {
+  const rows = deptData.value?.explorer?.delay_cause_breakdown || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.delay_cause), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    yAxis: { type: 'value', name: 'POs', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [{ name: 'Delayed POs', type: 'bar', data: rows.map((r: any) => r.po_count), itemStyle: { color: '#e11d48', borderRadius: [3, 3, 0, 0] } }],
+  }
+})
+
+const legalTrendOption = computed(() => {
+  const rows = deptData.value?.explorer?.monthly_trend || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    legend: { top: 0, textStyle: { fontSize: 11, color: '#475569' } },
+    grid: { left: 20, right: 32, top: 42, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: [
+      { type: 'value', name: 'Med Days', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+      { type: 'value', name: 'SLA Breach %', min: 0, max: 100, nameTextStyle: { color: '#64748b', fontSize: 10, align: 'right' }, axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { show: false } },
+    ],
+    series: [
+      { name: 'Median Redline Days', type: 'bar', data: rows.map((r: any) => r.med_redline_days), itemStyle: { color: '#0f172a', borderRadius: [2, 2, 0, 0] } },
+      { name: 'SLA Breach %', type: 'line', yAxisIndex: 1, smooth: true, data: rows.map((r: any) => Number((r.sla_breach_rate * 100).toFixed(1))), lineStyle: { color: '#e11d48', width: 2 }, itemStyle: { color: '#e11d48' } },
+    ],
+  }
+})
+
+const legalBlockerOption = computed(() => {
+  const rows = deptData.value?.explorer?.blocker_type_breakdown || []
+  return {
+    tooltip: { ...darkTooltip, trigger: 'axis' },
+    grid: { left: 20, right: 20, top: 24, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.blocker_type), axisLabel: { color: '#475569', fontSize: 10, rotate: 18 } },
+    yAxis: { type: 'value', name: 'Contracts', nameTextStyle: { color: '#64748b', fontSize: 10, align: 'left' }, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [{ name: 'Blocked Contracts', type: 'bar', data: rows.map((r: any) => r.contract_count), itemStyle: { color: '#d97706', borderRadius: [3, 3, 0, 0] } }],
   }
 })
 
