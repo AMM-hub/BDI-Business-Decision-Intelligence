@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T16:27:45.825947+00:00",
+  "generated_at": "2026-12-29T18:12:17.465134+00:00",
   "provider_used": "offline_deterministic",
   "model_used": "bdi-deterministic-3stage-v1",
   "is_live_llm": false,

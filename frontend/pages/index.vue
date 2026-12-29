@@ -72,6 +72,14 @@
             </button>
             <button
               type="button"
+              :disabled="exportingPptx"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/50 bg-indigo-950/80 px-3 py-2 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-900 disabled:opacity-60"
+              @click="handleExportPptx"
+            >
+              <span>{{ exportedPptx ? 'Deck Saved ✓' : (exportingPptx ? 'Building .pptx…' : 'Board Deck (.pptx)') }}</span>
+            </button>
+            <button
+              type="button"
               :disabled="exportingMd"
               class="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:bg-slate-700 disabled:opacity-60"
               @click="handleExportMarkdown"
@@ -248,6 +256,50 @@
           </p>
           <p class="mt-1.5 text-xs text-slate-500">
             {{ brief.anomaly_confirmed ? 'Quantified across confirmed bottlenecks' : 'Zero actionable shortfall' }}
+          </p>
+        </div>
+      </section>
+
+      <!-- V3 Board Plan & 90-Day Lag Risk Strip -->
+      <section v-if="planning" class="grid gap-4 md:grid-cols-3">
+        <div class="bdi-card flex items-center justify-between gap-3 p-4">
+          <div>
+            <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Net MRR vs. Board Plan</p>
+            <p
+              class="mt-1 font-mono text-xl font-bold tabular-nums"
+              :class="planning.budget_vs_actuals.total_net_mrr_variance_bhd < 0 ? 'text-rose-700' : 'text-emerald-700'"
+            >
+              {{ planning.budget_vs_actuals.total_net_mrr_variance_bhd >= 0 ? '+' : '' }}{{ formatBhd(planning.budget_vs_actuals.total_net_mrr_variance_bhd) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-500">
+              Status: <strong class="uppercase">{{ planning.budget_vs_actuals.board_budget_status.replace('_', ' ') }}</strong>
+            </p>
+          </div>
+          <NuxtLink to="/command?tab=planning" class="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50">
+            Open Plan →
+          </NuxtLink>
+        </div>
+
+        <div class="bdi-card p-4">
+          <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">90-Day No-Action MRR at Risk</p>
+          <p
+            class="mt-1 font-mono text-xl font-bold tabular-nums"
+            :class="planning.risk_forecast_90d.cumulative_90d_mrr_at_risk_bhd > 0 ? 'text-rose-700' : 'text-emerald-700'"
+          >
+            {{ formatBhd(planning.risk_forecast_90d.cumulative_90d_mrr_at_risk_bhd) }}
+          </p>
+          <p class="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+            Gross Profit Risk (0.78 GM): <strong>{{ formatBhd(planning.risk_forecast_90d.cumulative_90d_gp_at_risk_bhd) }}</strong>
+          </p>
+        </div>
+
+        <div class="bdi-card p-4">
+          <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Remediation Value Protected (90d)</p>
+          <p class="mt-1 font-mono text-xl font-bold text-indigo-700 tabular-nums">
+            {{ formatBhd(planning.risk_forecast_90d.remediation_value_saved_90d_bhd) }}
+          </p>
+          <p class="mt-0.5 text-[11px] text-slate-500">
+            Staged lag recovery: 25% (30d) → 65% (60d) → 85% (90d)
           </p>
         </div>
       </section>
@@ -505,7 +557,9 @@ const {
   lagEdges,
   fetchOverview,
   fetchInvestigation,
+  fetchScenarioPlanning,
   fetchBriefMarkdown,
+  downloadBoardDeckPptx,
   runAudit,
   createAction,
   openCaseAi,
@@ -518,10 +572,13 @@ const {
 
 const overview = ref<any>(null)
 const brief = ref<any>(null)
+const planning = ref<any>(null)
 const loading = ref(true)
 const rerunning = ref(false)
 const exportingMd = ref(false)
 const exportedMd = ref(false)
+const exportingPptx = ref(false)
+const exportedPptx = ref(false)
 const errorMsg = ref('')
 const controlsExpanded = ref(false)
 
@@ -553,12 +610,14 @@ const loadData = async () => {
   trackedActionIdx.value = {}
   trackFeedback.value = ''
   try {
-    const [ov, br] = await Promise.all([
+    const [ov, br, pl] = await Promise.all([
       fetchOverview(selectedScenarioId.value),
       fetchInvestigation(selectedScenarioId.value),
+      fetchScenarioPlanning(selectedScenarioId.value).catch(() => null),
     ])
     overview.value = ov
     brief.value = br
+    planning.value = pl
     selectedEntryMode.value = br?.entry_mode || 'outcome_first'
     const [aS, aE] = String(br?.analysis_window || '').split(' to ')
     const [bS, bE] = String(br?.baseline_window || '').split(' to ')
@@ -721,6 +780,22 @@ const triggerDownload = (filename: string, content: string) => {
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+}
+
+const handleExportPptx = async () => {
+  exportingPptx.value = true
+  exportedPptx.value = false
+  try {
+    await downloadBoardDeckPptx(selectedScenarioId.value)
+    exportedPptx.value = true
+    setTimeout(() => {
+      exportedPptx.value = false
+    }, 2400)
+  } catch (e: any) {
+    errorMsg.value = e?.message || 'Unable to generate .pptx board deck.'
+  } finally {
+    exportingPptx.value = false
+  }
 }
 
 const handleExportMarkdown = async () => {

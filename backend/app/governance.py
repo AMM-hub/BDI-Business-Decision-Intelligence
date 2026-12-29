@@ -16,6 +16,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "label": "Chief Executive Officer",
         "scope_depts": ["*"],
         "can_edit_alert_rules": True,
+        "can_edit_budgets": True,
         "can_upload_csv": True,
         "can_manage_all_actions": True,
         "can_verify_actions": True,
@@ -25,6 +26,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "label": "Chief Financial Officer",
         "scope_depts": ["finance", "finance_outcomes", "marketing", "sales", "support", "operations"],
         "can_edit_alert_rules": True,
+        "can_edit_budgets": True,
         "can_upload_csv": True,
         "can_manage_all_actions": True,
         "can_verify_actions": True,
@@ -34,6 +36,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "label": "VP Sales & Revenue",
         "scope_depts": ["sales", "marketing"],
         "can_edit_alert_rules": False,
+        "can_edit_budgets": False,
         "can_upload_csv": True,
         "can_manage_all_actions": False,
         "can_verify_actions": True,
@@ -43,6 +46,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "label": "VP Marketing & Demand",
         "scope_depts": ["marketing"],
         "can_edit_alert_rules": False,
+        "can_edit_budgets": False,
         "can_upload_csv": True,
         "can_manage_all_actions": False,
         "can_verify_actions": True,
@@ -52,6 +56,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "label": "VP Operations & Support",
         "scope_depts": ["operations", "support"],
         "can_edit_alert_rules": False,
+        "can_edit_budgets": False,
         "can_upload_csv": True,
         "can_manage_all_actions": False,
         "can_verify_actions": True,
@@ -61,6 +66,7 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
         "label": "CHRO / People Operations",
         "scope_depts": ["hr_capacity"],
         "can_edit_alert_rules": False,
+        "can_edit_budgets": False,
         "can_upload_csv": True,
         "can_manage_all_actions": False,
         "can_verify_actions": True,
@@ -91,6 +97,12 @@ def require_role_permission(
             raise HTTPException(
                 status_code=403,
                 detail=f"Role '{norm}' cannot modify alert threshold governance rules (requires CEO or CFO).",
+            )
+    elif action == "edit_budgets":
+        if not meta["can_edit_budgets"]:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Role '{norm}' cannot modify Board operating budget targets (requires CEO or CFO).",
             )
     elif action == "manage_action":
         if not meta["can_manage_all_actions"]:
@@ -242,3 +254,67 @@ def ensure_default_governance_seeds(conn: psycopg.Connection) -> None:
             resource_ref="governance_defaults",
             details={"alert_rules_seeded": 6, "action_items_seeded": 6},
         )
+
+    bud_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM operating_budgets")
+    if not bud_cnt or int(bud_cnt["cnt"]) == 0:
+        # Derive 24 monthly Board AOP target rows directly from BASELINE operational actuals.
+        mrr_rows = fetch_all(
+            conn,
+            """
+            SELECT
+                ledger_month,
+                COALESCE(SUM(CASE WHEN movement_type = 'opening_seed' THEN amount_bhd ELSE 0 END), 0) AS opening_seed,
+                COALESCE(SUM(CASE WHEN movement_type = 'new_business' THEN amount_bhd ELSE 0 END), 0) AS new_business,
+                COALESCE(SUM(CASE WHEN movement_type = 'churn' THEN ABS(amount_bhd) ELSE 0 END), 0) AS churn
+            FROM mrr_ledger
+            WHERE scenario_id = 'BASELINE'
+            GROUP BY ledger_month
+            ORDER BY ledger_month
+            """,
+        )
+        if mrr_rows:
+            spend_rows = fetch_all(
+                conn,
+                """
+                SELECT
+                    DATE_TRUNC('month', metric_date)::date AS mo,
+                    COALESCE(SUM(spend_bhd), 0) AS spend_bhd
+                FROM campaign_daily_metrics
+                WHERE scenario_id = 'BASELINE'
+                GROUP BY mo
+                ORDER BY mo
+                """,
+            )
+            spend_map = {r["mo"]: float(r["spend_bhd"]) for r in spend_rows}
+
+            running_ending = 0.0
+            with conn.cursor() as cur:
+                for mr in mrr_rows:
+                    mo = mr["ledger_month"]
+                    opening_seed = float(mr["opening_seed"])
+                    tgt_new = round(float(mr["new_business"]) * 1.02, 2)
+                    tgt_churn = round(float(mr["churn"]) * 0.98, 2)
+                    running_ending = round(running_ending + opening_seed + tgt_new - tgt_churn, 2)
+                    tgt_spend = round(spend_map.get(mo, 0.0), 2)
+                    cur.execute(
+                        """
+                        INSERT INTO operating_budgets (
+                            budget_month, target_new_business_mrr_bhd, target_churn_mrr_bhd,
+                            target_ending_mrr_bhd, target_marketing_spend_bhd,
+                            target_gross_margin_pct, target_dso_days,
+                            target_on_time_delivery_pct, target_vacancy_rate_pct,
+                            updated_by_role
+                        )
+                        VALUES (%s, %s, %s, %s, %s, 78.00, 28.00, 91.50, 6.00, 'CFO')
+                        ON CONFLICT (budget_month) DO NOTHING
+                        """,
+                        (mo, tgt_new, tgt_churn, running_ending, tgt_spend),
+                    )
+            log_audit_event(
+                conn,
+                actor_role="CFO",
+                action_type="system_seed",
+                scenario_id="BASELINE",
+                resource_ref="operating_budgets",
+                details={"months_seeded": len(mrr_rows)},
+            )

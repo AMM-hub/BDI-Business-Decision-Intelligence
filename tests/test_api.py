@@ -206,7 +206,7 @@ def test_data_health_endpoint_all_scenarios(client: TestClient) -> None:
         assert data["currency"] == "BHD"
         assert set(data["table_counts"].keys()) == expected_tables
         assert len(data["table_counts"]) == 17
-        assert set(data["governance_counts"].keys()) == {"action_items", "alert_rules", "alert_events", "audit_log"}
+        assert set(data["governance_counts"].keys()) == {"action_items", "alert_rules", "alert_events", "audit_log", "operating_budgets"}
         assert all(v > 0 for v in data["table_counts"].values())
         assert "ground_truth" not in data["table_counts"]
         assert isinstance(data["mrr_ledger_variance_bhd"], float)
@@ -387,3 +387,73 @@ def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: Test
     assert s9_ai.status_code == 200
     assert s9_ai.json()["verified_postgres"] is True
     assert any(r["table"] == "team_capacity_monthly" for r in s9_ai.json()["cited_records"])
+
+
+def test_v3_planning_budget_forecast_rbac_and_pptx_board_deck(client: TestClient) -> None:
+    import io
+    from pptx import Presentation
+
+    # 1. Operating budgets seeded (24 months).
+    buds = client.get("/api/planning/budgets")
+    assert buds.status_code == 200
+    rows = buds.json()["budgets"]
+    assert len(rows) == 24
+    mar_2026 = next(r for r in rows if r["budget_month"] == "2026-03-01")
+    orig_target = mar_2026["target_new_business_mrr_bhd"]
+
+    # 2. RBAC: VP_SALES blocked (403); CFO permitted (200), then restored.
+    assert client.patch(
+        "/api/planning/budgets/2026-03-01",
+        headers={"X-BDI-Role": "VP_SALES"},
+        json={"target_new_business_mrr_bhd": orig_target + 5000.0},
+    ).status_code == 403
+
+    updated = client.patch(
+        "/api/planning/budgets/2026-03-01",
+        headers={"X-BDI-Role": "CFO"},
+        json={"target_new_business_mrr_bhd": orig_target + 5000.0},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["budget"]["target_new_business_mrr_bhd"] == pytest.approx(orig_target + 5000.0, abs=0.01)
+
+    restored = client.patch(
+        "/api/planning/budgets/2026-03-01",
+        headers={"X-BDI-Role": "CFO"},
+        json={"target_new_business_mrr_bhd": orig_target},
+    )
+    assert restored.status_code == 200
+
+    # 3. Budget vs Actuals + 90-day risk forecast: S7 positive risk vs S6 clean zero risk.
+    s7 = client.get("/api/scenarios/S7/planning")
+    assert s7.status_code == 200
+    s7_body = s7.json()
+    assert len(s7_body["budget_vs_actuals"]["window_scorecard"]) == 8
+    assert s7_body["risk_forecast_90d"]["cumulative_90d_mrr_at_risk_bhd"] > 0
+    assert len(s7_body["risk_forecast_90d"]["horizons"]) == 3
+
+    s6 = client.get("/api/scenarios/S6/planning")
+    assert s6.status_code == 200
+    s6_fc = s6.json()["risk_forecast_90d"]
+    assert s6_fc["anomaly_detected"] is False
+    assert s6_fc["cumulative_90d_mrr_at_risk_bhd"] == 0.0
+    assert s6_fc["cumulative_90d_gp_at_risk_bhd"] == 0.0
+
+    # 4. Native 6-slide OOXML .pptx Board Deck export check.
+    for sid, expected_token in (("S1", "REP-03"), ("S6", "NORMAL SEASONALITY")):
+        resp = client.get(f"/api/scenarios/{sid}/board-deck.pptx", headers={"X-BDI-Role": "CEO"})
+        assert resp.status_code == 200
+        assert "presentationml.presentation" in resp.headers["content-type"]
+        prs = Presentation(io.BytesIO(resp.content))
+        assert len(prs.slides) == 6
+        all_text = "\n".join(
+            shape.text for slide in prs.slides for shape in slide.shapes if shape.has_text_frame
+        ) + "\n".join(
+            cell.text
+            for slide in prs.slides
+            for shape in slide.shapes
+            if shape.has_table
+            for row in shape.table.rows
+            for cell in row.cells
+        )
+        assert expected_token in all_text
+        assert "ground_truth" not in all_text.lower()

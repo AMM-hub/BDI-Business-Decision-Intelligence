@@ -26,7 +26,7 @@ BDI operates on **PostgreSQL 16** with `TZ=Asia/Bahrain` and monetary values den
 | `service_deliveries` | `(scenario_id, delivery_id)` | Hardware, deployment, integration, and activation deliveries with SLA compliance and delay reasons |
 | `team_capacity_monthly` | `(scenario_id, capacity_id)` | Strictly aggregate regional desk/team headcount, vacancies, ramp time, and utilization (no individual employee rows) |
 
-## Persistent Executive Governance Tables (4)
+## Persistent Executive Governance Tables (5)
 
 These tables do **not** reference `scenarios` via foreign key and survive scenario CSV reloads:
 
@@ -35,7 +35,8 @@ These tables do **not** reference `scenarios` via foreign key and survive scenar
 | `action_items` | `action_id` | Closed-loop action tracking with post-incident `T+60d` SQL KPI verification |
 | `alert_rules` | `rule_id` | Role-governed proactive alert thresholds and channel routing (`teams`, `slack`, `email`) |
 | `alert_events` | `event_id` | Seasonality-guarded triggered alert records with formatted channel payloads |
-| `audit_log` | `audit_id` (`BIGSERIAL`) | Immutable governance audit trail of RBAC mutations, simulations, scans, and CSV uploads |
+| `audit_log` | `audit_id` (`BIGSERIAL`) | Immutable governance audit trail of RBAC mutations, simulations, scans, budget updates, exports, and CSV uploads |
+| `operating_budgets` | `budget_month` (`DATE`) | 24-month Board AOP targets (New MRR, Churn MRR, Ending MRR, Spend, Gross Margin %, DSO, On-Time Delivery %, Vacancy %) governed by `CEO` / `CFO` RBAC |
 
 ## Key Contracts
 

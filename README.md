@@ -12,7 +12,7 @@
 ```mermaid
 flowchart TD
     subgraph Data ["Data & Signal Layer (PostgreSQL 16)"]
-        GEN["Seeded Scenario Generator (seed=42, BHD)"] --> PG[("PostgreSQL 16 (21 Tables: 17 Scenario + 4 Governance)")]
+        GEN["Seeded Scenario Generator (seed=42, BHD)"] --> PG[("PostgreSQL 16 (22 Tables: 17 Scenario + 5 Governance)")]
         UPLOAD["Self-Service CSV Upload (LIVE_* Workspaces)"] --> PG
         LIVE["Optional Live RSS / GDELT Connector (Flagged Off for Eval)"] -.-> PG
     end
@@ -64,10 +64,10 @@ flowchart TD
 - **Active Department Packs (6):** `Marketing Campaigns & Media`, `Sales Funnel & Execution`, `Support & Onboarding Health`, `Finance, Margin & AR`, `Operations & Fulfillment`, and `HR & Workforce Capacity` (strictly aggregate regional desk/team level — zero individual employee surveillance) registered dynamically via `DepartmentRegistry` (`backend/app/analytics/departments/`).
 - **Extensible Blueprints:** Declarative configurations under `config/industry_packs/` (`b2b_saas.yaml` active; `banking.yaml`, `telecom.yaml`, and `manufacturing.yaml` blueprints) and [docs/ADDING_A_DEPARTMENT.md](docs/ADDING_A_DEPARTMENT.md) document how additional departments (Product, IT Infrastructure, Procurement) and sectors attach cleanly without modifying core code.
 
-## Database Overview (21 PostgreSQL Tables)
+## Database Overview (22 PostgreSQL Tables)
 
 - **17 Scenario-Isolated Operational Tables** (composite `(scenario_id, entity_id)` keys with FK indexes): `scenarios`, `competitors`, `accounts`, `campaigns`, `leads`, `lead_stage_events`, `opportunities`, `opportunity_stage_events`, `subscriptions`, `support_tickets`, `campaign_daily_metrics`, `market_daily_metrics`, `mrr_ledger`, `external_signals`, `finance_invoices`, `service_deliveries`, `team_capacity_monthly`.
-- **4 Persistent Executive Governance Tables** (preserved across scenario reloads): `action_items`, `alert_rules`, `alert_events`, `audit_log`.
+- **5 Persistent Executive Governance Tables** (preserved across scenario reloads): `action_items`, `alert_rules`, `alert_events`, `audit_log`, `operating_budgets`.
 
 ## Quickstart
 
@@ -138,10 +138,11 @@ docker compose --profile full exec backend python -m eval.run_benchmark --modes 
 - **Executive Brief (`/`)**
   - Bilingual **English / Arabic (`العربية`, RTL)** executive summary toggle, role switcher (`CEO`, `CFO`, `VP_SALES`, `VP_MARKETING`, `VP_OPS_SUPPORT`, `CHRO`), verdict banner (`S6` displays explicit *Normal Seasonality — No Action Required* guard), 24-month MRR waterfall, and **6-Department Causal Metric-Tree & Lag Propagation Graph**.
   - Evidence-tiered findings clicking directly into the live PostgreSQL **Evidence Drawer** (search/filter, CSV copy, allowlisted SQL provenance).
-  - Custom date-range & entry-mode audit controls (`POST /api/scenarios/{id}/investigate` + `GET /api/scenarios/{id}/overview`), **1-click Track Action** persistence to PostgreSQL, **Export Brief (`.md`)**, Print/PDF view, and **Data Health Modal** (17 operational + 4 governance tables).
+  - Custom date-range & entry-mode audit controls (`POST /api/scenarios/{id}/investigate` + `GET /api/scenarios/{id}/overview`), **Board Plan & 90-Day Lag Risk Strip**, **1-click Track Action** persistence to PostgreSQL, **Board Deck (`.pptx`)** 6-slide export (`GET /api/scenarios/{id}/board-deck.pptx`), **Export Brief (`.md`)**, Print/PDF view, and **Data Health Modal** (17 operational + 5 governance tables).
 - **Department & Cohort Explorer (`/explorer`)**
   - Metadata-driven tabs for all **6 active departments** (`Marketing`, `Sales`, `Support & Onboarding`, `Finance, Margin & AR`, `Operations & Fulfillment`, `HR & Workforce Capacity`) plus **Competitors & External Signals**.
 - **Manager Command Center (`/command`)**
+  - **Budget & 90d Forecast (`?tab=planning`):** 8-KPI Budget vs. Actuals scorecard, 24-month New MRR vs. Board Plan chart, deterministic `T+30d/T+60d/T+90d` No-Action vs. Remediation forecast, inline 2026 operating budget editor (`CEO`/`CFO` RBAC), and 6-slide `.pptx` Board Deck export.
   - **Action Tracker & SQL Verification:** Create, update, and run post-incident `T+60d` SQL KPI recovery checks (`POST /api/actions/{id}/verify`).
   - **What-If Financial Simulator:** 4 deterministic SQL-anchored models (`pricing_discount`, `headcount_capacity`, `marketing_reallocation`, `working_capital_ops`).
   - **Self-Service CSV Upload:** Download templates, validate schemas, and ingest into isolated `LIVE_*` PostgreSQL workspaces.
@@ -165,6 +166,7 @@ Source: `eval/results/latest_benchmark.json` (`provider_used: offline_determinis
 ## Key REST API Endpoints (`http://127.0.0.1:8003`)
 
 - **Core Diagnostics & AI:** `/api/health`, `/api/departments`, `/api/industry-packs`, `/api/scenarios`, `/api/scenarios/{id}/overview`, `/api/scenarios/{id}/departments/{slug}`, `/api/scenarios/{id}/competitors`, `/api/scenarios/{id}/investigation`, `/api/scenarios/{id}/investigate`, `/api/scenarios/{id}/ask`, `/api/scenarios/{id}/brief.md`, `/api/scenarios/{id}/data-health`, `/api/scenarios/{id}/evidence/{table}`, `/api/benchmark`.
+- **Executive Planning & Board Exports:** `/api/planning/budgets`, `/api/planning/budgets/{budget_month}`, `/api/scenarios/{id}/planning`, `/api/scenarios/{id}/board-deck.pptx`.
 - **Manager Command Center & Governance:** `/api/roles`, `/api/actions`, `/api/actions/{id}`, `/api/actions/{id}/verify`, `/api/scenarios/{id}/simulate`, `/api/upload/tables`, `/api/upload/template/{table}`, `/api/upload/validate`, `/api/upload/ingest`, `/api/alerts/rules`, `/api/alerts/rules/{id}`, `/api/alerts/scan`, `/api/alerts/events`, `/api/alerts/events/{id}/ack`, `/api/audit-log`.
 
 ## Scope Boundaries & Known Limitations

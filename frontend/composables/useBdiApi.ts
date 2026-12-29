@@ -189,6 +189,40 @@ export const useBdiApi = () => {
     apiGet(`/api/alerts/events${scenarioId ? `?scenario_id=${encodeURIComponent(scenarioId)}` : ''}`)
   const ackAlertEvent = (eventId: string) => apiPatch(`/api/alerts/events/${eventId}/ack`, {})
   const fetchAuditLog = (limit = 80) => apiGet(`/api/audit-log?limit=${limit}`)
+
+  // V3 Executive Planning & Board Deck APIs
+  const fetchScenarioPlanning = (
+    sid: string,
+    windows?: { analysis_start?: string; analysis_end?: string; baseline_start?: string; baseline_end?: string },
+  ) => {
+    const qs = new URLSearchParams()
+    if (windows?.analysis_start) qs.set('analysis_start', windows.analysis_start)
+    if (windows?.analysis_end) qs.set('analysis_end', windows.analysis_end)
+    if (windows?.baseline_start) qs.set('baseline_start', windows.baseline_start)
+    if (windows?.baseline_end) qs.set('baseline_end', windows.baseline_end)
+    const suffix = qs.toString() ? `?${qs.toString()}` : ''
+    return apiGet(`/api/scenarios/${sid}/planning${suffix}`)
+  }
+  const fetchOperatingBudgets = () => apiGet('/api/planning/budgets')
+  const updateOperatingBudget = (budgetMonth: string, payload: Record<string, any>) =>
+    apiPatch(`/api/planning/budgets/${budgetMonth}`, payload)
+  const downloadBoardDeckPptx = async (sid: string): Promise<void> => {
+    const resp = await fetch(`${apiBase}/api/scenarios/${sid}/board-deck.pptx`, {
+      headers: roleHeaders(),
+    })
+    if (!resp.ok) {
+      throw new Error(`Board deck export failed (HTTP ${resp.status}).`)
+    }
+    const blob = await resp.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `BDI_Board_Deck_${sid}.pptx`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  }
   const askCaseAi = (
     sid: string,
     payload: {
@@ -413,6 +447,10 @@ export const useBdiApi = () => {
     fetchAlertEvents,
     ackAlertEvent,
     fetchAuditLog,
+    fetchScenarioPlanning,
+    fetchOperatingBudgets,
+    updateOperatingBudget,
+    downloadBoardDeckPptx,
     askCaseAi,
     openCaseAi,
     closeCaseAi,

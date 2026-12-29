@@ -105,7 +105,7 @@
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
-            title="Inspect PostgreSQL 17 operational + 4 governance table counts, MRR ledger reconciliation, and cohort cutoffs"
+            title="Inspect PostgreSQL 17 operational + 5 governance table counts, MRR ledger reconciliation, and cohort cutoffs"
             @click="dataHealthModalOpen = true"
           >
             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />

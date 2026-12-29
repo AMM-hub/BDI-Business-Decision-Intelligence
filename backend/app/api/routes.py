@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Query
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from pydantic import BaseModel
 
 from backend.app.actions_engine import create_action, list_actions, update_action, verify_action_impact
@@ -32,8 +32,10 @@ from backend.app.analytics.db import ALLOWED_EVIDENCE_TABLES, fetch_all, fetch_e
 from backend.app.analytics.departments import create_default_registry
 from backend.app.analytics.investigator_bundle import DeterministicEvidenceBundle, build_evidence_bundle
 from backend.app.analytics.metrics_registry import load_industry_packs, load_metric_registry
+from backend.app.board_export import build_board_deck_pptx
 from backend.app.connectors.live_signals import is_live_signals_enabled, sync_live_signals_for_scenario
 from backend.app.governance import list_audit_log, list_roles, log_audit_event, normalize_role
+from backend.app.planning_engine import get_scenario_planning, list_operating_budgets, update_operating_budget
 from backend.app.simulator import run_simulation
 from backend.app.uploader import get_csv_template, ingest_csv_upload, list_uploadable_tables, validate_csv_upload
 
@@ -63,7 +65,7 @@ OPERATIONAL_TABLES: tuple[str, ...] = (
     "team_capacity_monthly",
 )
 
-GOVERNANCE_TABLES: tuple[str, ...] = ("action_items", "alert_rules", "alert_events", "audit_log")
+GOVERNANCE_TABLES: tuple[str, ...] = ("action_items", "alert_rules", "alert_events", "audit_log", "operating_budgets")
 
 
 class CompetitorWatchUpdate(BaseModel):
@@ -938,3 +940,101 @@ def api_ack_alert_event(
 def api_audit_log(limit: int = Query(default=80)) -> dict[str, Any]:
     with get_conn() as conn:
         return {"entries": list_audit_log(conn, limit=limit)}
+
+
+# ---------------------------------------------------------------------------
+# V3 Executive Planning Layer: Budget vs. Actuals, 90-Day Forecast & Board Deck (.pptx)
+# ---------------------------------------------------------------------------
+
+
+class BudgetUpdateRequest(BaseModel):
+    target_new_business_mrr_bhd: float | None = None
+    target_churn_mrr_bhd: float | None = None
+    target_ending_mrr_bhd: float | None = None
+    target_marketing_spend_bhd: float | None = None
+    target_gross_margin_pct: float | None = None
+    target_dso_days: float | None = None
+    target_on_time_delivery_pct: float | None = None
+    target_vacancy_rate_pct: float | None = None
+
+
+@router.get("/planning/budgets")
+def api_list_operating_budgets() -> dict[str, Any]:
+    with get_conn() as conn:
+        return {"budgets": list_operating_budgets(conn)}
+
+
+@router.patch("/planning/budgets/{budget_month}")
+def api_update_operating_budget(
+    budget_month: date,
+    body: BudgetUpdateRequest,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        row = update_operating_budget(
+            conn,
+            budget_month,
+            body.model_dump(mode="json", exclude_none=True),
+            actor_role=x_bdi_role,
+        )
+        conn.commit()
+    return {"budget": row}
+
+
+@router.get("/scenarios/{scenario_id}/planning")
+def api_scenario_planning(
+    scenario_id: str,
+    analysis_start: date | None = Query(default=None),
+    analysis_end: date | None = Query(default=None),
+    baseline_start: date | None = Query(default=None),
+    baseline_end: date | None = Query(default=None),
+) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+        try:
+            return get_scenario_planning(
+                conn,
+                scenario_id,
+                analysis_start=analysis_start,
+                analysis_end=analysis_end,
+                baseline_start=baseline_start,
+                baseline_end=baseline_end,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/scenarios/{scenario_id}/board-deck.pptx")
+def api_export_board_deck_pptx(
+    scenario_id: str,
+    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+) -> Response:
+    with get_conn() as conn:
+        _require_scenario(conn, scenario_id)
+        cache_path = CACHE_DIR / f"{scenario_id}.json"
+        if cache_path.exists():
+            brief = json.loads(cache_path.read_text(encoding="utf-8"))
+        else:
+            generated, _ = run_investigation_pipeline(
+                scenario_id,
+                llm_config=LLMConfig(provider="offline_deterministic"),
+            )
+            brief = generated.model_dump(mode="json")
+        bundle = build_evidence_bundle(scenario_id)
+        planning = get_scenario_planning(conn, scenario_id)
+        scenario_actions = list_actions(conn, scenario_id=scenario_id)
+        pptx_bytes = build_board_deck_pptx(scenario_id, brief, bundle, planning, scenario_actions)
+        log_audit_event(
+            conn,
+            actor_role=normalize_role(x_bdi_role),
+            action_type="export_board_deck",
+            scenario_id=scenario_id,
+            resource_ref=f"BDI_Board_Deck_{scenario_id}.pptx",
+            details={"slides": 6, "bytes": len(pptx_bytes)},
+        )
+        conn.commit()
+    return Response(
+        content=pptx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        headers={"Content-Disposition": f'attachment; filename="BDI_Board_Deck_{scenario_id}.pptx"'},
+    )

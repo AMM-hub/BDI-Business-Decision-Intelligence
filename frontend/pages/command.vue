@@ -35,8 +35,188 @@
       <button type="button" class="font-semibold underline" @click="notice = null">Dismiss</button>
     </div>
 
+    <!-- TAB 5: Budget vs. Actuals, 90-Day Lag Risk Forecast & Board Deck -->
+    <template v-else-if="activeTab === 'planning'">
+      <section v-if="planning" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">
+              Board Plan Variance &amp; 90-Day Lag Risk Forecast ({{ selectedScenarioId }})
+            </h2>
+            <p class="text-xs text-slate-500">
+              Analysis Window: <code>{{ planning.budget_vs_actuals.analysis_window }}</code> · Anchor Ending MRR: <strong>{{ formatBhd(planning.risk_forecast_90d.anchor_ending_mrr_bhd) }}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            :disabled="exportingDeck"
+            class="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            @click="handleDownloadDeck"
+          >
+            {{ exportingDeck ? 'Generating 6-Slide Deck…' : 'Download 6-Slide Board Deck (.pptx)' }}
+          </button>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Net MRR vs. Board Plan</p>
+            <p class="mt-1.5 font-mono text-2xl font-bold tabular-nums" :class="planning.budget_vs_actuals.total_net_mrr_variance_bhd < 0 ? 'text-rose-700' : 'text-emerald-700'">
+              {{ planning.budget_vs_actuals.total_net_mrr_variance_bhd >= 0 ? '+' : '' }}{{ formatBhd(planning.budget_vs_actuals.total_net_mrr_variance_bhd) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-500 uppercase">{{ planning.budget_vs_actuals.board_budget_status.replace('_', ' ') }}</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">90d No-Action MRR Risk</p>
+            <p class="mt-1.5 font-mono text-2xl font-bold tabular-nums" :class="planning.risk_forecast_90d.cumulative_90d_mrr_at_risk_bhd > 0 ? 'text-rose-700' : 'text-emerald-700'">
+              {{ formatBhd(planning.risk_forecast_90d.cumulative_90d_mrr_at_risk_bhd) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-500">Annualized: {{ formatBhd(planning.risk_forecast_90d.annualized_runrate_at_risk_bhd) }}</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">90d Gross Profit Risk</p>
+            <p class="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+              {{ formatBhd(planning.risk_forecast_90d.cumulative_90d_gp_at_risk_bhd) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-500">At {{ planning.gross_margin_assumption }} gross margin</p>
+          </div>
+          <div class="bdi-card p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Value Protected (90d)</p>
+            <p class="mt-1.5 font-mono text-2xl font-bold text-indigo-700 tabular-nums">
+              {{ formatBhd(planning.risk_forecast_90d.remediation_value_saved_90d_bhd) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-500">Staged recovery 25→65→85%</p>
+          </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h3 class="mb-2 text-sm font-semibold text-slate-900">24-Month New Business MRR: Actual vs. Board Plan</h3>
+            <EChartBox :option="bvaChartOption" :height="280" />
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h3 class="mb-2 text-sm font-semibold text-slate-900">90-Day Lag Risk Forecast (T+30d / T+60d / T+90d)</h3>
+            <EChartBox :option="forecastChartOption" :height="280" />
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 class="mb-3 text-sm font-semibold text-slate-900">Analysis Window Budget vs. Actuals Scorecard</h3>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-3 py-2">Executive KPI</th>
+                  <th class="px-3 py-2">Dept</th>
+                  <th class="px-3 py-2 text-right">Actual</th>
+                  <th class="px-3 py-2 text-right">Board Plan</th>
+                  <th class="px-3 py-2 text-right">Variance</th>
+                  <th class="px-3 py-2 text-right">Attainment</th>
+                  <th class="px-3 py-2 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="item in planning.budget_vs_actuals.window_scorecard" :key="item.kpi_id">
+                  <td class="px-3 py-2 font-semibold text-slate-900">{{ item.label }}</td>
+                  <td class="px-3 py-2 font-mono text-[10.5px] uppercase text-slate-500">{{ item.department_id }}</td>
+                  <td class="px-3 py-2 text-right font-mono font-semibold">{{ fmtPlanVal(item.actual, item.unit) }}</td>
+                  <td class="px-3 py-2 text-right font-mono text-slate-500">{{ fmtPlanVal(item.budget, item.unit) }}</td>
+                  <td class="px-3 py-2 text-right font-mono font-semibold">{{ item.variance >= 0 ? '+' : '' }}{{ item.unit === 'BHD' ? formatBhd(item.variance) : `${item.variance}${item.unit}` }}</td>
+                  <td class="px-3 py-2 text-right font-mono">{{ item.attainment_pct }}%</td>
+                  <td class="px-3 py-2 text-center">
+                    <span
+                      class="rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
+                      :class="item.status === 'on_plan'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : item.status === 'watch'
+                          ? 'border-amber-200 bg-amber-50 text-amber-800'
+                          : 'border-rose-200 bg-rose-50 text-rose-800'"
+                    >
+                      {{ item.status.replace('_', ' ') }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 bg-white p-5">
+            <h3 class="mb-2 text-sm font-semibold text-slate-900">Active Risk Drivers (Lag-Weighted)</h3>
+            <div v-if="!planning.risk_forecast_90d.active_risk_drivers.length" class="py-4 text-xs text-emerald-700 font-medium">
+              Zero active causal risk drivers — seasonality/YoY baseline cleared all 6 departments.
+            </div>
+            <ul v-else class="space-y-2 text-xs">
+              <li v-for="drv in planning.risk_forecast_90d.active_risk_drivers" :key="drv.department_id" class="rounded-lg border border-rose-200 bg-rose-50/50 p-3">
+                <div class="flex justify-between font-semibold text-slate-900">
+                  <span>{{ drv.label }}</span>
+                  <span class="font-mono text-rose-700">{{ formatBhd(drv.monthly_mrr_drag_bhd) }}/mo</span>
+                </div>
+                <p class="mt-1 font-mono text-[11px] text-slate-600">
+                  T+30d: {{ formatBhd(drv.t30_drag_bhd) }} · T+60d: {{ formatBhd(drv.t60_drag_bhd) }} · T+90d: {{ formatBhd(drv.t90_drag_bhd) }}
+                </p>
+              </li>
+            </ul>
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">Forecast Methodology &amp; Disclosures</h3>
+            <ul class="list-disc space-y-1.5 pl-5 text-xs text-slate-600">
+              <li v-for="(note, i) in planning.risk_forecast_90d.methodology_notes" :key="i">{{ note }}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-5">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-900">2026 Board Operating Plan Editor (RBAC: CEO / CFO Only)</h3>
+              <p class="text-xs text-slate-500">Updates persist directly in PostgreSQL <code>operating_budgets</code> and log to <code>audit_log</code>.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs tabular-nums">
+              <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-2.5 py-2">Month</th>
+                  <th class="px-2.5 py-2 text-right">Target New MRR (BHD)</th>
+                  <th class="px-2.5 py-2 text-right">Target GM (%)</th>
+                  <th class="px-2.5 py-2 text-right">Target DSO (d)</th>
+                  <th class="px-2.5 py-2 text-right">Updated By</th>
+                  <th class="px-2.5 py-2 text-right">Save</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="row in budgets2026" :key="row.budget_month">
+                  <td class="px-2.5 py-1.5 font-mono font-semibold">{{ row.budget_month.slice(0, 7) }}</td>
+                  <td class="px-2.5 py-1.5 text-right">
+                    <input v-model.number="row.target_new_business_mrr_bhd" type="number" step="100" class="w-28 rounded border border-slate-300 px-2 py-1 text-right font-mono text-[11px]">
+                  </td>
+                  <td class="px-2.5 py-1.5 text-right">
+                    <input v-model.number="row.target_gross_margin_pct" type="number" step="0.5" class="w-20 rounded border border-slate-300 px-2 py-1 text-right font-mono text-[11px]">
+                  </td>
+                  <td class="px-2.5 py-1.5 text-right">
+                    <input v-model.number="row.target_dso_days" type="number" step="1" class="w-20 rounded border border-slate-300 px-2 py-1 text-right font-mono text-[11px]">
+                  </td>
+                  <td class="px-2.5 py-1.5 text-right font-mono text-[10.5px] text-slate-500">{{ row.updated_by_role }}</td>
+                  <td class="px-2.5 py-1.5 text-right">
+                    <button type="button" class="rounded border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 hover:bg-indigo-100" @click="handleSaveBudget(row)">
+                      Save
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <div v-else class="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+        Loading Budget vs. Actuals &amp; 90-Day Forecast from PostgreSQL…
+      </div>
+    </template>
+
     <!-- TAB 1: Action Tracker & Post-Incident SQL Verification -->
-    <template v-if="activeTab === 'actions'">
+    <template v-else-if="activeTab === 'actions'">
       <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="bdi-card p-4">
           <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Actions</p>
@@ -423,18 +603,32 @@ const {
   fetchAlertEvents,
   ackAlertEvent,
   fetchAuditLog,
+  fetchScenarioPlanning,
+  fetchOperatingBudgets,
+  updateOperatingBudget,
+  downloadBoardDeckPptx,
   formatBhd,
 } = useBdiApi()
 
+const route = useRoute()
+
 const tabs = [
+  { id: 'planning', label: 'Budget & 90d Forecast' },
   { id: 'actions', label: 'Action Tracker' },
   { id: 'simulator', label: 'What-If Simulator' },
   { id: 'upload', label: 'CSV Upload' },
   { id: 'governance', label: 'Alerts & Audit' },
 ]
 
-const activeTab = ref('actions')
+const activeTab = ref(String(route.query.tab || 'planning'))
 const notice = ref<{ tone: 'success' | 'warning' | 'error'; message: string } | null>(null)
+
+// Planning state
+const planning = ref<any>(null)
+const budgets = ref<any[]>([])
+const exportingDeck = ref(false)
+const budgets2026 = computed(() => budgets.value.filter(b => String(b.budget_month).startsWith('2026-')))
+const fmtPlanVal = (val: number, unit: string) => unit === 'BHD' ? formatBhd(val) : (unit === '%' ? `${val.toFixed(1)}%` : `${val.toFixed(1)}d`)
 
 // Actions state
 const actions = ref<any[]>([])
@@ -479,19 +673,86 @@ const alertEvents = ref<any[]>([])
 const auditEntries = ref<any[]>([])
 
 const loadAll = async () => {
-  const [actRes, tblRes, ruleRes, evRes, audRes] = await Promise.all([
+  const [actRes, tblRes, ruleRes, evRes, audRes, planRes, budRes] = await Promise.all([
     fetchActions(),
     fetchUploadTables(),
     fetchAlertRules(),
     fetchAlertEvents(),
     fetchAuditLog(60),
+    fetchScenarioPlanning(selectedScenarioId.value).catch(() => null),
+    fetchOperatingBudgets().catch(() => ({ budgets: [] })),
   ])
   actions.value = actRes.actions || []
   uploadTables.value = tblRes.tables || []
   alertRules.value = ruleRes.rules || []
   alertEvents.value = evRes.events || []
   auditEntries.value = audRes.entries || []
+  planning.value = planRes
+  budgets.value = budRes.budgets || []
 }
+
+const bvaChartOption = computed(() => {
+  const rows = planning.value?.budget_vs_actuals?.monthly_series || []
+  return {
+    tooltip: { trigger: 'axis', backgroundColor: '#0f172a', borderColor: '#1e293b', textStyle: { color: '#f8fafc', fontSize: 11 } },
+    legend: { top: 0, textStyle: { fontSize: 11 } },
+    grid: { left: 20, right: 20, top: 38, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: rows.map((r: any) => r.month), axisLabel: { color: '#64748b', fontSize: 10 } },
+    yAxis: { type: 'value', name: 'BHD', axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [
+      { name: 'Actual New MRR', type: 'bar', data: rows.map((r: any) => r.actual_new_business_mrr_bhd), itemStyle: { color: '#0f172a', borderRadius: [2, 2, 0, 0] } },
+      { name: 'Board Plan New MRR', type: 'line', smooth: true, data: rows.map((r: any) => r.budget_new_business_mrr_bhd), lineStyle: { color: '#4f46e5', width: 2 }, itemStyle: { color: '#4f46e5' } },
+    ],
+  }
+})
+
+const forecastChartOption = computed(() => {
+  const hz = planning.value?.risk_forecast_90d?.horizons || []
+  return {
+    tooltip: { trigger: 'axis', backgroundColor: '#0f172a', borderColor: '#1e293b', textStyle: { color: '#f8fafc', fontSize: 11 } },
+    legend: { top: 0, textStyle: { fontSize: 11 } },
+    grid: { left: 20, right: 20, top: 38, bottom: 16, containLabel: true },
+    xAxis: { type: 'category', data: hz.map((h: any) => `${h.horizon} (${h.target_month})`), axisLabel: { color: '#475569', fontSize: 10 } },
+    yAxis: { type: 'value', name: 'Ending MRR (BHD)', scale: true, axisLabel: { color: '#64748b', fontSize: 10 } },
+    series: [
+      { name: 'Board Plan', type: 'line', data: hz.map((h: any) => h.board_plan_mrr_bhd), lineStyle: { color: '#4f46e5', width: 2, type: 'dashed' }, itemStyle: { color: '#4f46e5' } },
+      { name: 'With Remediation', type: 'line', data: hz.map((h: any) => h.with_remediation_mrr_bhd), lineStyle: { color: '#059669', width: 2.5 }, itemStyle: { color: '#059669' } },
+      { name: 'No Action (Risk Path)', type: 'line', data: hz.map((h: any) => h.no_action_mrr_bhd), lineStyle: { color: '#e11d48', width: 2.5 }, itemStyle: { color: '#e11d48' } },
+    ],
+  }
+})
+
+const handleDownloadDeck = async () => {
+  exportingDeck.value = true
+  try {
+    await downloadBoardDeckPptx(selectedScenarioId.value)
+    notice.value = { tone: 'success', message: `Downloaded BDI_Board_Deck_${selectedScenarioId.value}.pptx (6 slides, PostgreSQL verified).` }
+    await loadAll()
+  } catch (e: any) {
+    notice.value = { tone: 'error', message: e?.message || 'Board deck export failed.' }
+  } finally {
+    exportingDeck.value = false
+  }
+}
+
+const handleSaveBudget = async (row: any) => {
+  try {
+    await updateOperatingBudget(row.budget_month, {
+      target_new_business_mrr_bhd: row.target_new_business_mrr_bhd,
+      target_gross_margin_pct: row.target_gross_margin_pct,
+      target_dso_days: row.target_dso_days,
+    })
+    notice.value = { tone: 'success', message: `Saved Board operating budget for ${row.budget_month.slice(0, 7)}.` }
+    await loadAll()
+  } catch (e: any) {
+    notice.value = { tone: 'error', message: e?.data?.detail || e?.message || 'Permission denied (requires CEO or CFO role).' }
+  }
+}
+
+watch(selectedScenarioId, async () => {
+  await loadAll()
+  await handleRunSimulation()
+})
 
 const handleCreateAction = async () => {
   try {

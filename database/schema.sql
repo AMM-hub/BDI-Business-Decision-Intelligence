@@ -362,6 +362,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS operating_budgets (
+    budget_month                 DATE PRIMARY KEY,
+    target_new_business_mrr_bhd  NUMERIC(14, 2) NOT NULL CHECK (target_new_business_mrr_bhd >= 0),
+    target_churn_mrr_bhd         NUMERIC(14, 2) NOT NULL CHECK (target_churn_mrr_bhd >= 0),
+    target_ending_mrr_bhd        NUMERIC(14, 2) NOT NULL CHECK (target_ending_mrr_bhd >= 0),
+    target_marketing_spend_bhd   NUMERIC(14, 2) NOT NULL CHECK (target_marketing_spend_bhd >= 0),
+    target_gross_margin_pct      NUMERIC(6, 2) NOT NULL CHECK (target_gross_margin_pct BETWEEN 0 AND 100),
+    target_dso_days              NUMERIC(6, 2) NOT NULL CHECK (target_dso_days >= 0),
+    target_on_time_delivery_pct  NUMERIC(6, 2) NOT NULL CHECK (target_on_time_delivery_pct BETWEEN 0 AND 100),
+    target_vacancy_rate_pct      NUMERIC(6, 2) NOT NULL CHECK (target_vacancy_rate_pct BETWEEN 0 AND 100),
+    updated_by_role              TEXT NOT NULL DEFAULT 'CFO',
+    updated_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Analytical indexes for sub-50ms cohort, funnel, and attribution queries
 CREATE INDEX IF NOT EXISTS idx_leads_scenario_created       ON leads (scenario_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_leads_scenario_campaign      ON leads (scenario_id, campaign_id);
