@@ -16,9 +16,14 @@
             <h2 class="text-sm font-semibold tracking-tight text-white">
               {{ title || 'BDI Case Analyst' }}
             </h2>
-            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              PostgreSQL-Grounded
+            <span
+              class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+              :class="liveLlmEnabled
+                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
+                : 'border-amber-400/30 bg-amber-500/15 text-amber-200'"
+            >
+              <span class="h-1.5 w-1.5 rounded-full" :class="liveLlmEnabled ? 'bg-emerald-400' : 'bg-amber-300'" />
+              {{ liveLlmEnabled ? 'Live LLM · Postgres Grounded' : 'Keyword-Based Q&A (Offline)' }}
             </span>
             <span class="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-200">
               {{ scenarioId }}<template v-if="departmentScope"> · {{ departmentScope }}</template>
@@ -255,7 +260,7 @@ const props = withDefaults(defineProps<{
   subtitle: '',
 })
 
-const { askCaseAi, openEvidenceDrawer, getSuggestedPrompts, askPendingPrompt } = useBdiApi()
+const { askCaseAi, openEvidenceDrawer, getSuggestedPrompts, askPendingPrompt, liveLlmEnabled } = useBdiApi()
 
 const draftText = ref('')
 const sending = ref(false)
@@ -355,6 +360,7 @@ const tierBadge = (tier?: string) => {
   if (tier === 'confirmed_cause') return 'border-rose-200 bg-rose-50 text-rose-800'
   if (tier === 'normal_seasonality') return 'border-emerald-200 bg-emerald-50 text-emerald-800'
   if (tier === 'contributing_factor') return 'border-amber-200 bg-amber-50 text-amber-800'
+  if (tier === 'out_of_scope') return 'border-slate-300 bg-slate-100 text-slate-700'
   return 'border-indigo-200 bg-indigo-50 text-indigo-800'
 }
 
@@ -362,6 +368,7 @@ const tierBorder = (tier?: string) => {
   if (tier === 'confirmed_cause') return 'border-l-rose-500'
   if (tier === 'normal_seasonality') return 'border-l-emerald-500'
   if (tier === 'contributing_factor') return 'border-l-amber-500'
+  if (tier === 'out_of_scope') return 'border-l-slate-400'
   return 'border-l-indigo-500'
 }
 
@@ -369,6 +376,7 @@ const formatTierLabel = (tier?: string) => {
   if (tier === 'confirmed_cause') return 'Confirmed Cause'
   if (tier === 'normal_seasonality') return 'Normal Seasonality'
   if (tier === 'contributing_factor') return 'Contributing Factor'
+  if (tier === 'out_of_scope') return 'Out of Scope'
   return 'Diagnostic Context'
 }
 

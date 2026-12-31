@@ -9,6 +9,7 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": true,
   "headline_summary": "Incident confirmed in procurement (2026-03-01 to 2026-05-31); 1 uncorroborated external signal(s) rejected.",
   "claims": [
@@ -98,14 +99,14 @@
       "signal_or_entity_ref": "SIG-2026-001",
       "check_category": "red_herring_scope",
       "verdict": "rejected",
-      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['SA']); segment mismatch (signal=SMB, affected=['none']); no significant CRM mention surge for COMP-BETA (0.0% -> 16.7%, p=0.4)."
+      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['SA']); segment mismatch (signal=SMB, affected=['none']); no significant CRM mention surge for COMP-BETA (18.2% -> 0.0%, p=1.0)."
     },
     {
-      "hypothesis_tested": "Internal warehouse dispatch alone caused Saudi supplier lead-time spike",
+      "hypothesis_tested": "Internal warehouse dispatch alone caused supplier lead-time spike",
       "signal_or_entity_ref": "procurement_vs_internal_ops",
       "check_category": "lag_attribution",
       "verdict": "rejected",
-      "evidence_reason": "Operations deliveries remained normal while external supplier SUP-RIYADH-IOT purchase orders showed severe on-time collapse and unit cost inflation."
+      "evidence_reason": "Operations deliveries remained normal while external supplier purchase orders for SUP-RIYADH-IOT (SA) showed severe on-time collapse and unit cost inflation."
     },
     {
       "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
@@ -127,7 +128,7 @@
       "priority": "high",
       "owner_dept": "procurement",
       "target_entity": "SUP-RIYADH-IOT",
-      "action": "Shift 35% of Saudi IoT sensor volume to pre-qualified backup vendors, enforce price-cap addenda, and track PO on-time delivery recovery.",
+      "action": "Shift backup volume for iot_sensors (SA) away from SUP-RIYADH-IOT, enforce price-cap addenda, and track PO on-time delivery recovery.",
       "recoverable_impact_bhd": 63001.53,
       "expected_verification_metric": "vendor_on_time_rate",
       "expected_lag_days": 30

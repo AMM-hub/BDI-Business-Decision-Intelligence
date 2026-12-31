@@ -70,17 +70,17 @@ def test_competitors_watchlist_toggle_and_live_sync_gate(client: TestClient) -> 
     assert comp.status_code == 200
     assert any(c["competitor_id"] == "COMP-ALPHA" for c in comp.json()["competitors"])
 
-    p_off = client.patch("/api/scenarios/S4/competitors/COMP-ALPHA", json={"is_watched": False})
+    p_off = client.patch("/api/scenarios/S4/competitors/COMP-ALPHA", headers={"X-BDI-Role": "CEO"}, json={"is_watched": False})
     assert p_off.status_code == 200
     assert p_off.json()["competitor"]["is_watched"] is False
 
     # Restore original watchlist state.
-    p_on = client.patch("/api/scenarios/S4/competitors/COMP-ALPHA", json={"is_watched": True})
+    p_on = client.patch("/api/scenarios/S4/competitors/COMP-ALPHA", headers={"X-BDI-Role": "CEO"}, json={"is_watched": True})
     assert p_on.status_code == 200
     assert p_on.json()["competitor"]["is_watched"] is True
 
-    # Live sync must remain gated off by default.
-    sync_resp = client.post("/api/scenarios/S4/signals/sync-live", json={})
+    # Live sync must remain gated off by default (valid role supplied).
+    sync_resp = client.post("/api/scenarios/S4/signals/sync-live", headers={"X-BDI-Role": "CEO"}, json={})
     assert sync_resp.status_code == 403
 
 
@@ -319,13 +319,13 @@ def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: Test
         ("marketing_reallocation", {"shift_pct": 30}),
         ("working_capital_ops", {"dso_reduction_days": 15, "delay_reduction_pct": 50}),
     ):
-        sim = client.post("/api/scenarios/S7/simulate", json={"sim_type": sim_type, "params": params})
+        sim = client.post("/api/scenarios/S7/simulate", headers={"X-BDI-Role": "CFO"}, json={"sim_type": sim_type, "params": params})
         assert sim.status_code == 200
         assert len(sim.json()["formula_disclosures"]) >= 1
 
     # 4. Alert rule RBAC (VP_SALES denied, CEO allowed) + S6 seasonality suppression
     assert client.patch("/api/alerts/rules/ALR-FIN-01", headers={"X-BDI-Role": "VP_SALES"}, json={"enabled": False}).status_code == 403
-    s6_scan = client.post("/api/alerts/scan", json={"scenario_id": "S6"})
+    s6_scan = client.post("/api/alerts/scan", headers={"X-BDI-Role": "CEO"}, json={"scenario_id": "S6"})
     assert s6_scan.status_code == 200
     assert s6_scan.json()["suppressed_by_seasonality_guard"] is True
     assert s6_scan.json()["alerts_triggered"] == 0
@@ -338,6 +338,7 @@ def test_v2_command_center_actions_simulator_upload_alerts_and_rbac(client: Test
     assert val.json()["valid"] is True
     assert client.post(
         "/api/upload/ingest",
+        headers={"X-BDI-Role": "CFO"},
         json={"table": "finance_invoices", "csv_text": tpl.text, "workspace_id": "S1", "workspace_name": "bad"},
     ).status_code == 400
 
@@ -439,6 +440,7 @@ def test_v3_planning_budget_forecast_rbac_and_pptx_board_deck(client: TestClient
     assert len(rows) == 24
     mar_2026 = next(r for r in rows if r["budget_month"] == "2026-03-01")
     orig_target = mar_2026["target_new_business_mrr_bhd"]
+    orig_origin = mar_2026.get("plan_origin", "synthetic_seeded_v3")
 
     # 2. RBAC: VP_SALES blocked (403); CFO permitted (200), then restored.
     assert client.patch(
@@ -461,6 +463,14 @@ def test_v3_planning_budget_forecast_rbac_and_pptx_board_deck(client: TestClient
         json={"target_new_business_mrr_bhd": orig_target},
     )
     assert restored.status_code == 200
+    from backend.app.analytics.db import get_conn
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE operating_budgets SET plan_origin = %s WHERE budget_month = DATE '2026-03-01'",
+                (orig_origin,),
+            )
+        conn.commit()
 
     # 3. Budget vs Actuals + 90-day risk forecast: S7 positive risk vs S6 clean zero risk.
     s7 = client.get("/api/scenarios/S7/planning")

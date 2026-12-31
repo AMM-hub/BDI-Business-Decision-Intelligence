@@ -27,8 +27,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Business Decision Intelligence (BDI) API",
-    version="2.0.0",
-    description="Evidence-grounded, 6-department root-cause investigation and executive governance API backed by PostgreSQL 16.",
+    version="3.3.0",
+    description="Evidence-grounded, 10-department root-cause investigation and executive governance API backed by PostgreSQL 16.",
     lifespan=lifespan,
 )
 

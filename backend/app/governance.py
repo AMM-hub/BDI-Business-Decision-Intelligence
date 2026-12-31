@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import random
+from datetime import date
 from typing import Any
 
 import psycopg
@@ -94,9 +96,26 @@ ROLES_CATALOG: dict[str, dict[str, Any]] = {
 }
 
 
+def require_valid_role(role: str | None, *, allow_system: bool = False) -> str:
+    """Validate X-BDI-Role demo header strictly — never silently fall back to CEO."""
+    if role is None or not str(role).strip():
+        raise HTTPException(
+            status_code=403,
+            detail="Missing X-BDI-Role header. Provide a valid demo role (this is a demo role switcher, not authentication).",
+        )
+    candidate = str(role).strip().upper()
+    if allow_system and candidate == "SYSTEM":
+        return "SYSTEM"
+    if candidate not in ROLES_CATALOG:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Unknown role '{candidate}'. Allowed demo roles: {', '.join(sorted(ROLES_CATALOG))}.",
+        )
+    return candidate
+
+
 def normalize_role(role: str | None) -> str:
-    candidate = (role or "CEO").strip().upper()
-    return candidate if candidate in ROLES_CATALOG else "CEO"
+    return require_valid_role(role)
 
 
 def list_roles() -> list[dict[str, Any]]:
@@ -108,8 +127,8 @@ def require_role_permission(
     action: str,
     owner_dept: str | None = None,
 ) -> str:
-    """Enforce deterministic role-based governance permissions for mutation endpoints."""
-    norm = normalize_role(role)
+    """Enforce deterministic demo role-header permissions for mutation endpoints."""
+    norm = require_valid_role(role)
     meta = ROLES_CATALOG[norm]
 
     if action == "edit_alert_rules":
@@ -135,9 +154,28 @@ def require_role_permission(
                         f"(attempted owner_dept='{owner_dept}')."
                     ),
                 )
+    elif action == "verify_action":
+        if not meta["can_verify_actions"]:
+            raise HTTPException(status_code=403, detail=f"Role '{norm}' cannot verify actions.")
+        if not meta["can_manage_all_actions"]:
+            scope = set(meta["scope_depts"])
+            if owner_dept and owner_dept not in scope and owner_dept != "finance_outcomes":
+                raise HTTPException(
+                    status_code=403,
+                    detail=(
+                        f"Role '{norm}' can verify actions only for departments {sorted(scope)} "
+                        f"(attempted owner_dept='{owner_dept}')."
+                    ),
+                )
     elif action == "upload_csv":
         if not meta["can_upload_csv"]:
             raise HTTPException(status_code=403, detail=f"Role '{norm}' does not have CSV ingestion privileges.")
+    elif action in ("manage_competitors", "sync_signals"):
+        if norm not in ("CEO", "CFO", "VP_SALES", "VP_MARKETING"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Role '{norm}' cannot modify competitor watchlists or sync external signals.",
+            )
     return norm
 
 
@@ -150,6 +188,7 @@ def log_audit_event(
     resource_ref: str | None = None,
     details: dict[str, Any] | None = None,
 ) -> None:
+    validated_role = require_valid_role(actor_role, allow_system=True)
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -157,7 +196,7 @@ def log_audit_event(
             VALUES (%s, %s, %s, %s, %s::jsonb)
             """,
             (
-                normalize_role(actor_role),
+                validated_role,
                 action_type,
                 scenario_id,
                 resource_ref,
@@ -183,8 +222,66 @@ def list_audit_log(conn: psycopg.Connection, limit: int = 80) -> list[dict[str, 
     return rows
 
 
+def build_synthetic_board_plan(seed: int = 202501) -> list[dict[str, Any]]:
+    """Generate an independent, seeded 24-month Synthetic Board Plan (zero reads from actuals)."""
+    rng = random.Random(seed)
+    seasonal_factors = {
+        1: 0.99, 2: 1.00, 3: 1.03, 4: 1.02, 5: 1.01, 6: 0.98,
+        7: 0.90, 8: 0.91, 9: 1.02, 10: 1.04, 11: 1.06, 12: 1.05,
+    }
+    rows: list[dict[str, Any]] = []
+    running_ending = 380_000.0
+    for idx in range(24):
+        year = 2025 + (idx // 12)
+        month = (idx % 12) + 1
+        mo = date(year, month, 1)
+        seas = seasonal_factors[month]
+        ramp = 40_500.0 + (idx * 320.0)
+        tgt_new = round(ramp * seas * rng.uniform(0.975, 1.025), 2)
+        churn_rate = 0.021
+        tgt_churn = round(max(1_200.0, running_ending * churn_rate * rng.uniform(0.92, 1.08)), 2)
+        running_ending = round(running_ending + tgt_new - tgt_churn, 2)
+        tgt_spend = round(170_000.0 * seas * rng.uniform(0.97, 1.03), 2)
+        rows.append(
+            {
+                "budget_month": mo,
+                "target_new_business_mrr_bhd": tgt_new,
+                "target_churn_mrr_bhd": tgt_churn,
+                "target_ending_mrr_bhd": running_ending,
+                "target_marketing_spend_bhd": tgt_spend,
+                "target_gross_margin_pct": 78.00,
+                "target_dso_days": 28.00,
+                "target_on_time_delivery_pct": 91.50,
+                "target_vacancy_rate_pct": 6.00,
+                "plan_origin": "synthetic_seeded_v3",
+            }
+        )
+    return rows
+
+
 def ensure_default_governance_seeds(conn: psycopg.Connection) -> None:
-    """Idempotently seed 10 default alert rules (1 per department) and initial action items."""
+    """Idempotently enforce append-only audit_log triggers, 10 alert rules, 9 actions, and synthetic Board Plan."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
+            RETURNS TRIGGER AS $$
+            BEGIN
+                RAISE EXCEPTION 'audit_log is append-only: % operations are forbidden', TG_OP;
+            END;
+            $$ LANGUAGE plpgsql;
+
+            DROP TRIGGER IF EXISTS trg_audit_log_no_update_delete ON audit_log;
+            CREATE TRIGGER trg_audit_log_no_update_delete
+                BEFORE UPDATE OR DELETE ON audit_log
+                FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+
+            DROP TRIGGER IF EXISTS trg_audit_log_no_truncate ON audit_log;
+            CREATE TRIGGER trg_audit_log_no_truncate
+                BEFORE TRUNCATE ON audit_log
+                FOR EACH STATEMENT EXECUTE FUNCTION prevent_audit_log_mutation();
+            """
+        )
     default_rules = [
         ("ALR-MKT-01", "Marketing MQL→SQL Floor", "marketing", "mql_to_sql_rate", "lt", 0.35, "slack", "VP_MARKETING"),
         ("ALR-SLS-01", "Sales First-Response SLA Ceiling", "sales", "median_first_response_hours", "gt", 8.0, "teams", "VP_SALES"),
@@ -299,66 +396,62 @@ def ensure_default_governance_seeds(conn: psycopg.Connection) -> None:
             details={"alert_rules_seeded": len(default_rules), "action_items_seeded": len(default_actions)},
         )
 
-    bud_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM operating_budgets")
-    if not bud_cnt or int(bud_cnt["cnt"]) == 0:
-        # Derive 24 monthly Board AOP target rows directly from BASELINE operational actuals.
-        mrr_rows = fetch_all(
-            conn,
-            """
-            SELECT
-                ledger_month,
-                COALESCE(SUM(CASE WHEN movement_type = 'opening_seed' THEN amount_bhd ELSE 0 END), 0) AS opening_seed,
-                COALESCE(SUM(CASE WHEN movement_type = 'new_business' THEN amount_bhd ELSE 0 END), 0) AS new_business,
-                COALESCE(SUM(CASE WHEN movement_type = 'churn' THEN ABS(amount_bhd) ELSE 0 END), 0) AS churn
-            FROM mrr_ledger
-            WHERE scenario_id = 'BASELINE'
-            GROUP BY ledger_month
-            ORDER BY ledger_month
-            """,
+    with conn.cursor() as cur:
+        cur.execute(
+            "ALTER TABLE operating_budgets ADD COLUMN IF NOT EXISTS plan_origin TEXT NOT NULL DEFAULT 'legacy_derived'"
         )
-        if mrr_rows:
-            spend_rows = fetch_all(
-                conn,
-                """
-                SELECT
-                    DATE_TRUNC('month', metric_date)::date AS mo,
-                    COALESCE(SUM(spend_bhd), 0) AS spend_bhd
-                FROM campaign_daily_metrics
-                WHERE scenario_id = 'BASELINE'
-                GROUP BY mo
-                ORDER BY mo
-                """,
-            )
-            spend_map = {r["mo"]: float(r["spend_bhd"]) for r in spend_rows}
-
-            running_ending = 0.0
-            with conn.cursor() as cur:
-                for mr in mrr_rows:
-                    mo = mr["ledger_month"]
-                    opening_seed = float(mr["opening_seed"])
-                    tgt_new = round(float(mr["new_business"]) * 1.02, 2)
-                    tgt_churn = round(float(mr["churn"]) * 0.98, 2)
-                    running_ending = round(running_ending + opening_seed + tgt_new - tgt_churn, 2)
-                    tgt_spend = round(spend_map.get(mo, 0.0), 2)
-                    cur.execute(
-                        """
-                        INSERT INTO operating_budgets (
-                            budget_month, target_new_business_mrr_bhd, target_churn_mrr_bhd,
-                            target_ending_mrr_bhd, target_marketing_spend_bhd,
-                            target_gross_margin_pct, target_dso_days,
-                            target_on_time_delivery_pct, target_vacancy_rate_pct,
-                            updated_by_role
-                        )
-                        VALUES (%s, %s, %s, %s, %s, 78.00, 28.00, 91.50, 6.00, 'CFO')
-                        ON CONFLICT (budget_month) DO NOTHING
-                        """,
-                        (mo, tgt_new, tgt_churn, running_ending, tgt_spend),
+    legacy_cnt = fetch_one(
+        conn,
+        "SELECT COUNT(*) AS cnt FROM operating_budgets WHERE plan_origin IN ('legacy_derived', 'synthetic_seeded_v2')",
+    )
+    bud_cnt = fetch_one(conn, "SELECT COUNT(*) AS cnt FROM operating_budgets")
+    should_seed_plan = (not bud_cnt or int(bud_cnt["cnt"]) == 0) or (legacy_cnt and int(legacy_cnt["cnt"]) > 0)
+    if should_seed_plan:
+        plan_rows = build_synthetic_board_plan(seed=202501)
+        with conn.cursor() as cur:
+            for pr in plan_rows:
+                cur.execute(
+                    """
+                    INSERT INTO operating_budgets (
+                        budget_month, target_new_business_mrr_bhd, target_churn_mrr_bhd,
+                        target_ending_mrr_bhd, target_marketing_spend_bhd,
+                        target_gross_margin_pct, target_dso_days,
+                        target_on_time_delivery_pct, target_vacancy_rate_pct,
+                        plan_origin, updated_by_role
                     )
-            log_audit_event(
-                conn,
-                actor_role="CFO",
-                action_type="system_seed",
-                scenario_id="BASELINE",
-                resource_ref="operating_budgets",
-                details={"months_seeded": len(mrr_rows)},
-            )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'CFO')
+                    ON CONFLICT (budget_month) DO UPDATE
+                    SET target_new_business_mrr_bhd = EXCLUDED.target_new_business_mrr_bhd,
+                        target_churn_mrr_bhd        = EXCLUDED.target_churn_mrr_bhd,
+                        target_ending_mrr_bhd       = EXCLUDED.target_ending_mrr_bhd,
+                        target_marketing_spend_bhd  = EXCLUDED.target_marketing_spend_bhd,
+                        target_gross_margin_pct     = EXCLUDED.target_gross_margin_pct,
+                        target_dso_days             = EXCLUDED.target_dso_days,
+                        target_on_time_delivery_pct = EXCLUDED.target_on_time_delivery_pct,
+                        target_vacancy_rate_pct     = EXCLUDED.target_vacancy_rate_pct,
+                        plan_origin                 = EXCLUDED.plan_origin,
+                        updated_by_role             = 'CFO',
+                        updated_at                  = NOW()
+                    WHERE operating_budgets.plan_origin IN ('legacy_derived', 'synthetic_seeded_v2')
+                    """,
+                    (
+                        pr["budget_month"],
+                        pr["target_new_business_mrr_bhd"],
+                        pr["target_churn_mrr_bhd"],
+                        pr["target_ending_mrr_bhd"],
+                        pr["target_marketing_spend_bhd"],
+                        pr["target_gross_margin_pct"],
+                        pr["target_dso_days"],
+                        pr["target_on_time_delivery_pct"],
+                        pr["target_vacancy_rate_pct"],
+                        pr["plan_origin"],
+                    ),
+                )
+        log_audit_event(
+            conn,
+            actor_role="CFO",
+            action_type="system_seed",
+            scenario_id=None,
+            resource_ref="operating_budgets",
+            details={"months_seeded": len(plan_rows), "plan_origin": "synthetic_seeded_v3", "seed": 202501},
+        )

@@ -234,7 +234,7 @@ def run_benchmark(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run BDI 9-scenario benchmark and ablation harness.")
+    parser = argparse.ArgumentParser(description="Run BDI 12-scenario benchmark and ablation harness.")
     parser.add_argument("--modes", nargs="+", default=["with_challenge", "without_challenge"], choices=["with_challenge", "without_challenge"])
     parser.add_argument("--provider", type=str, default=None, help="offline_deterministic | openai_compatible | ollama | gemini | anthropic")
     parser.add_argument("--model", type=str, default=None)

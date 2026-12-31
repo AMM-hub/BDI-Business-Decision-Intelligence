@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -159,6 +160,24 @@ def update_action(
     return _serialize_action(row or {})
 
 
+def _parse_regions(target_entity: str) -> list[str]:
+    found = re.findall(r"\b(BH|SA|AE)\b", target_entity or "")
+    return list(dict.fromkeys(found))
+
+
+def _parse_segment(target_entity: str) -> str | None:
+    text = target_entity or ""
+    for seg in ("Mid-Market", "Enterprise", "SMB"):
+        if seg.lower() in text.lower():
+            return seg
+    return None
+
+
+def _parse_teams(target_entity: str) -> list[str]:
+    found = re.findall(r"\b(?:Team|Support)-[A-Za-z0-9_-]+\b", target_entity or "")
+    return list(dict.fromkeys(found))
+
+
 def _measure_post_window_metric(
     conn: psycopg.Connection,
     scenario_id: str,
@@ -168,6 +187,12 @@ def _measure_post_window_metric(
     target_entity: str,
 ) -> tuple[float | None, str]:
     """Query PostgreSQL strictly over [start, end] for post-incident recovery verification."""
+    reps = list(dict.fromkeys(re.findall(r"\bREP-\d+\b", target_entity or "")))
+    campaigns = list(dict.fromkeys(re.findall(r"\bCAM-\d+\b", target_entity or "")))
+    regions = _parse_regions(target_entity)
+    segment = _parse_segment(target_entity)
+    teams = _parse_teams(target_entity)
+
     if metric_id == "median_first_response_hours":
         r = fetch_one(
             conn,
@@ -179,15 +204,9 @@ def _measure_post_window_metric(
             WHERE scenario_id = %s
               AND first_response_at IS NOT NULL
               AND (created_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s
-              AND (%s = '' OR assigned_rep_id = ANY(%s) OR assigned_team = 'Team-KSA')
+              AND (%s = FALSE OR assigned_rep_id = ANY(%s) OR assigned_team = ANY(%s))
             """,
-            (
-                scenario_id,
-                start,
-                end,
-                "REP-03" if "REP-03" in target_entity else "",
-                ["REP-03", "REP-04"] if "REP-03" in target_entity else [],
-            ),
+            (scenario_id, start, end, bool(reps or teams), reps, teams),
         )
         return (round(float(r["val"]), 3), "leads") if r and r["val"] is not None else (None, "leads")
 
@@ -220,14 +239,15 @@ def _measure_post_window_metric(
             WHERE scenario_id = %s
               AND closed_at IS NOT NULL
               AND (closed_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s
+              AND (%s = FALSE OR region = ANY(%s))
+              AND (%s::text IS NULL OR segment = %s)
             """,
-            (scenario_id, start, end),
+            (scenario_id, start, end, bool(regions), regions, segment, segment),
         )
         return (round(float(r["val"]), 4), "opportunities") if r and r["val"] is not None else (None, "opportunities")
 
     if metric_id == "mql_to_sql_rate":
-        cam_filter = "CAM-02" if "CAM-02" in target_entity else None
-        if cam_filter:
+        if campaigns:
             r = fetch_one(
                 conn,
                 """
@@ -237,14 +257,14 @@ def _measure_post_window_metric(
                            BOOL_OR(e.stage = 'SQL') AS hit_sql
                     FROM leads l
                     JOIN lead_stage_events e ON e.scenario_id = l.scenario_id AND e.lead_id = l.lead_id
-                    WHERE l.scenario_id = %s AND l.campaign_id = %s
+                    WHERE l.scenario_id = %s AND l.campaign_id = ANY(%s)
                       AND (l.created_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s
                     GROUP BY l.lead_id
                 )
                 SELECT (COUNT(*) FILTER (WHERE hit_sql)::numeric / NULLIF(COUNT(*) FILTER (WHERE hit_mql), 0)) AS val
                 FROM ev
                 """,
-                (scenario_id, cam_filter, start, end),
+                (scenario_id, campaigns, start, end),
             )
         else:
             r = fetch_one(
@@ -275,8 +295,9 @@ def _measure_post_window_metric(
             FROM leads
             WHERE scenario_id = %s
               AND (created_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s
+              AND (%s = FALSE OR campaign_id = ANY(%s))
             """,
-            (scenario_id, start, end),
+            (scenario_id, start, end, bool(campaigns), campaigns),
         )
         return (round(float(r["val"]), 2), "leads") if r and r["val"] is not None else (None, "leads")
 
@@ -312,9 +333,10 @@ def _measure_post_window_metric(
             SELECT AVG(discount_pct) AS val
             FROM finance_invoices
             WHERE scenario_id = %s AND issued_date BETWEEN %s AND %s
-              AND (%s = FALSE OR (region = 'AE' AND segment = 'Mid-Market'))
+              AND (%s = FALSE OR region = ANY(%s))
+              AND (%s::text IS NULL OR segment = %s)
             """,
-            (scenario_id, start, end, "AE Mid-Market" in target_entity),
+            (scenario_id, start, end, bool(regions), regions, segment, segment),
         )
         return (round(float(r["val"]), 2), "finance_invoices") if r and r["val"] is not None else (None, "finance_invoices")
 
@@ -325,9 +347,10 @@ def _measure_post_window_metric(
             SELECT ((SUM(recognized_revenue_bhd) - SUM(cogs_bhd)) / NULLIF(SUM(recognized_revenue_bhd), 0)) * 100.0 AS val
             FROM finance_invoices
             WHERE scenario_id = %s AND issued_date BETWEEN %s AND %s
-              AND (%s = FALSE OR (region = 'AE' AND segment = 'Mid-Market'))
+              AND (%s = FALSE OR region = ANY(%s))
+              AND (%s::text IS NULL OR segment = %s)
             """,
-            (scenario_id, start, end, "AE Mid-Market" in target_entity),
+            (scenario_id, start, end, bool(regions), regions, segment, segment),
         )
         return (round(float(r["val"]), 2), "finance_invoices") if r and r["val"] is not None else (None, "finance_invoices")
 
@@ -339,9 +362,10 @@ def _measure_post_window_metric(
             FROM finance_invoices
             WHERE scenario_id = %s AND days_to_pay IS NOT NULL
               AND issued_date BETWEEN %s AND %s
-              AND (%s = FALSE OR (region = 'SA' AND segment = 'Enterprise'))
+              AND (%s = FALSE OR region = ANY(%s))
+              AND (%s::text IS NULL OR segment = %s)
             """,
-            (scenario_id, start, end, "SA Enterprise" in target_entity),
+            (scenario_id, start, end, bool(regions), regions, segment, segment),
         )
         return (round(float(r["val"]), 2), "finance_invoices") if r and r["val"] is not None else (None, "finance_invoices")
 
@@ -352,9 +376,9 @@ def _measure_post_window_metric(
             SELECT (COUNT(*) FILTER (WHERE on_time)::numeric / NULLIF(COUNT(*), 0)) AS val
             FROM service_deliveries
             WHERE scenario_id = %s AND ordered_date BETWEEN %s AND %s
-              AND (%s = FALSE OR region = 'SA')
+              AND (%s = FALSE OR region = ANY(%s))
             """,
-            (scenario_id, start, end, "SA" in target_entity),
+            (scenario_id, start, end, bool(regions), regions),
         )
         return (round(float(r["val"]), 4), "service_deliveries") if r and r["val"] is not None else (None, "service_deliveries")
 
@@ -365,8 +389,9 @@ def _measure_post_window_metric(
             SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY fulfillment_days) AS val
             FROM service_deliveries
             WHERE scenario_id = %s AND ordered_date BETWEEN %s AND %s
+              AND (%s = FALSE OR region = ANY(%s))
             """,
-            (scenario_id, start, end),
+            (scenario_id, start, end, bool(regions), regions),
         )
         return (round(float(r["val"]), 2), "service_deliveries") if r and r["val"] is not None else (None, "service_deliveries")
 
@@ -378,9 +403,9 @@ def _measure_post_window_metric(
             FROM team_capacity_monthly
             WHERE scenario_id = %s
               AND month_date BETWEEN DATE_TRUNC('month', %s::date)::date AND DATE_TRUNC('month', %s::date)::date
-              AND (%s = FALSE OR team_name IN ('Team-KSA', 'Support-BH'))
+              AND (%s = FALSE OR team_name = ANY(%s))
             """,
-            (scenario_id, start, end, "Team-KSA" in target_entity or "Support-BH" in target_entity),
+            (scenario_id, start, end, bool(teams), teams),
         )
         return (round(float(r["val"]), 4), "team_capacity_monthly") if r and r["val"] is not None else (None, "team_capacity_monthly")
 
@@ -392,9 +417,9 @@ def _measure_post_window_metric(
             FROM team_capacity_monthly
             WHERE scenario_id = %s
               AND month_date BETWEEN DATE_TRUNC('month', %s::date)::date AND DATE_TRUNC('month', %s::date)::date
-              AND (%s = FALSE OR team_name IN ('Team-KSA', 'Support-BH'))
+              AND (%s = FALSE OR team_name = ANY(%s))
             """,
-            (scenario_id, start, end, "Team-KSA" in target_entity or "Support-BH" in target_entity),
+            (scenario_id, start, end, bool(teams), teams),
         )
         return (round(float(r["val"]), 3), "team_capacity_monthly") if r and r["val"] is not None else (None, "team_capacity_monthly")
 

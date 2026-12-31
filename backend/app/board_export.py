@@ -195,7 +195,7 @@ def build_board_deck_pptx(
     # SLIDE 2 — Budget vs. Actuals & 90-Day Risk Forecast
     # ------------------------------------------------------------------
     s2 = prs.slides.add_slide(blank)
-    _add_slide_header(s2, "Executive Planning & Forward Exposure", "Budget vs. Actuals Scorecard & 90-Day Lag Risk Forecast", scenario_id, 2)
+    _add_slide_header(s2, "Executive Planning & Forward Exposure", "Synthetic Board Plan vs. Actuals & 90-Day Lag Risk Forecast", scenario_id, 2)
 
     scorecard = bva.get("window_scorecard") or []
     t_shape = s2.shapes.add_table(len(scorecard) + 1, 5, Inches(0.6), Inches(1.22), Inches(7.7), Inches(4.55))
@@ -204,7 +204,7 @@ def build_board_deck_pptx(
     for ci, cw in enumerate(col_widths):
         tbl.columns[ci].width = Inches(cw)
 
-    headers = ["Executive KPI", "Actual", "Board Plan", "Variance", "Status"]
+    headers = ["Executive KPI", "Actual", "Synthetic Plan", "Variance", "Status"]
     for ci, h in enumerate(headers):
         _style_cell(tbl.cell(0, ci), h, size=9, color=C_WHITE, bold=True, fill_color=C_SLATE_900, align=PP_ALIGN.LEFT if ci == 0 else PP_ALIGN.RIGHT)
 
@@ -223,8 +223,8 @@ def build_board_deck_pptx(
 
     _add_text(
         s2, 0.6, 5.95, 7.7, 0.6,
-        f"Window Net MRR Variance vs. Board Plan: {_fmt_bhd(bva.get('total_net_mrr_variance_bhd'), signed=True)}  ·  "
-        f"Board Plan Status: {str(bva.get('board_budget_status', '')).replace('_', ' ').upper()}",
+        f"Window Net MRR Variance vs. Synthetic Board Plan: {_fmt_bhd(bva.get('total_net_mrr_variance_bhd'), signed=True)}  ·  "
+        f"Status: {str(bva.get('board_budget_status', '')).replace('_', ' ').upper()} (Seeded Synthetic AOP)",
         size=10, color=C_SLATE_700, bold=True,
     )
 

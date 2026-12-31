@@ -71,17 +71,18 @@
 
           <select
             v-model="activeRole"
-            aria-label="Active Governance Role"
+            aria-label="Demo Governance Role Switcher"
+            title="Demo role switcher (X-BDI-Role header) — not user login or authentication"
             class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-[11px] font-semibold text-slate-200 focus:border-indigo-400 focus:outline-none"
           >
-            <option value="CEO">Role: CEO</option>
-            <option value="CFO">Role: CFO</option>
-            <option value="VP_SALES">Role: VP Sales</option>
-            <option value="VP_MARKETING">Role: VP Mkt</option>
-            <option value="VP_OPS_SUPPORT">Role: VP Ops</option>
-            <option value="CHRO">Role: CHRO</option>
-            <option value="CTO">Role: CTO</option>
-            <option value="GENERAL_COUNSEL">Role: Gen Counsel</option>
+            <option value="CEO">Demo Role: CEO</option>
+            <option value="CFO">Demo Role: CFO</option>
+            <option value="VP_SALES">Demo Role: VP Sales</option>
+            <option value="VP_MARKETING">Demo Role: VP Mkt</option>
+            <option value="VP_OPS_SUPPORT">Demo Role: VP Ops</option>
+            <option value="CHRO">Demo Role: CHRO</option>
+            <option value="CTO">Demo Role: CTO</option>
+            <option value="GENERAL_COUNSEL">Demo Role: Gen Counsel</option>
           </select>
 
           <select

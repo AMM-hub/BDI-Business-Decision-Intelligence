@@ -117,6 +117,26 @@ class LegalComplianceDepartmentPack(BaseDepartmentModule):
 
         alpha_bonf = reg.default_alpha / max(1, len(curr_rows))
 
+        blocker_rows = fetch_all(
+            conn,
+            """
+            SELECT region, segment, blocker_type, COUNT(*) AS cnt
+            FROM legal_contracts
+            WHERE scenario_id = %s
+              AND submitted_date BETWEEN %s AND %s
+              AND sla_breached
+              AND blocker_type IS NOT NULL
+            GROUP BY region, segment, blocker_type
+            ORDER BY region, segment, cnt DESC
+            """,
+            (scenario_id, analysis_start, analysis_end),
+        )
+        top_blockers_map: dict[tuple[str, str], list[str]] = {}
+        for br in blocker_rows:
+            k = (br["region"], br["segment"])
+            if len(top_blockers_map.setdefault(k, [])) < 3:
+                top_blockers_map[k].append(str(br["blocker_type"]))
+
         findings: list[MetricFinding] = []
         adverse: list[MetricFinding] = []
         bottlenecks: list[EntityBottleneck] = []
@@ -249,6 +269,7 @@ class LegalComplianceDepartmentPack(BaseDepartmentModule):
                             "compliance_exception_rate": round(int(row["exception_count"]) / max(1, curr_n), 4),
                             "breached_acv_bhd": float(row["breached_acv_bhd"]),
                             "slippage_risk_bhd": slippage_risk_bhd,
+                            "top_blockers": top_blockers_map.get(key, []),
                         },
                         recoverable_bhd=slippage_risk_bhd,
                         evidence_table="legal_contracts",

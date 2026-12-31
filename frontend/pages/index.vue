@@ -11,28 +11,34 @@
       <section
         :dir="briefLang === 'ar' ? 'rtl' : 'ltr'"
         class="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-[#0B1120] via-slate-900 to-slate-800 p-6 text-white shadow-[0_14px_40px_-14px_rgba(15,23,42,0.5)]"
-        :class="brief.anomaly_confirmed ? 'border-rose-500/40' : 'border-emerald-500/40'"
+        :class="brief.insufficient_data ? 'border-amber-500/40' : (brief.anomaly_confirmed ? 'border-rose-500/40' : 'border-emerald-500/40')"
       >
         <div
           class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl"
-          :class="brief.anomaly_confirmed ? 'bg-rose-500/20' : 'bg-emerald-500/20'"
+          :class="brief.insufficient_data ? 'bg-amber-500/20' : (brief.anomaly_confirmed ? 'bg-rose-500/20' : 'bg-emerald-500/20')"
         />
         <div class="relative flex flex-wrap items-start justify-between gap-4">
           <div class="max-w-3xl space-y-2.5">
             <div class="flex flex-wrap items-center gap-2">
               <span
                 class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide"
-                :class="brief.anomaly_confirmed
-                  ? 'border-rose-400/40 bg-rose-500/20 text-rose-200'
-                  : 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200'"
+                :class="brief.insufficient_data
+                  ? 'border-amber-400/40 bg-amber-500/20 text-amber-200'
+                  : (brief.anomaly_confirmed
+                    ? 'border-rose-400/40 bg-rose-500/20 text-rose-200'
+                    : 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200')"
               >
                 <span
                   class="h-2 w-2 rounded-full"
-                  :class="brief.anomaly_confirmed ? 'bg-rose-400' : 'bg-emerald-400'"
+                  :class="brief.insufficient_data ? 'bg-amber-400' : (brief.anomaly_confirmed ? 'bg-rose-400' : 'bg-emerald-400')"
                 />
                 {{ briefLang === 'ar'
-                  ? (brief.anomaly_confirmed ? 'تم تأكيد وجود خلل تشغيلي' : 'موسمية طبيعية — لا يلزم أي إجراء')
-                  : (brief.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required') }}
+                  ? (brief.insufficient_data
+                    ? 'بيانات غير كافية — لا يوجد حكم'
+                    : (brief.anomaly_confirmed ? 'تم تأكيد وجود خلل تشغيلي' : 'موسمية طبيعية — لا يلزم أي إجراء'))
+                  : (brief.insufficient_data
+                    ? 'Insufficient Data — No Verdict'
+                    : (brief.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required')) }}
               </span>
               <span
                 v-if="brief.verification_report?.passed"
@@ -218,9 +224,9 @@
             vs {{ formatBhd(overview.mrr_bridge.baseline_avg_new_business_bhd) }} baseline
             <span
               class="ml-1 inline-flex rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
-              :class="overview.mrr_bridge.new_business_test.delta < 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
+              :class="newBizMeanDelta < 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
             >
-              {{ overview.mrr_bridge.new_business_test.delta >= 0 ? '▲ +' : '▼ ' }}{{ formatBhd(overview.mrr_bridge.new_business_test.delta) }}
+              {{ newBizMeanDelta >= 0 ? '▲ +' : '▼ ' }}{{ formatBhd(newBizMeanDelta) }}
             </span>
           </p>
         </div>
@@ -232,8 +238,15 @@
             {{ formatBhd(overview.mrr_bridge.analysis_avg_churn_bhd) }}
           </p>
           <p class="mt-1.5 text-xs text-slate-500 tabular-nums">
-            GRR <strong class="font-mono text-slate-900">{{ formatPct(overview.mrr_bridge.analysis_avg_grr, 2) }}</strong>
-            (baseline {{ formatPct(overview.mrr_bridge.baseline_avg_grr, 2) }})
+            vs {{ formatBhd(overview.mrr_bridge.baseline_avg_churn_bhd) }} baseline
+            <span
+              class="ml-1 inline-flex rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
+              :class="churnMeanDelta > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
+            >
+              {{ churnMeanDelta >= 0 ? '▲ +' : '▼ ' }}{{ formatBhd(churnMeanDelta) }}
+            </span>
+            · GRR <strong class="font-mono text-slate-900">{{ formatPct(overview.mrr_bridge.analysis_avg_grr, 2) }}</strong>
+            ({{ formatPct(overview.mrr_bridge.baseline_avg_grr, 2) }})
           </p>
         </div>
 
@@ -264,7 +277,7 @@
       <section v-if="planning" class="grid gap-4 md:grid-cols-3">
         <div class="bdi-card flex items-center justify-between gap-3 p-4">
           <div>
-            <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Net MRR vs. Board Plan</p>
+            <p class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Net MRR vs. Synthetic Board Plan</p>
             <p
               class="mt-1 font-mono text-xl font-bold tabular-nums"
               :class="planning.budget_vs_actuals.total_net_mrr_variance_bhd < 0 ? 'text-rose-700' : 'text-emerald-700'"
@@ -333,12 +346,22 @@
         </div>
 
         <div
-          v-if="!brief.claims.length"
+          v-if="!brief.claims.length && brief.insufficient_data"
+          class="rounded-xl border border-amber-200 bg-amber-50/70 p-6"
+        >
+          <h3 class="text-sm font-semibold text-amber-900">Insufficient Data for Analysis Window</h3>
+          <p class="mt-1 text-xs leading-relaxed text-amber-800">
+            Zero operational records exist in PostgreSQL for <code>{{ brief.analysis_window }}</code> under scenario <code>{{ brief.scenario_id }}</code>. No incident alert or seasonal clearance verdict can be issued. Choose a window overlapping loaded data.
+          </p>
+        </div>
+
+        <div
+          v-else-if="!brief.claims.length"
           class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-6"
         >
           <h3 class="text-sm font-semibold text-emerald-900">No Operational Fault Detected</h3>
           <p class="mt-1 text-xs leading-relaxed text-emerald-800">
-            Year-over-year and seasonality-adjusted tests across Marketing, Sales, Support &amp; Onboarding, and External Market indices stayed inside normal recurring GCC summer ranges. All distracting external headlines were explicitly tested and rejected below.
+            Year-over-year and seasonality-adjusted tests across registered departments and external market indices stayed inside normal baseline ranges. All uncorroborated external headlines were explicitly tested and rejected below.
           </p>
         </div>
 
@@ -401,12 +424,12 @@
         </div>
       </section>
 
-      <!-- Inline PostgreSQL-Grounded AI Case Analyst -->
+      <!-- Inline PostgreSQL-Grounded Case Q&A Panel -->
       <CaseAiPanel
         class="no-print"
         :scenario-id="selectedScenarioId"
-        :title="`Ask AI About ${selectedScenarioId}`"
-        subtitle="Question the root causes, rejected headlines, rep fairness, or draft a boardroom summary — every ID verified against PostgreSQL."
+        :title="liveLlmEnabled ? `Ask AI About ${selectedScenarioId}` : `Ask Case Q&A About ${selectedScenarioId}`"
+        :subtitle="liveLlmEnabled ? 'Question the root causes, rejected headlines, or recommended actions — every ID verified against PostgreSQL.' : 'Keyword-based Q&A over deterministic PostgreSQL evidence (no live LLM active).'"
       />
 
       <!-- Competitor Counter-Move Playbook (shown when corroborated) -->
@@ -564,6 +587,7 @@ const {
   createAction,
   openCaseAi,
   openEvidenceDrawer,
+  liveLlmEnabled,
   formatBhd,
   formatPct,
   formatNum,
@@ -593,8 +617,23 @@ const auditStatus = ref<{ tone: 'success' | 'warning' | 'error'; message: string
 const trackedActionIdx = ref<Record<number, 'saving' | 'saved' | 'error'>>({})
 const trackFeedback = ref('')
 
+const newBizMeanDelta = computed(() => {
+  const m = overview.value?.mrr_bridge
+  if (!m) return 0
+  return m.new_business_mean_delta_bhd ?? Number((m.analysis_avg_new_business_bhd - m.baseline_avg_new_business_bhd).toFixed(2))
+})
+
+const churnMeanDelta = computed(() => {
+  const m = overview.value?.mrr_bridge
+  if (!m) return 0
+  return m.churn_mean_delta_bhd ?? Number((m.analysis_avg_churn_bhd - m.baseline_avg_churn_bhd).toFixed(2))
+})
+
 const arabicHeadlineSummary = computed(() => {
   if (!brief.value) return ''
+  if (brief.value.insufficient_data) {
+    return `لا توجد بيانات تشغيلية كافية خلال الفترة (${brief.value.analysis_window}) لإصدار حكم تحقيقي.`
+  }
   if (!brief.value.anomaly_confirmed) {
     return `تؤكد المقارنة السنوية (${brief.value.analysis_window}) أن التراجع الموسمي طبيعي في دول الخليج ولا توجد أعطال تشغيلية تتطلب تدخلاً إدارياً.`
   }
@@ -711,7 +750,7 @@ const buildFallbackMarkdown = (): string => {
   const lines: string[] = [
     `# BDI Executive Investigation Brief — ${b.scenario_id}: ${ov?.name || b.scenario_id}`,
     '',
-    `- **Verdict:** ${b.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required'}`,
+    `- **Verdict:** ${b.insufficient_data ? 'Insufficient Data — No Verdict' : (b.anomaly_confirmed ? 'Incident Confirmed' : 'Normal Seasonality — No Action Required')}`,
     `- **Analysis Window:** ${b.analysis_window}`,
     `- **Baseline Window:** ${b.baseline_window}`,
     `- **Entry Mode:** ${b.entry_mode}`,

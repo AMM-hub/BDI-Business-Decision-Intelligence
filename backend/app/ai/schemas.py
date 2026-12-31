@@ -116,6 +116,7 @@ class VerificationSummary(BaseModel):
 
 class Stage1Draft(BaseModel):
     anomaly_confirmed: bool
+    insufficient_data: bool = False
     headline_summary: str
     claims: list[EvidenceClaim] = Field(default_factory=list)
     team_execution_feedback: list[TeamFeedbackItem] = Field(default_factory=list)
@@ -143,6 +144,7 @@ class ExecutiveInvestigationBrief(BaseModel):
     model_used: str
     pipeline_mode: Literal["with_challenge", "without_challenge"] = "with_challenge"
     is_live_llm: bool = False
+    insufficient_data: bool = False
     anomaly_confirmed: bool
     headline_summary: str
     claims: list[EvidenceClaim] = Field(default_factory=list)

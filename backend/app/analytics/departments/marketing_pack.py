@@ -388,6 +388,10 @@ class MarketingDepartmentPack(BaseDepartmentModule):
                             f"{(b['mql_to_sql_rate'] or 0):.1%} -> {(c['mql_to_sql_rate'] or 0):.1%}."
                         ),
                         metrics={
+                            "channel": c["channel"],
+                            "campaign_name": c["name"],
+                            "target_region": c["target_region"],
+                            "target_segment": c["target_segment"],
                             "spend_bhd": c["spend_bhd"],
                             "baseline_spend_bhd_scaled": round((b["spend_bhd"] / max(1, (baseline_end - baseline_start).days + 1)) * days_curr, 2),
                             "clicks": c["clicks"],

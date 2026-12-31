@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,10 @@ from backend.app.analytics.metrics_registry import MetricRegistry, load_metric_r
 from backend.app.analytics.mrr_bridge import MrrBridgeSummary, compute_mrr_bridge
 
 
+class InvalidWindowError(ValueError):
+    """Raised when an investigation or overview window has reversed dates."""
+
+
 class DeterministicEvidenceBundle(BaseModel):
     scenario_id: str
     scenario_name: str
@@ -30,6 +34,8 @@ class DeterministicEvidenceBundle(BaseModel):
     analysis_end: str
     baseline_start: str
     baseline_end: str
+    data_sufficiency: Literal["sufficient", "insufficient"] = "sufficient"
+    analysis_window_observations: int = 0
     anomaly_detected: bool
     primary_anomaly_departments: list[str] = Field(default_factory=list)
     registered_departments: list[str] = Field(default_factory=list)
@@ -251,7 +257,47 @@ def build_evidence_bundle(
         a_end = analysis_end or sc["analysis_end"]
         b_start = baseline_start or sc["baseline_start"]
         b_end = baseline_end or sc["baseline_end"]
+        if a_start > a_end:
+            raise InvalidWindowError(f"analysis_start ({a_start}) must be on or before analysis_end ({a_end}).")
+        if b_start > b_end:
+            raise InvalidWindowError(f"baseline_start ({b_start}) must be on or before baseline_end ({b_end}).")
         mode = entry_mode or sc["default_entry_mode"]
+
+        obs_row = fetch_one(
+            conn,
+            """
+            SELECT (
+                (SELECT COUNT(*) FROM mrr_ledger WHERE scenario_id = %s AND ledger_month BETWEEN DATE_TRUNC('month', %s::date)::date AND DATE_TRUNC('month', %s::date)::date)
+              + (SELECT COUNT(*) FROM campaign_daily_metrics WHERE scenario_id = %s AND metric_date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM market_daily_metrics WHERE scenario_id = %s AND metric_date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM leads WHERE scenario_id = %s AND (created_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM opportunities WHERE scenario_id = %s AND closed_at IS NOT NULL AND (closed_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM support_tickets WHERE scenario_id = %s AND (created_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM finance_invoices WHERE scenario_id = %s AND issued_date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM service_deliveries WHERE scenario_id = %s AND ordered_date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM product_releases WHERE scenario_id = %s AND release_date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM it_incidents WHERE scenario_id = %s AND (occurred_at AT TIME ZONE 'Asia/Bahrain')::date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM procurement_orders WHERE scenario_id = %s AND ordered_date BETWEEN %s AND %s)
+              + (SELECT COUNT(*) FROM legal_contracts WHERE scenario_id = %s AND submitted_date BETWEEN %s AND %s)
+            )::int AS obs_count
+            """,
+            (
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+                scenario_id, a_start, a_end,
+            ),
+        )
+        obs_count = int(obs_row["obs_count"]) if obs_row and obs_row["obs_count"] is not None else 0
+        is_insufficient = obs_count == 0
 
         mrr = compute_mrr_bridge(conn, scenario_id, a_start, a_end, b_start, b_end)
 
@@ -286,22 +332,27 @@ def build_evidence_bundle(
             affected_segments=affected_segments,
         )
 
-        primary_depts = [
-            dept_id
-            for dept_id, res in dept_results.items()
-            if res.health_status == "critical" or len(res.bottlenecks) > 0
-        ]
-        if ext.cross_region_demand_shock and ext.lead_volume_test.is_significant and ext.lead_volume_test.direction == "lower":
-            primary_depts.append("external_market")
+        if is_insufficient:
+            primary_depts: list[str] = []
+            anomaly_detected = False
+            active_causal_path: dict[str, Any] = {"nodes": [], "edges": []}
+        else:
+            primary_depts = [
+                dept_id
+                for dept_id, res in dept_results.items()
+                if res.health_status == "critical" or len(res.bottlenecks) > 0
+            ]
+            if ext.cross_region_demand_shock and ext.lead_volume_test.is_significant and ext.lead_volume_test.direction == "lower":
+                primary_depts.append("external_market")
 
-        anomaly_detected = bool(primary_depts) or bool(ext.corroborated_signals)
-        active_causal_path = compute_active_causal_path(
-            metric_reg=metric_reg,
-            dept_results=dept_results,
-            ext=ext,
-            primary_anomaly_departments=primary_depts,
-            anomaly_detected=anomaly_detected,
-        )
+            anomaly_detected = bool(primary_depts) or bool(ext.corroborated_signals)
+            active_causal_path = compute_active_causal_path(
+                metric_reg=metric_reg,
+                dept_results=dept_results,
+                ext=ext,
+                primary_anomaly_departments=primary_depts,
+                anomaly_detected=anomaly_detected,
+            )
 
         return DeterministicEvidenceBundle(
             scenario_id=scenario_id,
@@ -314,6 +365,8 @@ def build_evidence_bundle(
             analysis_end=a_end.isoformat(),
             baseline_start=b_start.isoformat(),
             baseline_end=b_end.isoformat(),
+            data_sufficiency="insufficient" if is_insufficient else "sufficient",
+            analysis_window_observations=obs_count,
             anomaly_detected=anomaly_detected,
             primary_anomaly_departments=primary_depts,
             registered_departments=dept_registry.list_ids(),

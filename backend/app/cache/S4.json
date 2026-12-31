@@ -9,6 +9,7 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": true,
   "headline_summary": "Incident confirmed in sales (2026-04-01 to 2026-06-30); 1 uncorroborated external signal(s) rejected.",
   "claims": [
@@ -17,26 +18,26 @@
       "department_scope": "sales",
       "evidence_tier": "confirmed_cause",
       "root_cause_code": "competitor_pricing_pressure",
-      "statement": "SA Mid-Market win rate dropped 44.9% -> 16.2% while competitor_pricing losses surged 8.3% -> 56.7%, corroborated by external pricing activity (estimated ARR at risk: BHD 650,749.54).",
+      "statement": "SA Mid-Market win rate dropped 45.3% -> 15.1% while competitor_pricing losses surged 13.1% -> 60.7%, corroborated by external pricing activity (estimated ARR at risk: BHD 221,150.36).",
       "metric_citations": [
         {
           "metric_key": "sales::SA Mid-Market::overall_win_rate",
           "metric_id": "overall_win_rate",
           "scope_label": "SA Mid-Market",
-          "current_value": 0.162,
-          "baseline_value": 0.4486,
-          "delta": -0.2866,
-          "stat_test_value": -6.531,
+          "current_value": 0.1509,
+          "baseline_value": 0.4533,
+          "delta": -0.3024,
+          "stat_test_value": -6.621,
           "p_value": 0.0
         },
         {
           "metric_key": "sales::SA Mid-Market::competitor_mention_loss_share",
           "metric_id": "competitor_mention_loss_share",
           "scope_label": "SA Mid-Market",
-          "current_value": 0.5667,
-          "baseline_value": 0.0829,
-          "delta": 0.4838,
-          "stat_test_value": 9.751,
+          "current_value": 0.6074,
+          "baseline_value": 0.1307,
+          "delta": 0.4768,
+          "stat_test_value": 9.141,
           "p_value": 0.0
         }
       ],
@@ -44,12 +45,12 @@
         {
           "table": "opportunities",
           "ids": [
-            "OPP-003424",
-            "OPP-003360",
-            "OPP-003266",
-            "OPP-003337",
-            "OPP-003340",
-            "OPP-003372"
+            "OPP-004094",
+            "OPP-003969",
+            "OPP-004007",
+            "OPP-004072",
+            "OPP-003973",
+            "OPP-004059"
           ],
           "sample_count": 6
         },
@@ -61,7 +62,7 @@
           "sample_count": 1
         }
       ],
-      "recoverable_impact_bhd": 650749.54
+      "recoverable_impact_bhd": 221150.36
     }
   ],
   "team_execution_feedback": [
@@ -70,27 +71,13 @@
       "entity_id": "REP-03",
       "department_id": "sales",
       "classification": "external_competitor_drag",
-      "coaching_or_action_feedback": "REP-03 maintained normal lead response (3.48h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
+      "coaching_or_action_feedback": "REP-03 maintained normal lead response (3.23h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
       "recoverable_bhd": 0.0,
       "cited_record_ids": [
-        "OPP-003266",
-        "OPP-003337",
-        "OPP-003372",
-        "OPP-003406"
-      ]
-    },
-    {
-      "entity_type": "rep",
-      "entity_id": "REP-04",
-      "department_id": "sales",
-      "classification": "external_competitor_drag",
-      "coaching_or_action_feedback": "REP-04 maintained normal lead response (3.56h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
-      "recoverable_bhd": 0.0,
-      "cited_record_ids": [
-        "OPP-003424",
-        "OPP-003414",
-        "OPP-003340",
-        "OPP-003289"
+        "OPP-004120",
+        "OPP-004038",
+        "OPP-004094",
+        "OPP-004087"
       ]
     },
     {
@@ -98,13 +85,13 @@
       "entity_id": "REP-05",
       "department_id": "sales",
       "classification": "external_competitor_drag",
-      "coaching_or_action_feedback": "REP-05 maintained normal lead response (3.55h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
+      "coaching_or_action_feedback": "REP-05 maintained normal lead response (3.34h); lower win rate tracks regional competitor pricing pressure rather than rep follow-up failure.",
       "recoverable_bhd": 0.0,
       "cited_record_ids": [
-        "OPP-003360",
-        "OPP-003387",
-        "OPP-003353",
-        "OPP-003331"
+        "OPP-004084",
+        "OPP-004032",
+        "OPP-004073",
+        "OPP-003973"
       ]
     }
   ],
@@ -114,7 +101,7 @@
       "signal_id": "SIG-2026-001",
       "affected_region": "SA",
       "affected_segment": "Mid-Market",
-      "corroborated_loss_share": 0.5667,
+      "corroborated_loss_share": 0.6074,
       "counter_strategy": "Deploy targeted SA Mid-Market pricing guardrails, refresh COMP-ALPHA competitive battlecards emphasizing implementation SLA and TCO, and introduce pre-approved multi-year discount authority exclusively for competitive mid-market deals.",
       "owner_dept": "sales",
       "verification_kpi": "overall_win_rate"
@@ -140,14 +127,14 @@
       "signal_or_entity_ref": "SIG-2026-001",
       "check_category": "red_herring_scope",
       "verdict": "upheld",
-      "evidence_reason": "Matches affected scope (SA / Mid-Market) and timing (2026-04-01); CRM lost-deal mentions for COMP-ALPHA surged from 11.4% to 58.7% (z=9.304)."
+      "evidence_reason": "Matches affected scope (SA / Mid-Market) and timing (2026-04-01); CRM lost-deal mentions for COMP-ALPHA surged from 13.6% to 60.7% (z=9.023)."
     },
     {
-      "hypothesis_tested": "Sales rep follow-up delays caused SA Mid-Market win-rate drop",
+      "hypothesis_tested": "Sales rep follow-up delays caused SA \u2014 Mid-Market win-rate drop",
       "signal_or_entity_ref": "rep_response_vs_competitor_pricing",
       "check_category": "lag_attribution",
       "verdict": "rejected",
-      "evidence_reason": "Team-KSA reps maintained normal response times (~3.5h); losses concentrated specifically in SA Mid-Market with surging COMP-ALPHA competitor_pricing mentions."
+      "evidence_reason": "Team-KSA maintained normal response times (median 3.3h); losses concentrated specifically in SA \u2014 Mid-Market with surging COMP-ALPHA competitor_pricing mentions."
     },
     {
       "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
@@ -169,8 +156,8 @@
       "priority": "high",
       "owner_dept": "sales",
       "target_entity": "SA Mid-Market",
-      "action": "Activate competitive deal-desk guardrails against COMP-ALPHA pricing, update TCO battlecards, and track weekly win rate recovery.",
-      "recoverable_impact_bhd": 650749.54,
+      "action": "Activate competitive deal-desk guardrails in SA Mid-Market against COMP-ALPHA pricing, update TCO battlecards, and track weekly win rate recovery.",
+      "recoverable_impact_bhd": 221150.36,
       "expected_verification_metric": "overall_win_rate",
       "expected_lag_days": 30
     }

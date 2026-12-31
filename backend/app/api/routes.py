@@ -10,11 +10,11 @@ import json
 import os
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import PlainTextResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from backend.app.actions_engine import create_action, list_actions, update_action, verify_action_impact
 from backend.app.ai.case_chat import answer_case_question
@@ -33,11 +33,21 @@ from backend.app.alerts_engine import (
 from backend.app.analytics.cohort_tracer import trace_cohorts
 from backend.app.analytics.db import ALLOWED_EVIDENCE_TABLES, fetch_all, fetch_evidence_rows, fetch_one, get_conn
 from backend.app.analytics.departments import create_default_registry
-from backend.app.analytics.investigator_bundle import DeterministicEvidenceBundle, build_evidence_bundle
+from backend.app.analytics.investigator_bundle import (
+    DeterministicEvidenceBundle,
+    InvalidWindowError,
+    build_evidence_bundle,
+)
 from backend.app.analytics.metrics_registry import load_industry_packs, load_metric_registry
 from backend.app.board_export import build_board_deck_pptx
 from backend.app.connectors.live_signals import is_live_signals_enabled, sync_live_signals_for_scenario
-from backend.app.governance import list_audit_log, list_roles, log_audit_event, normalize_role
+from backend.app.governance import (
+    list_audit_log,
+    list_roles,
+    log_audit_event,
+    require_role_permission,
+    require_valid_role,
+)
 from backend.app.planning_engine import get_fx_rates_payload, get_scenario_planning, list_operating_budgets, update_operating_budget
 from backend.app.simulator import run_simulation
 from backend.app.uploader import get_csv_template, ingest_csv_upload, list_uploadable_tables, validate_csv_upload
@@ -89,6 +99,14 @@ class InvestigateRequest(BaseModel):
     model: str | None = None
     base_url: str | None = None
     skip_challenge: bool = False
+
+    @model_validator(mode="after")
+    def _validate_date_ranges(self) -> InvestigateRequest:
+        if self.analysis_start and self.analysis_end and self.analysis_start > self.analysis_end:
+            raise ValueError(f"analysis_start ({self.analysis_start}) must be on or before analysis_end ({self.analysis_end}).")
+        if self.baseline_start and self.baseline_end and self.baseline_start > self.baseline_end:
+            raise ValueError(f"baseline_start ({self.baseline_start}) must be on or before baseline_end ({self.baseline_end}).")
+        return self
 
 
 class LiveSyncRequest(BaseModel):
@@ -214,7 +232,13 @@ def _render_executive_brief_markdown(
     scenario_id = brief.get("scenario_id", bundle.scenario_id)
     currency = str(brief.get("currency") or bundle.currency).strip()
     anomaly_confirmed = bool(brief.get("anomaly_confirmed"))
-    verdict = "INCIDENT CONFIRMED" if anomaly_confirmed else "NORMAL SEASONALITY — NO ACTION REQUIRED"
+    insufficient_data = bool(brief.get("insufficient_data"))
+    if insufficient_data:
+        verdict = "INSUFFICIENT DATA — NO VERDICT"
+    elif anomaly_confirmed:
+        verdict = "INCIDENT CONFIRMED"
+    else:
+        verdict = "NORMAL SEASONALITY — NO ACTION REQUIRED"
     clean_name = bundle.scenario_name.removeprefix(f"{scenario_id} — ").removeprefix(f"{scenario_id}: ")
 
     lines: list[str] = [
@@ -419,6 +443,8 @@ def scenario_overview(
             baseline_start=baseline_start,
             baseline_end=baseline_end,
         )
+    except InvalidWindowError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
@@ -577,7 +603,13 @@ def scenario_competitors(scenario_id: str) -> dict[str, Any]:
 
 
 @router.patch("/scenarios/{scenario_id}/competitors/{competitor_id}")
-def update_competitor_watchlist(scenario_id: str, competitor_id: str, body: CompetitorWatchUpdate) -> dict[str, Any]:
+def update_competitor_watchlist(
+    scenario_id: str,
+    competitor_id: str,
+    body: CompetitorWatchUpdate,
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    norm_role = require_role_permission(x_bdi_role, "manage_competitors")
     with get_conn() as conn:
         _require_scenario(conn, scenario_id)
         with conn.transaction():
@@ -592,6 +624,14 @@ def update_competitor_watchlist(scenario_id: str, competitor_id: str, body: Comp
                 )
                 if cur.rowcount == 0:
                     raise HTTPException(status_code=404, detail=f"Competitor '{competitor_id}' not found in '{scenario_id}'.")
+            log_audit_event(
+                conn,
+                actor_role=norm_role,
+                action_type="update_competitor_watchlist",
+                scenario_id=scenario_id,
+                resource_ref=competitor_id,
+                details={"is_watched": body.is_watched},
+            )
         row = fetch_one(
             conn,
             "SELECT * FROM competitors WHERE scenario_id = %s AND competitor_id = %s",
@@ -601,7 +641,12 @@ def update_competitor_watchlist(scenario_id: str, competitor_id: str, body: Comp
 
 
 @router.post("/scenarios/{scenario_id}/signals/sync-live")
-def sync_live_signals(scenario_id: str, body: LiveSyncRequest) -> dict[str, Any]:
+def sync_live_signals(
+    scenario_id: str,
+    body: LiveSyncRequest,
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
+) -> dict[str, Any]:
+    require_role_permission(x_bdi_role, "sync_signals")
     if not is_live_signals_enabled():
         raise HTTPException(
             status_code=403,
@@ -651,16 +696,19 @@ def run_investigation(scenario_id: str, body: InvestigateRequest) -> dict[str, A
         model=body.model,
         base_url=body.base_url,
     )
-    brief, _ = run_investigation_pipeline(
-        scenario_id,
-        entry_mode=body.entry_mode,
-        analysis_start=body.analysis_start,
-        analysis_end=body.analysis_end,
-        baseline_start=body.baseline_start,
-        baseline_end=body.baseline_end,
-        llm_config=cfg,
-        skip_challenge=body.skip_challenge,
-    )
+    try:
+        brief, _ = run_investigation_pipeline(
+            scenario_id,
+            entry_mode=body.entry_mode,
+            analysis_start=body.analysis_start,
+            analysis_end=body.analysis_end,
+            baseline_start=body.baseline_start,
+            baseline_end=body.baseline_end,
+            llm_config=cfg,
+            skip_challenge=body.skip_challenge,
+        )
+    except InvalidWindowError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return brief.model_dump(mode="json")
 
 
@@ -729,37 +777,80 @@ def get_benchmark_results() -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+class PricingDiscountParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    discount_pct: float = Field(default=10.0, ge=0.0, le=50.0, allow_inf_nan=False)
+    win_rate_lift_pp: float = Field(default=6.0, ge=-50.0, le=50.0, allow_inf_nan=False)
+
+
+class HeadcountCapacityParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    target_dept: str = Field(default="hr_capacity", min_length=1, max_length=64)
+    added_ftes: int = Field(default=2, ge=1, le=50)
+    monthly_cost_bhd: float = Field(default=1600.0, gt=0.0, le=50000.0, allow_inf_nan=False)
+    ramp_months: float = Field(default=3.0, ge=0.0, le=24.0, allow_inf_nan=False)
+
+
+class MarketingReallocationParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    shift_pct: float = Field(default=30.0, ge=5.0, le=80.0, allow_inf_nan=False)
+
+
+class WorkingCapitalOpsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dso_reduction_days: float = Field(default=15.0, ge=0.0, le=90.0, allow_inf_nan=False)
+    delay_reduction_pct: float = Field(default=50.0, ge=0.0, le=90.0, allow_inf_nan=False)
+
+
+_SIM_PARAM_MODELS: dict[str, type[BaseModel]] = {
+    "pricing_discount": PricingDiscountParams,
+    "headcount_capacity": HeadcountCapacityParams,
+    "marketing_reallocation": MarketingReallocationParams,
+    "working_capital_ops": WorkingCapitalOpsParams,
+}
+
+
 class ActionCreateRequest(BaseModel):
     scenario_id: str
     claim_id: str | None = None
-    title: str
+    title: str = Field(min_length=1, max_length=240)
     description: str | None = None
     owner_dept: str = "sales"
     owner_role: str | None = None
     target_entity: str = "Company"
-    priority: str = "high"
-    status: str = "open"
+    priority: Literal["high", "medium", "low"] = "high"
+    status: Literal["open", "in_progress", "implemented", "verified", "closed"] = "open"
     due_date: date | None = None
     target_metric_id: str | None = None
-    baseline_metric_value: float | None = None
-    target_metric_value: float | None = None
-    estimated_impact_bhd: float | None = None
+    baseline_metric_value: float | None = Field(default=None, allow_inf_nan=False)
+    target_metric_value: float | None = Field(default=None, allow_inf_nan=False)
+    estimated_impact_bhd: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class ActionUpdateRequest(BaseModel):
-    title: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=240)
     description: str | None = None
-    priority: str | None = None
-    status: str | None = None
+    priority: Literal["high", "medium", "low"] | None = None
+    status: Literal["open", "in_progress", "implemented", "verified", "closed"] | None = None
     due_date: date | None = None
     owner_role: str | None = None
     target_metric_id: str | None = None
-    target_metric_value: float | None = None
+    target_metric_value: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class SimulationRequest(BaseModel):
-    sim_type: str = "pricing_discount"
-    params: dict[str, Any] = {}
+    sim_type: Literal["pricing_discount", "headcount_capacity", "marketing_reallocation", "working_capital_ops"] = "pricing_discount"
+    params: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _validate_sim_params(self) -> SimulationRequest:
+        model_cls = _SIM_PARAM_MODELS[self.sim_type]
+        try:
+            validated = model_cls.model_validate(self.params)
+        except ValidationError as exc:
+            raise ValueError(f"Invalid parameters for '{self.sim_type}': {exc.errors()[0]['msg']} ({exc.errors()[0]['loc']})") from exc
+        self.params = validated.model_dump()
+        return self
 
 
 class CsvValidateRequest(BaseModel):
@@ -778,9 +869,9 @@ class CsvIngestRequest(BaseModel):
 
 
 class AlertRuleUpdateRequest(BaseModel):
-    threshold_value: float | None = None
-    operator: str | None = None
-    channel: str | None = None
+    threshold_value: float | None = Field(default=None, allow_inf_nan=False)
+    operator: Literal["gt", "lt"] | None = None
+    channel: Literal["teams", "slack", "email"] | None = None
     recipient_role: str | None = None
     enabled: bool | None = None
 
@@ -807,11 +898,11 @@ def api_list_actions(
 @router.post("/actions")
 def api_create_action(
     body: ActionCreateRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
         _require_scenario(conn, body.scenario_id)
-        item = create_action(conn, body.model_dump(mode="json"), actor_role=x_bdi_role)
+        item = create_action(conn, body.model_dump(mode="json"), actor_role=x_bdi_role or "")
         conn.commit()
     return {"action": item}
 
@@ -820,10 +911,10 @@ def api_create_action(
 def api_update_action(
     action_id: str,
     body: ActionUpdateRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
-        item = update_action(conn, action_id, body.model_dump(mode="json", exclude_none=True), actor_role=x_bdi_role)
+        item = update_action(conn, action_id, body.model_dump(mode="json", exclude_none=True), actor_role=x_bdi_role or "")
         conn.commit()
     return {"action": item}
 
@@ -831,10 +922,10 @@ def api_update_action(
 @router.post("/actions/{action_id}/verify")
 def api_verify_action(
     action_id: str,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
-        item = verify_action_impact(conn, action_id, actor_role=x_bdi_role)
+        item = verify_action_impact(conn, action_id, actor_role=x_bdi_role or "")
         conn.commit()
     return {"action": item}
 
@@ -843,14 +934,15 @@ def api_verify_action(
 def api_simulate_scenario(
     scenario_id: str,
     body: SimulationRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
+    norm_role = require_valid_role(x_bdi_role)
     with get_conn() as conn:
         _require_scenario(conn, scenario_id)
         result = run_simulation(scenario_id, body.sim_type, body.params)
         log_audit_event(
             conn,
-            actor_role=normalize_role(x_bdi_role),
+            actor_role=norm_role,
             action_type="run_simulation",
             scenario_id=scenario_id,
             resource_ref=body.sim_type,
@@ -885,7 +977,7 @@ def api_upload_validate(body: CsvValidateRequest) -> dict[str, Any]:
 @router.post("/upload/ingest")
 def api_upload_ingest(
     body: CsvIngestRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
         res = ingest_csv_upload(
@@ -896,7 +988,7 @@ def api_upload_ingest(
             body.workspace_name,
             analysis_start=body.analysis_start,
             analysis_end=body.analysis_end,
-            actor_role=x_bdi_role,
+            actor_role=x_bdi_role or "",
         )
         conn.commit()
     return res
@@ -912,10 +1004,10 @@ def api_list_alert_rules() -> dict[str, Any]:
 def api_update_alert_rule(
     rule_id: str,
     body: AlertRuleUpdateRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
-        rule = update_alert_rule(conn, rule_id, body.model_dump(mode="json", exclude_none=True), actor_role=x_bdi_role)
+        rule = update_alert_rule(conn, rule_id, body.model_dump(mode="json", exclude_none=True), actor_role=x_bdi_role or "")
         conn.commit()
     return {"rule": rule}
 
@@ -923,11 +1015,11 @@ def api_update_alert_rule(
 @router.post("/alerts/scan")
 def api_scan_alerts(
     body: AlertScanRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
         _require_scenario(conn, body.scenario_id)
-        res = scan_alerts(conn, body.scenario_id, actor_role=x_bdi_role)
+        res = scan_alerts(conn, body.scenario_id, actor_role=x_bdi_role or "")
         conn.commit()
     return res
 
@@ -944,10 +1036,10 @@ def api_list_alert_events(
 @router.patch("/alerts/events/{event_id}/ack")
 def api_ack_alert_event(
     event_id: str,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
-        ev = acknowledge_alert_event(conn, event_id, actor_role=x_bdi_role)
+        ev = acknowledge_alert_event(conn, event_id, actor_role=x_bdi_role or "")
         conn.commit()
     return {"event": ev}
 
@@ -964,13 +1056,13 @@ class AlertDispatchRequest(BaseModel):
 @router.post("/alerts/digest")
 def api_run_alert_digest(
     body: AlertDigestRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
         digest = run_executive_digest(
             conn,
             scenario_ids=body.scenario_ids,
-            actor_role=x_bdi_role,
+            actor_role=x_bdi_role or "",
             dispatch_webhooks=body.dispatch_webhooks,
         )
         conn.commit()
@@ -981,13 +1073,13 @@ def api_run_alert_digest(
 def api_dispatch_alert_event(
     event_id: str,
     body: AlertDispatchRequest | None = None,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
         res = dispatch_alert_event(
             conn,
             event_id,
-            actor_role=x_bdi_role,
+            actor_role=x_bdi_role or "",
             webhook_url=body.webhook_url if body else None,
         )
         conn.commit()
@@ -1006,14 +1098,14 @@ def api_audit_log(limit: int = Query(default=80)) -> dict[str, Any]:
 
 
 class BudgetUpdateRequest(BaseModel):
-    target_new_business_mrr_bhd: float | None = None
-    target_churn_mrr_bhd: float | None = None
-    target_ending_mrr_bhd: float | None = None
-    target_marketing_spend_bhd: float | None = None
-    target_gross_margin_pct: float | None = None
-    target_dso_days: float | None = None
-    target_on_time_delivery_pct: float | None = None
-    target_vacancy_rate_pct: float | None = None
+    target_new_business_mrr_bhd: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    target_churn_mrr_bhd: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    target_ending_mrr_bhd: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    target_marketing_spend_bhd: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    target_gross_margin_pct: float | None = Field(default=None, ge=0.0, le=100.0, allow_inf_nan=False)
+    target_dso_days: float | None = Field(default=None, ge=0.0, allow_inf_nan=False)
+    target_on_time_delivery_pct: float | None = Field(default=None, ge=0.0, le=100.0, allow_inf_nan=False)
+    target_vacancy_rate_pct: float | None = Field(default=None, ge=0.0, le=100.0, allow_inf_nan=False)
 
 
 @router.get("/planning/budgets")
@@ -1026,14 +1118,14 @@ def api_list_operating_budgets() -> dict[str, Any]:
 def api_update_operating_budget(
     budget_month: date,
     body: BudgetUpdateRequest,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> dict[str, Any]:
     with get_conn() as conn:
         row = update_operating_budget(
             conn,
             budget_month,
             body.model_dump(mode="json", exclude_none=True),
-            actor_role=x_bdi_role,
+            actor_role=x_bdi_role or "",
         )
         conn.commit()
     return {"budget": row}
@@ -1058,6 +1150,8 @@ def api_scenario_planning(
                 baseline_start=baseline_start,
                 baseline_end=baseline_end,
             )
+        except InvalidWindowError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -1065,8 +1159,9 @@ def api_scenario_planning(
 @router.get("/scenarios/{scenario_id}/board-deck.pptx")
 def api_export_board_deck_pptx(
     scenario_id: str,
-    x_bdi_role: str = Header(default="CEO", alias="X-BDI-Role"),
+    x_bdi_role: str | None = Header(default=None, alias="X-BDI-Role"),
 ) -> Response:
+    norm_role = require_valid_role(x_bdi_role)
     with get_conn() as conn:
         _require_scenario(conn, scenario_id)
         cache_path = CACHE_DIR / f"{scenario_id}.json"
@@ -1084,7 +1179,7 @@ def api_export_board_deck_pptx(
         pptx_bytes = build_board_deck_pptx(scenario_id, brief, bundle, planning, scenario_actions)
         log_audit_event(
             conn,
-            actor_role=normalize_role(x_bdi_role),
+            actor_role=norm_role,
             action_type="export_board_deck",
             scenario_id=scenario_id,
             resource_ref=f"BDI_Board_Deck_{scenario_id}.pptx",

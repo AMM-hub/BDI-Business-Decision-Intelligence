@@ -139,6 +139,25 @@ class OperationsDepartmentPack(BaseDepartmentModule):
 
         alpha_bonf = reg.default_alpha / max(1, len(curr_rows))
 
+        delay_reason_rows = fetch_all(
+            conn,
+            """
+            SELECT region, delay_reason, COUNT(*) AS cnt
+            FROM service_deliveries
+            WHERE scenario_id = %s
+              AND ordered_date BETWEEN %s AND %s
+              AND NOT on_time
+              AND delay_reason IS NOT NULL
+            GROUP BY region, delay_reason
+            ORDER BY region, cnt DESC
+            """,
+            (scenario_id, analysis_start, analysis_end),
+        )
+        top_delays_map: dict[str, list[str]] = {}
+        for dr in delay_reason_rows:
+            if len(top_delays_map.setdefault(dr["region"], [])) < 3:
+                top_delays_map[dr["region"]].append(str(dr["delay_reason"]))
+
         findings: list[MetricFinding] = []
         adverse: list[MetricFinding] = []
         bottlenecks: list[EntityBottleneck] = []
@@ -306,6 +325,7 @@ class OperationsDepartmentPack(BaseDepartmentModule):
                             "delayed_churn_90d_rate": round(del_ch_rate, 4),
                             "ontime_churn_90d_rate": round(on_ch_rate, 4),
                             "delayed_churn_90d_subs": int(row["delayed_churn_90d"]),
+                            "top_delay_reasons": top_delays_map.get(region, []),
                         },
                         recoverable_bhd=annual_impact_bhd,
                         evidence_table="service_deliveries",

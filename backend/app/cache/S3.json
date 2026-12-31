@@ -9,6 +9,7 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": true,
   "headline_summary": "Incident confirmed in support (2026-02-01 to 2026-04-30); 1 uncorroborated external signal(s) rejected.",
   "claims": [
@@ -17,46 +18,46 @@
       "department_scope": "support",
       "evidence_tier": "confirmed_cause",
       "root_cause_code": "support_onboarding_sla_churn",
-      "statement": "Onboarding ticket SLA breaches rose to 91.0% (median resolution 34.04h, CSAT 2.6), driving matured 90-day early churn from 7.1% to 55.6% (133 churned subscriptions; estimated annualized attrition impact: BHD 1,796,287.69).",
+      "statement": "Onboarding ticket SLA breaches rose to 90.5% (median resolution 35.27h, CSAT 2.51), driving matured 90-day early churn from 7.5% to 46.9% (120 churned subscriptions; estimated annualized attrition impact: BHD 596,238.23).",
       "metric_citations": [
         {
           "metric_key": "support::onboarding::median_resolution_hours",
           "metric_id": "median_resolution_hours",
           "scope_label": "onboarding",
-          "current_value": 34.04,
-          "baseline_value": 7.32,
-          "delta": 26.72,
-          "stat_test_value": 26.72,
+          "current_value": 35.27,
+          "baseline_value": 7.08,
+          "delta": 28.19,
+          "stat_test_value": 28.19,
           "p_value": 0.0
         },
         {
           "metric_key": "support::onboarding::onboarding_sla_breach_rate",
           "metric_id": "onboarding_sla_breach_rate",
           "scope_label": "onboarding",
-          "current_value": 0.9098,
-          "baseline_value": 0.2119,
-          "delta": 0.6979,
-          "stat_test_value": 23.053,
+          "current_value": 0.9051,
+          "baseline_value": 0.228,
+          "delta": 0.6771,
+          "stat_test_value": 22.501,
           "p_value": 0.0
         },
         {
           "metric_key": "support::onboarding::onboarding_csat",
           "metric_id": "onboarding_csat",
           "scope_label": "onboarding",
-          "current_value": 2.6,
-          "baseline_value": 4.3457,
-          "delta": -1.7457,
-          "stat_test_value": -11.638,
+          "current_value": 2.51,
+          "baseline_value": 4.3357,
+          "delta": -1.8257,
+          "stat_test_value": -12.171,
           "p_value": 0.0
         },
         {
           "metric_key": "support::2026-02..2026-04 subs::early_90d_churn_rate",
           "metric_id": "early_90d_churn_rate",
           "scope_label": "2026-02..2026-04 subs",
-          "current_value": 0.5565,
-          "baseline_value": 0.0709,
-          "delta": 0.4856,
-          "stat_test_value": 14.928,
+          "current_value": 0.4688,
+          "baseline_value": 0.0751,
+          "delta": 0.3937,
+          "stat_test_value": 12.556,
           "p_value": 0.0
         }
       ],
@@ -64,29 +65,29 @@
         {
           "table": "support_tickets",
           "ids": [
-            "TKT-0001907",
-            "TKT-0001995",
-            "TKT-0002121",
-            "TKT-0001877",
-            "TKT-0001881",
-            "TKT-0001906"
+            "TKT-0001927",
+            "TKT-0001916",
+            "TKT-0001845",
+            "TKT-0001966",
+            "TKT-0001866",
+            "TKT-0002101"
           ],
           "sample_count": 6
         },
         {
           "table": "subscriptions",
           "ids": [
-            "SUB-001132",
-            "SUB-001172",
-            "SUB-001157",
-            "SUB-001148",
-            "SUB-001167",
-            "SUB-001145"
+            "SUB-001912",
+            "SUB-001908",
+            "SUB-001906",
+            "SUB-001890",
+            "SUB-001948",
+            "SUB-001900"
           ],
           "sample_count": 6
         }
       ],
-      "recoverable_impact_bhd": 1796287.69
+      "recoverable_impact_bhd": 596238.23
     }
   ],
   "team_execution_feedback": [
@@ -96,13 +97,13 @@
       "department_id": "support",
       "classification": "onboarding_sla_breakdown",
       "coaching_or_action_feedback": "Expand onboarding implementation capacity and escalate breached critical/high tickets within 4h to halt 90-day early cohort churn.",
-      "recoverable_bhd": 1796287.69,
+      "recoverable_bhd": 596238.23,
       "cited_record_ids": [
-        "SUB-001132",
-        "SUB-001172",
-        "SUB-001157",
-        "SUB-001148",
-        "SUB-001167"
+        "SUB-001912",
+        "SUB-001908",
+        "SUB-001906",
+        "SUB-001890",
+        "SUB-001948"
       ]
     }
   ],
@@ -148,9 +149,9 @@
     {
       "priority": "high",
       "owner_dept": "support",
-      "target_entity": "Onboarding Queue",
-      "action": "Add surge onboarding engineering capacity, auto-escalate tickets exceeding 50% of SLA target, and run proactive save calls on breached cohorts.",
-      "recoverable_impact_bhd": 1796287.69,
+      "target_entity": "Onboarding Cohort (2026-02 to 2026-04)",
+      "action": "Add surge onboarding capacity for Onboarding Cohort (2026-02 to 2026-04), auto-escalate tickets exceeding 50% of SLA target, and run proactive save calls on breached cohorts.",
+      "recoverable_impact_bhd": 596238.23,
       "expected_verification_metric": "onboarding_sla_breach_rate",
       "expected_lag_days": 60
     }

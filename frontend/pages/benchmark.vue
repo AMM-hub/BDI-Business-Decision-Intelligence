@@ -42,65 +42,74 @@
         </div>
       </section>
 
+      <!-- Mode Honesty Disclosure -->
+      <section
+        v-if="!bm.is_live_llm"
+        class="rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-900"
+      >
+        <strong class="font-semibold">Offline Deterministic Benchmark:</strong>
+        These scores measure the deterministic 3-stage pipeline (not a live LLM). No synthetic distractor claims are injected into Stage 1, so any delta below reflects only real Stage 2 rule-based cross-department filtering. Run <code>eval/run_benchmark.py</code> with a live LLM provider configured to evaluate generative Stage 2 challenge gains.
+      </section>
+
       <!-- Side-by-Side Ablation Delta Callout Cards -->
       <section class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-semibold text-slate-900">Stage 2 Adversarial Challenge — Measured Ablation Impact</h2>
-          <span class="text-xs text-slate-500">3-Stage Verified Pipeline vs. Single-Pass Draft (Without Challenge)</span>
+          <h2 class="text-sm font-semibold text-slate-900">Stage 2 Adversarial Challenge — Measured Ablation Comparison</h2>
+          <span class="text-xs text-slate-500">3-Stage Pipeline vs. Single-Pass Draft (Without Stage 2)</span>
         </div>
 
         <div class="grid gap-4 md:grid-cols-3">
           <!-- Precision Delta Callout -->
-          <div class="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5 shadow-sm">
+          <div class="rounded-xl border p-5 shadow-sm" :class="deltaCardClass(bm.ablation_delta?.precision_delta)">
             <div class="flex items-center justify-between gap-2">
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Precision Gain</p>
-              <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
-                STAGE 2 LIFT
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Precision Delta</p>
+              <span class="rounded border px-2 py-0.5 font-mono text-[10px] font-bold" :class="deltaBadgeClass(bm.ablation_delta?.precision_delta)">
+                {{ deltaBadgeLabel(bm.ablation_delta?.precision_delta) }}
               </span>
             </div>
-            <p class="mt-2 font-mono text-3xl font-bold tracking-tight text-emerald-700 tabular-nums">
-              {{ formatDelta(bm.ablation_delta?.precision_delta, 0) }} Precision
+            <p class="mt-2 font-mono text-3xl font-bold tracking-tight tabular-nums" :class="deltaTextClass(bm.ablation_delta?.precision_delta)">
+              {{ formatDelta(bm.ablation_delta?.precision_delta, 1) }} Precision
             </p>
             <div class="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs tabular-nums">
-              <span class="text-slate-500">Without Challenge: <strong class="font-mono text-rose-700">{{ formatPct(wo.root_cause_precision, 1) }}</strong></span>
+              <span class="text-slate-500">Without Stage 2: <strong class="font-mono text-slate-800">{{ formatPct(wo.root_cause_precision, 1) }}</strong></span>
               <span class="text-slate-400">→</span>
-              <span class="text-slate-700">3-Stage: <strong class="font-mono text-emerald-700">{{ formatPct(wc.root_cause_precision, 1) }}</strong></span>
+              <span class="text-slate-700">3-Stage: <strong class="font-mono text-slate-900">{{ formatPct(wc.root_cause_precision, 1) }}</strong></span>
             </div>
           </div>
 
           <!-- Red-Herring Rejection Delta Callout -->
-          <div class="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5 shadow-sm">
+          <div class="rounded-xl border p-5 shadow-sm" :class="deltaCardClass(bm.ablation_delta?.red_herring_rejection_delta)">
             <div class="flex items-center justify-between gap-2">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Red-Herring Rejection</p>
-              <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
-                ZERO DISTRACTORS
+              <span class="rounded border px-2 py-0.5 font-mono text-[10px] font-bold" :class="deltaBadgeClass(bm.ablation_delta?.red_herring_rejection_delta)">
+                {{ deltaBadgeLabel(bm.ablation_delta?.red_herring_rejection_delta) }}
               </span>
             </div>
-            <p class="mt-2 font-mono text-3xl font-bold tracking-tight text-emerald-700 tabular-nums">
-              {{ formatDelta(bm.ablation_delta?.red_herring_rejection_delta, 0) }} Rejection
+            <p class="mt-2 font-mono text-3xl font-bold tracking-tight tabular-nums" :class="deltaTextClass(bm.ablation_delta?.red_herring_rejection_delta)">
+              {{ formatDelta(bm.ablation_delta?.red_herring_rejection_delta, 1) }} Rejection
             </p>
             <div class="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs tabular-nums">
-              <span class="text-slate-500">Without Challenge: <strong class="font-mono text-rose-700">{{ wo.red_herrings_rejected ?? 0 }}/{{ wo.red_herrings_total ?? 12 }}</strong></span>
+              <span class="text-slate-500">Without Stage 2: <strong class="font-mono text-slate-800">{{ wo.red_herrings_rejected ?? 0 }}/{{ wo.red_herrings_total ?? 0 }}</strong></span>
               <span class="text-slate-400">→</span>
-              <span class="text-slate-700">3-Stage: <strong class="font-mono text-emerald-700">{{ wc.red_herrings_rejected ?? 12 }}/{{ wc.red_herrings_total ?? 12 }}</strong></span>
+              <span class="text-slate-700">3-Stage: <strong class="font-mono text-slate-900">{{ wc.red_herrings_rejected ?? 0 }}/{{ wc.red_herrings_total ?? 0 }}</strong></span>
             </div>
           </div>
 
           <!-- S6 False-Alarm Guard Callout -->
-          <div class="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white p-5 shadow-sm">
+          <div class="rounded-xl border p-5 shadow-sm" :class="deltaCardClass(bm.ablation_delta?.s6_false_alarm_guard_improvement)">
             <div class="flex items-center justify-between gap-2">
               <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">S6 Seasonal Guard</p>
-              <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800">
-                NO FALSE ALARM
+              <span class="rounded border px-2 py-0.5 font-mono text-[10px] font-bold" :class="deltaBadgeClass(bm.ablation_delta?.s6_false_alarm_guard_improvement)">
+                {{ deltaBadgeLabel(bm.ablation_delta?.s6_false_alarm_guard_improvement) }}
               </span>
             </div>
-            <p class="mt-2 font-mono text-3xl font-bold tracking-tight text-emerald-700 tabular-nums">
-              +{{ bm.ablation_delta?.s6_false_alarm_guard_improvement ?? 1 }} S6 Guard
+            <p class="mt-2 font-mono text-3xl font-bold tracking-tight tabular-nums" :class="deltaTextClass(bm.ablation_delta?.s6_false_alarm_guard_improvement)">
+              {{ formatSignedCount(bm.ablation_delta?.s6_false_alarm_guard_improvement) }} S6 Guard
             </p>
             <div class="mt-3 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs tabular-nums">
-              <span class="text-slate-500">Without Challenge: <strong class="font-mono text-rose-700">{{ wo.s6_false_alarm_rejected ? 'PASS' : 'FAIL' }}</strong></span>
+              <span class="text-slate-500">Without Stage 2: <strong class="font-mono text-slate-800">{{ wo.s6_false_alarm_rejected ? 'PASS' : 'FAIL' }}</strong></span>
               <span class="text-slate-400">→</span>
-              <span class="text-slate-700">3-Stage: <strong class="font-mono text-emerald-700">{{ wc.s6_false_alarm_rejected ? 'PASS' : 'FAIL' }}</strong></span>
+              <span class="text-slate-700">3-Stage: <strong class="font-mono text-slate-900">{{ wc.s6_false_alarm_rejected ? 'PASS' : 'FAIL' }}</strong></span>
             </div>
           </div>
         </div>
@@ -181,8 +190,13 @@
                   {{ sc.emitted_elevated_codes.length ? sc.emitted_elevated_codes.join(', ') : '(clean seasonal baseline)' }}
                 </td>
                 <td class="px-3 py-2.5 text-center">
-                  <span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
-                    {{ sc.red_herrings_rejected }}/{{ sc.red_herrings_total }} ✓
+                  <span
+                    class="rounded border px-2 py-0.5 font-mono text-[10px] font-semibold"
+                    :class="sc.red_herrings_rejected === sc.red_herrings_total
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      : 'border-rose-200 bg-rose-50 text-rose-800'"
+                  >
+                    {{ sc.red_herrings_rejected }}/{{ sc.red_herrings_total }} {{ sc.red_herrings_rejected === sc.red_herrings_total ? '✓' : '✗' }}
                   </span>
                 </td>
                 <td class="px-3 py-2.5 text-right font-mono text-[11px]">{{ sc.verified_record_ids }}/{{ sc.total_record_ids_checked }}</td>
@@ -235,13 +249,48 @@ const woByScenario = computed<Record<string, any>>(() => {
 
 const ablationPassed = (sid: string) => {
   const row = woByScenario.value[sid]
-  return Boolean(row?.verifier_passed && row?.red_herrings_rejected === row?.red_herrings_total)
+  return Boolean(
+    row?.verifier_passed
+    && row?.red_herrings_rejected === row?.red_herrings_total
+    && row?.matched_emitted_count === row?.total_emitted_count
+    && row?.matched_expected_count === row?.total_expected_count
+    && row?.predicted_anomaly === row?.expected_anomaly,
+  )
 }
 
 const formatDelta = (val: number | undefined, digits = 1) => {
   if (val === undefined || val === null) return '—'
   const pct = (val * 100).toFixed(digits)
-  return `${val >= 0 ? '+' : ''}${pct}%`
+  return `${val > 0 ? '+' : ''}${pct}%`
+}
+
+const formatSignedCount = (val: number | undefined) => {
+  if (val === undefined || val === null) return '—'
+  return `${val > 0 ? '+' : ''}${val}`
+}
+
+const deltaCardClass = (val: number | undefined) => {
+  if (val !== undefined && val > 0) return 'border-emerald-200 bg-gradient-to-br from-emerald-50/70 via-white to-white'
+  if (val !== undefined && val < 0) return 'border-rose-200 bg-gradient-to-br from-rose-50/70 via-white to-white'
+  return 'border-slate-200 bg-white'
+}
+
+const deltaBadgeClass = (val: number | undefined) => {
+  if (val !== undefined && val > 0) return 'border-emerald-200 bg-emerald-50 text-emerald-800'
+  if (val !== undefined && val < 0) return 'border-rose-200 bg-rose-50 text-rose-800'
+  return 'border-slate-200 bg-slate-50 text-slate-600'
+}
+
+const deltaBadgeLabel = (val: number | undefined) => {
+  if (val !== undefined && val > 0) return 'MEASURED DELTA'
+  if (val !== undefined && val < 0) return 'REGRESSION'
+  return 'NO DELTA'
+}
+
+const deltaTextClass = (val: number | undefined) => {
+  if (val !== undefined && val > 0) return 'text-emerald-700'
+  if (val !== undefined && val < 0) return 'text-rose-700'
+  return 'text-slate-700'
 }
 
 const formatTimestamp = (iso: string | undefined) => {

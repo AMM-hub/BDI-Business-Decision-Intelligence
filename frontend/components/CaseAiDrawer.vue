@@ -10,8 +10,8 @@
           :scenario-id="selectedScenarioId"
           :department-scope="askContextDept"
           full-height
-          title="Ask BDI AI About This Case"
-          subtitle="Multi-turn root-cause analyst with verified PostgreSQL citations."
+          :title="liveLlmEnabled ? 'Ask BDI AI About This Case' : 'Ask Case Q&A (Keyword-Based, Offline)'"
+          :subtitle="liveLlmEnabled ? 'Multi-turn LLM analyst with verified PostgreSQL citations.' : 'Keyword-based routing over deterministic PostgreSQL evidence (no live LLM active).'"
         >
           <template #header-actions>
             <button
@@ -29,5 +29,5 @@
 </template>
 
 <script setup lang="ts">
-const { askDrawerOpen, askContextDept, selectedScenarioId, closeCaseAi } = useBdiApi()
+const { askDrawerOpen, askContextDept, selectedScenarioId, closeCaseAi, liveLlmEnabled } = useBdiApi()
 </script>

@@ -9,6 +9,7 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": true,
   "headline_summary": "Incident confirmed in marketing (2025-11-01 to 2026-01-31); 1 uncorroborated external signal(s) rejected.",
   "claims": [
@@ -17,26 +18,26 @@
       "department_scope": "marketing",
       "evidence_tier": "confirmed_cause",
       "root_cause_code": "marketing_lead_quality_drop",
-      "statement": "Campaign CAM-02 maintained stable media spend and clicks while average ICP fit fell 73.6 -> 42.4 and event-based MQL->SQL dropped 45.3% -> 7.9%, eroding lagged pipeline and booked ARR (estimated recoverable ARR: BHD 600,280.54).",
+      "statement": "Campaign CAM-02 maintained stable media spend and clicks while average ICP fit fell 73.6 -> 42.4 and event-based MQL->SQL dropped 46.9% -> 10.6%, eroding lagged pipeline and booked ARR (estimated recoverable ARR: BHD 234,259.83).",
       "metric_citations": [
         {
           "metric_key": "marketing::CAM-02 (linkedin)::avg_icp_score",
           "metric_id": "avg_icp_score",
           "scope_label": "CAM-02 (linkedin)",
           "current_value": 42.35,
-          "baseline_value": 73.913,
-          "delta": -31.563,
-          "stat_test_value": -14.234,
+          "baseline_value": 73.4419,
+          "delta": -31.0919,
+          "stat_test_value": -14.112,
           "p_value": 0.0
         },
         {
           "metric_key": "marketing::CAM-02 (linkedin)::mql_to_sql_rate",
           "metric_id": "mql_to_sql_rate",
           "scope_label": "CAM-02 (linkedin)",
-          "current_value": 0.0788,
-          "baseline_value": 0.453,
-          "delta": -0.3741,
-          "stat_test_value": -10.178,
+          "current_value": 0.1059,
+          "baseline_value": 0.4691,
+          "delta": -0.3632,
+          "stat_test_value": -9.96,
           "p_value": 0.0
         }
       ],
@@ -51,17 +52,17 @@
         {
           "table": "leads",
           "ids": [
-            "LEAD-006667",
-            "LEAD-007189",
-            "LEAD-006243",
-            "LEAD-005784",
-            "LEAD-006385",
-            "LEAD-006173"
+            "LEAD-007445",
+            "LEAD-007967",
+            "LEAD-007021",
+            "LEAD-006562",
+            "LEAD-007163",
+            "LEAD-006951"
           ],
           "sample_count": 6
         }
       ],
-      "recoverable_impact_bhd": 600280.54
+      "recoverable_impact_bhd": 234259.83
     }
   ],
   "team_execution_feedback": [
@@ -71,13 +72,13 @@
       "department_id": "marketing",
       "classification": "media_quality_divergence",
       "coaching_or_action_feedback": "Audit CAM-02 audience targeting and qualification filters immediately; pause low-ICP placements before reallocating budget to high-SQL channels. Sales execution is not the primary driver.",
-      "recoverable_bhd": 600280.54,
+      "recoverable_bhd": 234259.83,
       "cited_record_ids": [
-        "LEAD-006667",
-        "LEAD-007189",
-        "LEAD-006243",
-        "LEAD-005784",
-        "LEAD-006385"
+        "LEAD-007445",
+        "LEAD-007967",
+        "LEAD-007021",
+        "LEAD-006562",
+        "LEAD-007163"
       ]
     }
   ],
@@ -95,14 +96,14 @@
       "signal_or_entity_ref": "SIG-2025-001",
       "check_category": "red_herring_scope",
       "verdict": "rejected",
-      "evidence_reason": "Rejected: region mismatch (signal=BH, affected=['SA']); segment mismatch (signal=Enterprise, affected=['Mid-Market']); no significant CRM mention surge for COMP-GAMMA (8.3% -> 11.1%, p=1.0)."
+      "evidence_reason": "Rejected: region mismatch (signal=BH, affected=['SA']); segment mismatch (signal=Enterprise, affected=['Mid-Market']); no significant CRM mention surge for COMP-GAMMA (20.0% -> 14.3%, p=1.0)."
     },
     {
       "hypothesis_tested": "Sales execution caused downstream pipeline and MRR shortfall",
       "signal_or_entity_ref": "sales_vs_marketing_lag",
       "check_category": "lag_attribution",
       "verdict": "rejected",
-      "evidence_reason": "Sales execution had zero bottlenecks; upstream campaign CAM-02 ICP and MQL->SQL collapsed months earlier (2025-11 to 2026-01 cohorts) while media spend and clicks stayed flat."
+      "evidence_reason": "Sales execution had zero bottlenecks; upstream campaign CAM-02 ICP and MQL->SQL collapsed earlier (2025-08 to 2026-01 cohorts) while media spend and clicks stayed flat."
     },
     {
       "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
@@ -124,8 +125,8 @@
       "priority": "high",
       "owner_dept": "marketing",
       "target_entity": "CAM-02",
-      "action": "Pause low-ICP LinkedIn placements on CAM-02, tighten job-title/company-size targeting, and monitor weekly MQL->SQL recovery.",
-      "recoverable_impact_bhd": 600280.54,
+      "action": "Pause low-ICP linkedin placements on CAM-02, tighten job-title/company-size targeting, and monitor weekly MQL->SQL recovery.",
+      "recoverable_impact_bhd": 234259.83,
       "expected_verification_metric": "mql_to_sql_rate",
       "expected_lag_days": 45
     }

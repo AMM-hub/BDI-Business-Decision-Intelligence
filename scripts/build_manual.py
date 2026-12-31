@@ -674,7 +674,7 @@ def build_html() -> str:
       <tr>
         <td><strong>Board AOP &amp; 90-Day Risk Forecast</strong></td>
         <td>Static annual budgets reviewed quarterly; cost of letting an operational bottleneck linger is guesswork.</td>
-        <td>Live <strong>24-month Board Plan Variance</strong> scorecard + deterministic <strong>T+30d / T+60d / T+90d</strong> No-Action vs. Remediation curves with <code>0.78</code> GM profit risk (RBAC-editable by CEO/CFO).</td>
+        <td>Live <strong>24-month Synthetic Board Plan</strong> (<code>seed=202501</code>, independent of actuals) variance scorecard + deterministic <strong>T+30d / T+60d / T+90d</strong> No-Action vs. Remediation curves with <code>0.78</code> GM profit risk (demo-role edits by CEO/CFO).</td>
       </tr>
       <tr>
         <td><strong>Action Closure (T+60d Verify)</strong></td>
@@ -690,7 +690,7 @@ def build_html() -> str:
   </table>
 
   <h3 class="sub-hdr mt-8">3. Target Users &amp; 8-Role RBAC Governance Matrix</h3>
-  <p style="margin:0 0 4px 0;font-size:6.8pt;color:#475569;">Every role works from the same PostgreSQL source of truth. Mutation permissions are enforced server-side via <code>X-BDI-Role</code> (<code>backend/app/governance.py</code>) and logged immutably to <code>audit_log</code>.</p>
+  <p style="margin:0 0 4px 0;font-size:6.8pt;color:#475569;">Demo role switcher (<strong>not</strong> user login or authentication) enforced via <code>X-BDI-Role</code> (<code>backend/app/governance.py</code>). Missing or unknown roles return HTTP <code>403</code> on all write endpoints; actions append to DB-trigger-enforced <code>audit_log</code>.</p>
   <table class="compact">
     <thead>
       <tr>
@@ -754,7 +754,7 @@ def build_html() -> str:
     </div>
     <div class="note-box">
       <strong>Deployment Security Note:</strong>
-      The role selector simulates RBAC via <code>X-BDI-Role</code> headers for rapid internal evaluation. For production multi-tenant deployment, place FastAPI behind enterprise SSO/OIDC (e.g., Microsoft Entra ID) and TLS termination.
+      The role selector is a demo <code>X-BDI-Role</code> header switcher — <strong>not</strong> login or authentication (missing/unknown headers return HTTP <code>403</code>). For production multi-tenant deployment, place FastAPI behind enterprise SSO/OIDC (e.g., Microsoft Entra ID) and TLS termination.
     </div>
   </div>
 
@@ -955,7 +955,7 @@ Copy-Item .env.example .env
 
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:8.0pt;color:#0b1120;">Option B — Full-Stack Docker Compose</strong>
+        <strong style="font-size:8.0pt;color:#0b1120;">Option B — Full-Stack Docker Compose (Linux/macOS: bash)</strong>
         <span class="badge b-em">--profile full</span>
       </div>
       <div style="font-size:6.4pt;color:#475569;margin:2px 0;">1. Containerize PostgreSQL 16 + FastAPI + Nuxt 3 together:</div>
@@ -968,7 +968,7 @@ docker compose --profile full exec backend ^
 docker compose --profile full exec backend ^
   python -m eval.run_benchmark --modes with_challenge without_challenge --write-cache</pre>
       <div style="font-size:6.3pt;color:#334155;margin-top:4px;line-height:1.35;">
-        <strong>Default DB-Only Mode:</strong> Running <code>docker compose up -d postgres</code> starts only PostgreSQL on <code>5435:5432</code> while leaving backend/frontend local.
+        <strong>Linux/macOS Setup:</strong> Run <code>python3.12 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -r requirements.txt</code>, then <code>uvicorn backend.app.main:app --port 8003</code> and <code>npm run dev -- --port 3003</code> (CORS allows port <code>3003</code>).
       </div>
     </div>
   </div>
@@ -985,11 +985,11 @@ docker compose --profile full exec backend ^
     <tbody>
       <tr><td><strong>Scenario Switcher</strong></td><td><code>S1</code> &ndash; <code>S12</code> pills</td><td>Switches all 4 screens instantaneously between 12 isolated cases (red dot = incident, green dot = normal seasonality <code>S6</code>).</td></tr>
       <tr><td><strong>Primary Screen Tabs</strong></td><td>Brief · Explorer · Command · Benchmark</td><td>Navigates between <code>/</code>, <code>/explorer</code>, <code>/command</code>, and <code>/benchmark</code> while preserving active scenario, role, lens, and currency.</td></tr>
-      <tr><td><strong>Role Switcher</strong></td><td><code>CEO</code>, <code>CFO</code>, 6 Dept Heads</td><td>Applies RBAC scope via <code>X-BDI-Role</code>. Only <code>CEO</code> and <code>CFO</code> can edit alert thresholds or 2026 operating budgets.</td></tr>
+      <tr><td><strong>Demo Role Switcher</strong></td><td><code>CEO</code>, <code>CFO</code>, 6 Dept Heads</td><td>Demo <code>X-BDI-Role</code> header (not login); missing/unknown returns <code>403</code> on writes. Only <code>CEO</code>/<code>CFO</code> edit rules or budgets.</td></tr>
       <tr><td><strong>GCC FX Switcher</strong></td><td><code>BHD</code> · <code>SAR</code> · <code>AED</code> · <code>KWD</code> · <code>USD</code></td><td>Display-only currency conversion anchored to PostgreSQL <code>BHD</code> base ledgers (see parity table below).</td></tr>
       <tr><td><strong>Industry Lens</strong></td><td>B2B SaaS · Banking · Telecom · Mfg</td><td>Applies declarative vocabulary/KPI mappings from <code>config/industry_packs/*.yaml</code> to adapt terminology live.</td></tr>
       <tr><td><strong>Language / RTL</strong></td><td><code>EN</code> &harr; <code>العربية</code></td><td>Switches executive brief chrome and directionality seamlessly between English LTR and Arabic RTL.</td></tr>
-      <tr><td><strong>Ask AI Button</strong></td><td>Top bar &amp; floating pill</td><td>Opens the PostgreSQL-grounded Case AI Analyst drawer scoped to the active scenario (and department tab on Explorer).</td></tr>
+      <tr><td><strong>Ask AI Button</strong></td><td>Top bar &amp; floating pill</td><td>Opens Case Q&amp;A drawer (<strong>Keyword-Based Q&amp;A</strong> offline; returns <code>out_of_scope</code> on unrelated queries) unless live LLM is enabled.</td></tr>
       <tr><td><strong>Data Health Modal</strong></td><td>Green dot status pill</td><td>Audits live row counts, date ranges, and MRR ledger reconciliation variance across all 21 operational + 5 governance tables.</td></tr>
     </tbody>
   </table>
@@ -1039,17 +1039,17 @@ docker compose --profile full exec backend ^
 
   <div class="shot-wrap" style="text-align:center;">
     <img src="{s01}" alt="Executive Brief for S1" style="width:auto;max-width:100%;max-height:80mm;margin:0 auto;" />
-    <div class="shot-cap" style="text-align:left;"><strong>Figure 1 — Confirmed Incident View (S1, BHD, CEO):</strong> Top Obsidian verdict banner shows incident status (<code>INCIDENT CONFIRMED</code>), grounding badge (<code>100% Postgres Grounded · 8/8 IDs · 6/6 Metrics</code>), analysis vs. baseline window, action buttons (<code>Ask AI About Case</code>, <code>Board Deck (.pptx)</code>, <code>Export Brief (.md)</code>, <code>Print / PDF</code>, <code>Audit Controls</code>), 4 KPI summary tiles (<code>SQL Recoverable ARR Impact: BHD 663,220</code>), and the <strong>Board Plan &amp; 90-Day Risk Strip</strong> (<code>OFF PLAN: BHD -76,685</code>, <code>90d Risk: BHD 157,515</code>, <code>Value Protected: BHD 94,647</code>).</div>
+    <div class="shot-cap" style="text-align:left;"><strong>Figure 1 — Confirmed Incident View (S1, BHD, CEO):</strong> Top Obsidian verdict banner shows incident status (<code>INCIDENT CONFIRMED</code>), grounding badge (<code>100% Postgres Grounded · 8/8 IDs · 6/6 Metrics</code>), analysis vs. baseline window, action buttons (<code>Ask AI About Case</code>, <code>Board Deck (.pptx)</code>, <code>Export Brief (.md)</code>, <code>Print / PDF</code>, <code>Audit Controls</code>), 4 KPI summary tiles (<code>Avg New Business MRR: BHD 33,146 / -BHD 6,927</code>, <code>SQL Recoverable ARR Impact: BHD 181,400</code>), and the <strong>Synthetic Board Plan &amp; 90-Day Risk Strip</strong> (<code>OFF PLAN: BHD -18,988</code>, <code>90d Risk: BHD 43,082</code>, <code>Value Protected: BHD 25,887</code>).</div>
   </div>
 
   <div class="grid-2 mt-6">
     <div class="shot-wrap">
       <img src="{s02}" alt="Evidence Drawer open on S1" style="max-height:46mm;width:auto;max-width:100%;margin:0 auto;" />
-      <div class="shot-cap"><strong>Figure 2 — Live PostgreSQL Evidence Drawer:</strong> Clicking any finding opens exact deterministic metrics (<code>REP-03: 26.55 vs 3.48 hrs, z=28.84</code>; <code>proposal_to_win_rate: 0.1795 vs 0.7288, z=-6.05</code>), the allowlisted <strong>Read-Only SQL</strong> provenance query, search/filter box, <strong>Copy CSV</strong>, and live <code>opportunities (8)</code> rows.</div>
+      <div class="shot-cap"><strong>Figure 2 — Live PostgreSQL Evidence Drawer:</strong> Clicking any finding opens exact deterministic metrics (<code>REP-03: 28.46 vs 3.42 hrs, z=31.31</code>; <code>proposal_to_win_rate: 0.2727 vs 0.7111, z=-4.00</code>), the <strong>Row Lookup Query (Cited IDs)</strong> (row inspection only; KPIs computed separately), search/filter box, <strong>Copy CSV</strong>, and live <code>opportunities (8)</code> rows.</div>
     </div>
     <div class="shot-wrap">
       <img src="{s03}" alt="S6 Normal Seasonality Guard" style="max-height:46mm;width:auto;max-width:100%;margin:0 auto;" />
-      <div class="shot-cap"><strong>Figure 3 — YoY Seasonality Guard (S6):</strong> Comparing Summer 2026 (<code>2026-07-01 &ndash; 2026-08-31</code>) against Summer 2025 clears normal GCC slowdown: emerald <code>NORMAL SEASONALITY — NO ACTION REQUIRED</code> banner, <code>SQL Recoverable ARR Impact: BHD 0</code>, <code>ON PLAN</code>, and <code>90-Day Risk: BHD 0</code>.</div>
+      <div class="shot-cap"><strong>Figure 3 — YoY Seasonality Guard (S6):</strong> Comparing Summer 2026 (<code>2026-07-01 &ndash; 2026-08-31</code>) against Summer 2025 clears normal GCC slowdown: emerald <code>NORMAL SEASONALITY — NO ACTION REQUIRED</code> banner, <code>SQL Recoverable ARR Impact: BHD 0</code>, and <code>90-Day Risk: BHD 0</code> (independent seeded plan tile shows <code>OFF PLAN: BHD -17,751</code>).</div>
     </div>
   </div>
 
@@ -1126,7 +1126,7 @@ docker compose --profile full exec backend ^
   <div style="display:grid;grid-template-columns:1.42fr 1fr;gap:8px;align-items:start;">
     <div class="shot-wrap">
       <img src="{s08}" alt="Ask AI Drawer on S4 COMP-ALPHA" />
-      <div class="shot-cap"><strong>Figure 6 — Case AI Analyst Drawer (S4 — <code>COMP-ALPHA</code>):</strong> Responding to <em>&ldquo;What counter-strategy should we run against COMP-ALPHA?&rdquo;</em> with <code>CONFIRMED CAUSE</code>, <code>&check; Postgres Verified</code>, corroborated <code>SIG-2026-001</code> (CRM mentions <code>11.4% &rarr; 58.7%, z=9.304</code>), rejected <code>SIG-2026-002</code>, metric tile, and clickable chips (<code>external_signals (2)</code>, <code>competitors (1)</code>).</div>
+      <div class="shot-cap"><strong>Figure 6 — Case AI Analyst Drawer (S4 — <code>COMP-ALPHA</code>):</strong> Responding to <em>&ldquo;What counter-strategy should we run against COMP-ALPHA?&rdquo;</em> with <code>Keyword-Based Q&amp;A (Offline)</code>, <code>CONFIRMED CAUSE</code>, <code>&check; Postgres Verified</code>, corroborated <code>SIG-2026-001</code> (CRM mentions <code>13.6% &rarr; 60.7%, z=9.023</code>), rejected <code>SIG-2026-002</code>, metric tile, and clickable chips (<code>external_signals (2)</code>, <code>competitors (1)</code>).</div>
     </div>
     <div class="card" style="font-size:6.6pt;line-height:1.34;">
       <strong style="font-size:7.5pt;color:#0b1120;display:block;margin-bottom:3px;">How to Use &ldquo;Ask AI&rdquo; Effectively</strong>
@@ -1168,7 +1168,7 @@ docker compose --profile full exec backend ^
   <div class="grid-2">
     <div class="shot-wrap">
       <img src="{s05}" alt="Planning & 90-Day Forecast on S7" />
-      <div class="shot-cap"><strong>Figure 7 — Budget &amp; 90d Forecast (<code>?tab=planning</code>, S7):</strong> Variance summary tiles (<code>NET MRR vs. Plan: BHD -7,641</code>, <code>90d Risk: BHD 107,987</code>, <code>GM Risk: BHD 84,230</code>, <code>Protected: BHD 65,479</code>), 24-month Actual vs. Board Plan bars, T+30d/60d/90d curves, and <code>Download 6-Slide Board Deck (.pptx)</code>.</div>
+      <div class="shot-cap"><strong>Figure 7 — Synthetic Board Plan &amp; 90d Forecast (<code>?tab=planning</code>, S7):</strong> Variance tiles (<code>NET MRR vs. Plan: +BHD 11,411</code>, <code>90d Risk: BHD 63,267</code>, <code>GM Risk: BHD 49,349</code>, <code>Protected: BHD 38,363</code>), 24-month Actual vs. Synthetic Board Plan bars, T+30d/60d/90d curves, and <code>Download 6-Slide Board Deck (.pptx)</code>.</div>
     </div>
     <div class="shot-wrap">
       <img src="{s06}" alt="Governance Alerts & Audit tab" />
@@ -1196,10 +1196,10 @@ docker compose --profile full exec backend ^
       <div><span class="badge b-am">Tab 3 · Trade-Offs</span><div style="font-weight:800;font-size:7.6pt;color:#0b1120;margin-top:2px;">What-If Financial Simulator</div><div style="font-size:6.1pt;color:#64748b;">4 SQL-anchored models</div></div>
       <div style="font-size:6.55pt;color:#334155;">
         <strong>What to do:</strong> Test leadership trade-offs using sliders anchored to real PostgreSQL scenario baselines (zero AI math):
-        <code>pricing_discount</code> (discount % vs. breakeven win-rate lift &amp; gross profit),
-        <code>headcount_capacity</code> (backfill hiring cost vs. utilization relief),
-        <code>marketing_reallocation</code> (shifting spend toward higher-ICP campaigns), and
-        <code>working_capital_ops</code> (DSO &amp; fulfillment acceleration cash impact).
+        <code>pricing_discount</code> (discount % vs. gross profit),
+        <code>headcount_capacity</code> (cost vs. actual recoverable pool, no floor),
+        <code>marketing_reallocation</code> (spend shift), and
+        <code>working_capital_ops</code> (uses real analysis-window days, e.g. 61d in S1). UI lists every assumed multiplier.
       </div>
     </div>
 
@@ -1213,7 +1213,7 @@ docker compose --profile full exec backend ^
     <div class="card" style="display:grid;grid-template-columns:155px 1fr;gap:8px;align-items:start;">
       <div><span class="badge b-ro">Tab 5 · Governance</span><div style="font-weight:800;font-size:7.6pt;color:#0b1120;margin-top:2px;">Alerts, Digest &amp; Audit Log</div><div style="font-size:6.1pt;color:#64748b;">10 rules · Webhooks safe off</div></div>
       <div style="font-size:6.55pt;color:#334155;">
-        <strong>What to do:</strong> Edit thresholds/enablement as <code>CEO</code> or <code>CFO</code> (one rule per department, seasonality-guarded so <code>S6</code> never causes alert fatigue). Click <strong>Scan S&lt;n&gt; Now</strong> or <strong>Run 12-Scenario Executive Digest</strong> (CLI equivalent: <code>.venv\\Scripts\\python.exe -m backend.app.alerts_engine --digest</code>). Webhook dispatch safely returns <code>preview_only</code> unless <code>ENABLE_ALERT_WEBHOOKS=true</code> + URLs are set in <code>.env</code>. Every mutation appends immutably to <code>audit_log</code>.
+        <strong>What to do:</strong> Edit thresholds/enablement as <code>CEO</code> or <code>CFO</code> (one rule per department, seasonality-guarded so <code>S6</code> never causes alert fatigue). Click <strong>Scan S&lt;n&gt; Now</strong> or <strong>Run 12-Scenario Executive Digest</strong> (CLI equivalent: <code>.venv\\Scripts\\python.exe -m backend.app.alerts_engine --digest</code>). Webhook dispatch safely returns <code>preview_only</code> unless <code>ENABLE_ALERT_WEBHOOKS=true</code> + URLs are set in <code>.env</code>. Every mutation appends to <code>audit_log</code> (append-only DB triggers block <code>UPDATE</code>/<code>DELETE</code>/<code>TRUNCATE</code>).
       </div>
     </div>
   </div>
@@ -1241,24 +1241,24 @@ docker compose --profile full exec backend ^
   <div style="display:grid;grid-template-columns:1.22fr 1fr;gap:8px;align-items:stretch;">
     <div class="shot-wrap">
       <img src="{s07}" alt="12-Scenario Benchmark and Ablation Scorecard" />
-      <div class="shot-cap"><strong>Figure 9 — Benchmark &amp; Ablation (<code>/benchmark</code>):</strong> Live view reading <code>eval/results/latest_benchmark.json</code> showing all 5 passed gates, Stage 2 delta cards (<code>+48% Precision</code>, <code>+100% Rejection</code>, <code>+1 S6 Guard</code>), and grouped ablation bars.</div>
+      <div class="shot-cap"><strong>Figure 9 — Benchmark &amp; Ablation (<code>/benchmark</code>):</strong> Live un-rigged offline scorecard showing the amber disclosure banner, <code>100.0%</code> recall/precision, <code>12/12</code> distractors rejected, <code>S6 PASS</code>, and <code>0.0%</code> offline delta across all metrics.</div>
     </div>
     <div class="card" style="padding:6px 7px;">
       <strong style="font-size:7.2pt;color:#0b1120;display:block;margin-bottom:2px;">Measured 12-Scenario Benchmark &amp; Ablation</strong>
-      <div style="font-size:5.8pt;color:#64748b;margin-bottom:4px;"><code>offline_deterministic</code> · <code>is_live_llm: false</code> · <code>2026-12-29 20:33 UTC</code></div>
+      <div style="font-size:5.8pt;color:#64748b;margin-bottom:4px;"><code>offline_deterministic</code> · <code>is_live_llm: false</code> · <code>2026-12-31 16:27 UTC</code></div>
       <table class="compact">
         <thead><tr><th>Metric (Gate)</th><th>3-Stage</th><th>No-Chal.</th><th>Delta</th></tr></thead>
         <tbody>
-          <tr><td>Recall (<code>&ge;85%</code>)</td><td class="yes">100.0%</td><td>100.0%</td><td><code>0.0%</code></td></tr>
-          <tr><td>Precision (<code>&ge;80%</code>)</td><td class="yes">100.0%</td><td>52.0%</td><td class="yes"><code>+48.0%</code></td></tr>
-          <tr><td>Citations (<code>100%</code>)</td><td class="yes">95/95</td><td>112/112</td><td><code>0.0%</code></td></tr>
-          <tr><td>Arithmetic (<code>100%</code>)</td><td class="yes">47/47</td><td>51/51</td><td><code>0.0%</code></td></tr>
-          <tr><td>Red-Herring (<code>12/12</code>)</td><td class="yes">12/12</td><td>0/12</td><td class="yes"><code>+100%</code></td></tr>
-          <tr><td><code>S6</code> Guard (Pass)</td><td class="yes">PASS</td><td style="color:#9f1239;font-weight:700;">FAIL</td><td class="yes"><code>+1</code></td></tr>
+          <tr><td>Recall (<code>&ge;85%</code>)</td><td class="yes">100.0%</td><td class="yes">100.0%</td><td><code>0.0%</code></td></tr>
+          <tr><td>Precision (<code>&ge;80%</code>)</td><td class="yes">100.0%</td><td class="yes">100.0%</td><td><code>0.0%</code></td></tr>
+          <tr><td>Citations (<code>100%</code>)</td><td class="yes">95/95</td><td class="yes">95/95</td><td><code>0.0%</code></td></tr>
+          <tr><td>Arithmetic (<code>100%</code>)</td><td class="yes">47/47</td><td class="yes">47/47</td><td><code>0.0%</code></td></tr>
+          <tr><td>Red-Herring (<code>12/12</code>)</td><td class="yes">12/12</td><td class="yes">12/12*</td><td><code>0.0%</code></td></tr>
+          <tr><td><code>S6</code> Guard (Pass)</td><td class="yes">PASS</td><td class="yes">PASS</td><td><code>0</code></td></tr>
         </tbody>
       </table>
-      <p style="font-size:6.15pt;color:#334155;margin:4px 0 0 0;line-height:1.28;">
-        Skipping Stage 2 (<code>without_challenge</code>) accepts all 12 irrelevant headlines, drops precision from <strong>100% &rarr; 52%</strong>, and triggers a false alarm on normal summer seasonality (<code>S6</code>).
+      <p style="font-size:6.05pt;color:#334155;margin:4px 0 0 0;line-height:1.28;">
+        Un-rigged offline Stage 1 emits zero synthetic distractors; *both pipelines pass every gate at <code>100.0%</code> (<code>0.0%</code> delta; <code>without_challenge</code> omits <code>challenge_log</code>). Enable live LLM to test generative Stage 2 lift.
       </p>
     </div>
   </div>

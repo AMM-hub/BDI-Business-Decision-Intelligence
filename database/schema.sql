@@ -438,6 +438,23 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'audit_log is append-only: % operations are forbidden', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_audit_log_no_update_delete ON audit_log;
+CREATE TRIGGER trg_audit_log_no_update_delete
+    BEFORE UPDATE OR DELETE ON audit_log
+    FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+
+DROP TRIGGER IF EXISTS trg_audit_log_no_truncate ON audit_log;
+CREATE TRIGGER trg_audit_log_no_truncate
+    BEFORE TRUNCATE ON audit_log
+    FOR EACH STATEMENT EXECUTE FUNCTION prevent_audit_log_mutation();
+
 CREATE TABLE IF NOT EXISTS operating_budgets (
     budget_month                 DATE PRIMARY KEY,
     target_new_business_mrr_bhd  NUMERIC(14, 2) NOT NULL CHECK (target_new_business_mrr_bhd >= 0),
@@ -448,6 +465,7 @@ CREATE TABLE IF NOT EXISTS operating_budgets (
     target_dso_days              NUMERIC(6, 2) NOT NULL CHECK (target_dso_days >= 0),
     target_on_time_delivery_pct  NUMERIC(6, 2) NOT NULL CHECK (target_on_time_delivery_pct BETWEEN 0 AND 100),
     target_vacancy_rate_pct      NUMERIC(6, 2) NOT NULL CHECK (target_vacancy_rate_pct BETWEEN 0 AND 100),
+    plan_origin                  TEXT NOT NULL DEFAULT 'synthetic_seeded_v3',
     updated_by_role              TEXT NOT NULL DEFAULT 'CFO',
     updated_at                   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -31,19 +31,19 @@ Every scenario `S1–S12` carries an offline `data/generated/<scenario_id>/groun
 Generated from `eval/results/latest_benchmark.json`:
 
 - **Provider Used:** `offline_deterministic` (`bdi-deterministic-3stage-v1`, `is_live_llm: false`)
-- **Timestamp:** `2026-12-29T19:49:15.657392+00:00`
+- **Timestamp:** `2026-12-31T16:27:20.731163+00:00`
 
 | Metric | Gate | `with_challenge` (Full 3-Stage) | `without_challenge` (Ablation) | Delta |
 | --- | --- | --- | --- | --- |
 | Root-Cause Recall (`S1–S5, S7–S12`) | `>= 85%` | **100.0%** | 100.0% | `0.0%` |
-| Root-Cause Precision (`S1–S5, S7–S12`) | `>= 80%` | **100.0%** | 52.0% | **`+48.0%`** |
-| Citation Grounding Rate (`S1–S12`) | `100%` | **100.0%** (`95/95` IDs) | 100.0% (`112/112` IDs) | `0.0%` |
-| Arithmetic Match Rate (`S1–S12`) | `100%` | **100.0%** (`47/47` metrics) | 100.0% (`51/51` metrics) | `0.0%` |
-| Red-Herring Rejection (`S1–S12`) | `12 / 12` | **12 / 12 (100.0%)** | 0 / 12 (0.0%) | **`+100.0%`** |
-| `S6` False-Alarm Guard | Strict Pass | **Pass** (`false`) | Fail (`true`) | **`+1`** |
-| **All Hard Gates Passed** | — | **Yes** | No | — |
+| Root-Cause Precision (`S1–S5, S7–S12`) | `>= 80%` | **100.0%** (`13/13`) | 100.0% (`13/13`) | `0.0%` |
+| Citation Grounding Rate (`S1–S12`) | `100%` | **100.0%** (`95/95` IDs) | 100.0% (`95/95` IDs) | `0.0%` |
+| Arithmetic Match Rate (`S1–S12`) | `100%` | **100.0%** (`47/47` metrics) | 100.0% (`47/47` metrics) | `0.0%` |
+| Red-Herring Rejection (`S1–S12`) | `12 / 12` | **12 / 12 (100.0%)** | 12 / 12 (100.0%, not promoted; no `challenge_log`) | `0.0%` |
+| `S6` False-Alarm Guard | Strict Pass | **Pass** (`false`) | Pass (`false`) | `0` |
+| **All Hard Gates Passed** | — | **Yes** | Yes | — |
 
-> **Transparency Note:** The baseline scorecard above executes the full 3-stage pipeline contract (`Stage 1 Synthesizer -> Stage 2 Adversarial Challenge -> Stage 3 Formatter -> PostgreSQL Verifier`) in `offline_deterministic` mode because no remote LLM API key was configured in this environment. When evaluating a live model, `latest_benchmark.json` automatically updates `provider_used`, `model_used`, and `is_live_llm: true`.
+> **Transparency Note:** Artificial distractor claims (`other_unclassified`) and the forced `S6` false alarm were removed from offline Stage 1 so the ablation is un-rigged. After recalibrating the synthetic generator with isolated `seed_rng`, **both** `with_challenge` and `without_challenge` achieve `100.0%` recall/precision, `12/12` red-herring rejection, and `S6 PASS` in `offline_deterministic` mode (`0.0%` offline ablation delta across all metrics; `with_challenge` still emits the auditable 5-check `challenge_log`). Measuring generative Stage 2 challenge lift requires running `eval/run_benchmark.py` with a live LLM (`ENABLE_LIVE_LLM=true`), which automatically stamps `is_live_llm: true` inside `latest_benchmark.json`.
 
 ## Live Local Ollama Smoke Check Finding
 

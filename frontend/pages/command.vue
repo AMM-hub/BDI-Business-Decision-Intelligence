@@ -5,13 +5,13 @@
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span class="rounded-full border border-indigo-400/40 bg-indigo-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-indigo-200">
-            Executive Command Center · Role: {{ activeRole }}
+            Executive Command Center · Demo Role: {{ activeRole }}
           </span>
           <h1 class="mt-2 text-2xl font-semibold tracking-tight text-white">
             Closed-Loop Actions, What-If Simulator, Data Ingestion &amp; Governance
           </h1>
           <p class="mt-1 text-xs text-slate-300">
-            Active Scenario: <code class="text-indigo-200">{{ selectedScenarioId }}</code> · All calculations run deterministically against PostgreSQL 16 (zero AI arithmetic).
+            Active Scenario: <code class="text-indigo-200">{{ selectedScenarioId }}</code> · All calculations run deterministically against PostgreSQL 16 (zero AI arithmetic). · <span class="text-amber-200">Demo role switcher (<code>X-BDI-Role</code> header) — not user login or authentication.</span>
           </p>
         </div>
         <div class="flex flex-wrap gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/80 p-1">
@@ -41,10 +41,11 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-sm font-semibold text-slate-900">
-              Board Plan Variance &amp; 90-Day Lag Risk Forecast ({{ selectedScenarioId }})
+              Synthetic Board Plan Variance &amp; 90-Day Lag Risk Forecast ({{ selectedScenarioId }})
             </h2>
             <p class="text-xs text-slate-500">
               Analysis Window: <code>{{ planning.budget_vs_actuals.analysis_window }}</code> · Anchor Ending MRR: <strong>{{ formatBhd(planning.risk_forecast_90d.anchor_ending_mrr_bhd) }}</strong>
+              · <span class="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{{ planning.budget_vs_actuals.plan_source_label || 'Synthetic Board Plan (Seeded 202501)' }}</span>
             </p>
           </div>
           <button
@@ -59,7 +60,7 @@
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div class="bdi-card p-4">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Net MRR vs. Board Plan</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Net MRR vs. Synthetic Plan</p>
             <p class="mt-1.5 font-mono text-2xl font-bold tabular-nums" :class="planning.budget_vs_actuals.total_net_mrr_variance_bhd < 0 ? 'text-rose-700' : 'text-emerald-700'">
               {{ planning.budget_vs_actuals.total_net_mrr_variance_bhd >= 0 ? '+' : '' }}{{ formatBhd(planning.budget_vs_actuals.total_net_mrr_variance_bhd) }}
             </p>
@@ -90,7 +91,7 @@
 
         <div class="grid gap-4 lg:grid-cols-2">
           <div class="rounded-xl border border-slate-200 bg-white p-5">
-            <h3 class="mb-2 text-sm font-semibold text-slate-900">24-Month New Business MRR: Actual vs. Board Plan</h3>
+            <h3 class="mb-2 text-sm font-semibold text-slate-900">24-Month New Business MRR: Actual vs. Synthetic Board Plan</h3>
             <EChartBox :option="bvaChartOption" :height="280" />
           </div>
           <div class="rounded-xl border border-slate-200 bg-white p-5">
@@ -108,7 +109,7 @@
                   <th class="px-3 py-2">Executive KPI</th>
                   <th class="px-3 py-2">Dept</th>
                   <th class="px-3 py-2 text-right">Actual</th>
-                  <th class="px-3 py-2 text-right">Board Plan</th>
+                  <th class="px-3 py-2 text-right">Synthetic Plan</th>
                   <th class="px-3 py-2 text-right">Variance</th>
                   <th class="px-3 py-2 text-right">Attainment</th>
                   <th class="px-3 py-2 text-center">Status</th>
@@ -144,7 +145,7 @@
           <div class="rounded-xl border border-slate-200 bg-white p-5">
             <h3 class="mb-2 text-sm font-semibold text-slate-900">Active Risk Drivers (Lag-Weighted)</h3>
             <div v-if="!planning.risk_forecast_90d.active_risk_drivers.length" class="py-4 text-xs text-emerald-700 font-medium">
-              Zero active causal risk drivers — seasonality/YoY baseline cleared all 6 departments.
+              Zero active causal risk drivers — seasonality/YoY baseline cleared all registered departments.
             </div>
             <ul v-else class="space-y-2 text-xs">
               <li v-for="drv in planning.risk_forecast_90d.active_risk_drivers" :key="drv.department_id" class="rounded-lg border border-rose-200 bg-rose-50/50 p-3">
@@ -170,8 +171,8 @@
         <div class="rounded-xl border border-slate-200 bg-white p-5">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-semibold text-slate-900">2026 Board Operating Plan Editor (RBAC: CEO / CFO Only)</h3>
-              <p class="text-xs text-slate-500">Updates persist directly in PostgreSQL <code>operating_budgets</code> and log to <code>audit_log</code>.</p>
+              <h3 class="text-sm font-semibold text-slate-900">2026 Synthetic Board Plan Editor (Demo Header: CEO / CFO Only)</h3>
+              <p class="text-xs text-slate-500">Independent seeded plan (seed=202501); manual saves set <code>plan_origin='manual_edit'</code> in PostgreSQL <code>operating_budgets</code> and append to <code>audit_log</code>.</p>
             </div>
           </div>
           <div class="overflow-x-auto">
@@ -429,6 +430,25 @@
                 </dl>
               </div>
             </div>
+            <div v-if="simResult.assumptions?.length" class="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-900">Assumed Multipliers &amp; Model Constants</p>
+              <table class="mt-2 min-w-full divide-y divide-amber-200/70 text-[11px]">
+                <thead class="text-left text-[10px] font-semibold uppercase text-amber-800">
+                  <tr>
+                    <th class="py-1 pr-3">Parameter / Constant</th>
+                    <th class="py-1 pr-3 font-mono">Value</th>
+                    <th class="py-1">Source / Basis</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-amber-100">
+                  <tr v-for="(a, i) in simResult.assumptions" :key="i">
+                    <td class="py-1 pr-3 font-medium text-slate-900">{{ a.name }}</td>
+                    <td class="py-1 pr-3 font-mono text-amber-950">{{ a.value }}</td>
+                    <td class="py-1 text-slate-600">{{ a.source }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
             <ul class="list-disc space-y-1 pl-5 text-[11px] text-slate-600">
               <li v-for="(f, i) in simResult.formula_disclosures" :key="i">{{ f }}</li>
             </ul>
@@ -589,7 +609,7 @@
         </div>
 
         <div class="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 class="mb-3 text-sm font-semibold text-slate-900">Immutable Governance Audit Trail</h2>
+          <h2 class="mb-3 text-sm font-semibold text-slate-900">Append-Only Governance Audit Log (DB Trigger Enforced)</h2>
           <div class="max-h-96 overflow-y-auto">
             <table class="min-w-full divide-y divide-slate-200 text-[11px] tabular-nums">
               <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase text-slate-500">
@@ -825,9 +845,23 @@ const handleVerifyAction = async (act: any) => {
   }
 }
 
+const buildSimPayload = () => {
+  const p = simParams.value
+  if (simType.value === 'pricing_discount') {
+    return { discount_pct: p.discount_pct, win_rate_lift_pp: p.win_rate_lift_pp }
+  }
+  if (simType.value === 'headcount_capacity') {
+    return { added_ftes: p.added_ftes, monthly_cost_bhd: p.monthly_cost_bhd, ramp_months: p.ramp_months }
+  }
+  if (simType.value === 'marketing_reallocation') {
+    return { shift_pct: p.shift_pct }
+  }
+  return { dso_reduction_days: p.dso_reduction_days, delay_reduction_pct: p.delay_reduction_pct }
+}
+
 const handleRunSimulation = async () => {
   try {
-    simResult.value = await runSimulation(selectedScenarioId.value, simType.value, simParams.value)
+    simResult.value = await runSimulation(selectedScenarioId.value, simType.value, buildSimPayload())
     await loadAll()
   } catch (e: any) {
     notice.value = { tone: 'error', message: e?.data?.detail || e?.message || 'Simulation failed.' }

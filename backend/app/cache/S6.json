@@ -9,8 +9,9 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": false,
-  "headline_summary": "Normal GCC summer seasonality confirmed (2026-07-01 to 2026-08-31 vs. prior year) \u2014 no operational incident detected and no corrective intervention required.",
+  "headline_summary": "No operational incident detected (2026-07-01 to 2026-08-31 vs. baseline) \u2014 metrics remain within normal baseline / YoY seasonal thresholds and no corrective intervention is required.",
   "claims": [],
   "team_execution_feedback": [],
   "competitor_counter_moves": [],
@@ -20,14 +21,14 @@
       "signal_or_entity_ref": "2026-07-01..2026-08-31 vs 2025-07-01..2025-08-31",
       "check_category": "seasonality",
       "verdict": "rejected",
-      "evidence_reason": "YoY comparison confirms normal recurring GCC summer seasonality: no department triggered anomalies and GRR stayed stable (analysis=0.9886, baseline=0.9904, z=-0.209)."
+      "evidence_reason": "YoY comparison confirms normal recurring GCC summer seasonality: no department triggered anomalies and GRR stayed stable (analysis=0.9796, baseline=0.9766, z=0.61)."
     },
     {
       "hypothesis_tested": "External signal contributed to variance: BetaOps Adjusts Annual Enterprise Tier Pricing in UAE",
       "signal_or_entity_ref": "SIG-2026-001",
       "check_category": "red_herring_scope",
       "verdict": "rejected",
-      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['none']); segment mismatch (signal=Enterprise, affected=['none']); no significant CRM mention surge for COMP-BETA (10.3% -> 10.5%, p=1.0)."
+      "evidence_reason": "Rejected: region mismatch (signal=AE, affected=['none']); segment mismatch (signal=Enterprise, affected=['none']); no significant CRM mention surge for COMP-BETA (7.4% -> 15.8%, p=0.63511)."
     },
     {
       "hypothesis_tested": "Cross-department upstream/downstream lag attribution verified",
@@ -55,8 +56,8 @@
     {
       "priority": "low",
       "owner_dept": "finance_outcomes",
-      "target_entity": "GCC Seasonal Baseline",
-      "action": "Maintain current operating plan and review Q3/Q4 post-summer demand recovery against YoY benchmarks.",
+      "target_entity": "Seasonal / Baseline Control",
+      "action": "Maintain current operating plan and monitor upcoming period recovery against YoY benchmarks.",
       "recoverable_impact_bhd": 0.0,
       "expected_verification_metric": "gross_revenue_retention",
       "expected_lag_days": 30

@@ -120,6 +120,7 @@ class SalesDepartmentPack(BaseDepartmentModule):
                 )::numeric, 1) AS med_cycle_days,
                 ARRAY_AGG(DISTINCT o.owner_rep_id) AS rep_ids,
                 MIN(o.owner_team) AS team,
+                MIN(o.region) AS region,
                 (ARRAY_AGG(o.opportunity_id ORDER BY o.closed_at DESC)
                     FILTER (WHERE o.outcome = 'lost'))[1:6] AS sample_lost_opps
             FROM opportunities o
@@ -340,6 +341,8 @@ class SalesDepartmentPack(BaseDepartmentModule):
                             f"assigned lead ICP={rc['avg_icp']}."
                         ),
                         metrics={
+                            "team": rc.get("team") or oc.get("team") or "",
+                            "region": oc.get("region") or "",
                             "med_resp_hrs": float(rc["med_resp_hrs"]),
                             "p90_resp_hrs": float(rc["p90_resp_hrs"]),
                             "baseline_med_resp_hrs": float(rb["med_resp_hrs"]),

@@ -102,17 +102,22 @@
               </div>
             </div>
 
-            <!-- Read-Only SQL Provenance Badge -->
+            <!-- Row Lookup Query Preview -->
             <div
               v-if="activeTable"
-              class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-900 px-3.5 py-2 text-[11px] text-slate-100"
+              class="space-y-1.5 rounded-lg border border-slate-200 bg-slate-900 px-3.5 py-2.5 text-[11px] text-slate-100"
             >
-              <span class="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
-                Read-Only SQL
-              </span>
-              <code class="break-all font-mono text-[10.5px] text-slate-200">
-                {{ sqlProvenanceQuery }}
-              </code>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                  Row Lookup Query (Cited IDs)
+                </span>
+                <code class="break-all font-mono text-[10.5px] text-slate-200">
+                  {{ sqlProvenanceQuery }}
+                </code>
+              </div>
+              <p class="text-[10px] text-slate-400">
+                Note: This query fetches cited rows for inspection only — KPI aggregations and statistical tests are computed separately in the Python/SQL analytics engine.
+              </p>
             </div>
 
             <!-- Filter & Copy CSV Toolbar -->
@@ -209,18 +214,26 @@ const searchQuery = ref('')
 const csvCopied = ref(false)
 
 const TABLE_PK_MAP: Record<string, string> = {
-  campaigns: 'campaign_id',
-  campaign_daily_metrics: 'campaign_id',
-  leads: 'lead_id',
-  lead_stage_events: 'lead_id',
-  opportunities: 'opportunity_id',
-  opportunity_stage_events: 'opportunity_id',
-  accounts: 'account_id',
-  subscriptions: 'subscription_id',
-  mrr_ledger: 'ledger_id',
-  support_tickets: 'ticket_id',
+  scenarios: 'scenario_id',
   competitors: 'competitor_id',
+  accounts: 'account_id',
+  campaigns: 'campaign_id',
+  leads: 'lead_id',
+  lead_stage_events: 'event_id',
+  opportunities: 'opportunity_id',
+  opportunity_stage_events: 'event_id',
+  subscriptions: 'subscription_id',
+  support_tickets: 'ticket_id',
   external_signals: 'signal_id',
+  mrr_ledger: 'ledger_id',
+  finance_invoices: 'invoice_id',
+  service_deliveries: 'delivery_id',
+  team_capacity_monthly: 'capacity_id',
+  product_releases: 'release_id',
+  it_incidents: 'incident_id',
+  procurement_orders: 'po_id',
+  legal_contracts: 'contract_id',
+  action_items: 'action_id',
 }
 
 const citations = computed<Array<{ table: string; ids: string[] }>>(() => {

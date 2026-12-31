@@ -9,6 +9,7 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": true,
   "headline_summary": "Incident confirmed in legal_compliance (2026-04-01 to 2026-06-30); 1 uncorroborated external signal(s) rejected.",
   "claims": [
@@ -17,54 +18,54 @@
       "department_scope": "legal_compliance",
       "evidence_tier": "confirmed_cause",
       "root_cause_code": "legal_contract_redline_bottleneck",
-      "statement": "AE Enterprise legal redline cycle jumped 5.2d -> 17.1d with SLA breaches rising 12.3% -> 61.2% (15% slippage exposure on BHD 1,368,611 breached ACV: BHD 205,291.71).",
+      "statement": "AE Enterprise legal redline cycle jumped 5.1d -> 16.0d with SLA breaches rising 11.0% -> 62.8% (15% slippage exposure on BHD 641,635 breached ACV: BHD 96,245.28).",
       "metric_citations": [
         {
           "metric_key": "legal_compliance::AE Enterprise::legal_redline_cycle_days",
           "metric_id": "legal_redline_cycle_days",
           "scope_label": "AE Enterprise",
-          "current_value": 17.06,
-          "baseline_value": 5.0775,
-          "delta": 11.9825,
-          "stat_test_value": 14.978,
+          "current_value": 16.0,
+          "baseline_value": 5.18,
+          "delta": 10.82,
+          "stat_test_value": 13.525,
           "p_value": 0.0
         },
         {
           "metric_key": "legal_compliance::AE Enterprise::legal_sla_breach_rate",
           "metric_id": "legal_sla_breach_rate",
           "scope_label": "AE Enterprise",
-          "current_value": 0.6119,
-          "baseline_value": 0.1232,
-          "delta": 0.4888,
-          "stat_test_value": 7.287,
+          "current_value": 0.6282,
+          "baseline_value": 0.1096,
+          "delta": 0.5186,
+          "stat_test_value": 8.148,
           "p_value": 0.0
         },
         {
           "metric_key": "legal_compliance::AE Enterprise::compliance_exception_rate",
           "metric_id": "compliance_exception_rate",
           "scope_label": "AE Enterprise",
-          "current_value": 0.3433,
-          "baseline_value": 0.0725,
-          "delta": 0.2708,
-          "stat_test_value": 4.949,
-          "p_value": 1e-06
+          "current_value": 0.3846,
+          "baseline_value": 0.0685,
+          "delta": 0.3161,
+          "stat_test_value": 5.885,
+          "p_value": 0.0
         }
       ],
       "record_citations": [
         {
           "table": "legal_contracts",
           "ids": [
-            "CON-003423",
-            "CON-003161",
-            "CON-003237",
-            "CON-003320",
-            "CON-003304",
-            "CON-002921"
+            "CON-003944",
+            "CON-004097",
+            "CON-004046",
+            "CON-003982",
+            "CON-003905",
+            "CON-004131"
           ],
           "sample_count": 6
         }
       ],
-      "recoverable_impact_bhd": 205291.71
+      "recoverable_impact_bhd": 96245.28
     }
   ],
   "team_execution_feedback": [
@@ -74,13 +75,13 @@
       "department_id": "legal_compliance",
       "classification": "legal_redline_bottleneck",
       "coaching_or_action_feedback": "Publish pre-approved GCC data-residency and liability-cap fallbacks for AE Enterprise contracts to cut redline turnaround back inside SLA targets.",
-      "recoverable_bhd": 205291.71,
+      "recoverable_bhd": 96245.28,
       "cited_record_ids": [
-        "CON-003423",
-        "CON-003161",
-        "CON-003237",
-        "CON-003320",
-        "CON-003304"
+        "CON-003944",
+        "CON-004097",
+        "CON-004046",
+        "CON-003982",
+        "CON-003905"
       ]
     }
   ],
@@ -98,14 +99,14 @@
       "signal_or_entity_ref": "SIG-2026-001",
       "check_category": "red_herring_scope",
       "verdict": "rejected",
-      "evidence_reason": "Rejected: region mismatch (signal=SA, affected=['AE']); segment mismatch (signal=SMB, affected=['Enterprise']); no significant CRM mention surge for COMP-GAMMA (0.0% -> 2.9%, p=0.314815)."
+      "evidence_reason": "Rejected: region mismatch (signal=SA, affected=['AE']); segment mismatch (signal=SMB, affected=['Enterprise']); no significant CRM mention surge for COMP-GAMMA (3.9% -> 8.8%, p=0.368022)."
     },
     {
-      "hypothesis_tested": "Sales rep execution caused UAE Enterprise contract delay",
+      "hypothesis_tested": "Sales rep execution caused AE Enterprise contract delay",
       "signal_or_entity_ref": "legal_vs_sales_reps",
       "check_category": "lag_attribution",
       "verdict": "rejected",
-      "evidence_reason": "Sales response times and conversion rates remained healthy; delays concentrated in legal contract redline reviews dominated by data_residency_clause and liability_cap blockers."
+      "evidence_reason": "Sales response times and conversion rates remained healthy; delays concentrated in legal contract redline reviews for AE Enterprise dominated by data_residency_clause, liability_cap, audit_rights."
     },
     {
       "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
@@ -127,8 +128,8 @@
       "priority": "high",
       "owner_dept": "legal_compliance",
       "target_entity": "AE Enterprise Contracts",
-      "action": "Approve pre-cleared UAE data-residency and liability-cap fallback clauses for Enterprise deal desk to eliminate redline queue delays.",
-      "recoverable_impact_bhd": 205291.71,
+      "action": "Approve pre-cleared fallback clauses for data_residency_clause, liability_cap, audit_rights on AE Enterprise Contracts to eliminate redline queue delays.",
+      "recoverable_impact_bhd": 96245.28,
       "expected_verification_metric": "legal_redline_cycle_days",
       "expected_lag_days": 21
     }

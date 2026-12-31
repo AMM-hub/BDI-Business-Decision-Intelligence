@@ -31,6 +31,7 @@ ChatEvidenceTier = Literal[
     "contributing_factor",
     "normal_seasonality",
     "diagnostic_context",
+    "out_of_scope",
 ]
 
 
@@ -71,6 +72,8 @@ class CaseChatResponse(BaseModel):
     follow_up_prompts: list[str] = Field(default_factory=list)
     provider_used: str
     model_used: str
+    is_live_llm: bool = False
+    routing_mode: Literal["keyword_rules", "live_llm"] = "keyword_rules"
     verified_postgres: bool
 
 
@@ -138,92 +141,22 @@ def _verify_record_refs(
 
 
 def _build_follow_ups(bundle: DeterministicEvidenceBundle, topic: str) -> list[str]:
-    sid = bundle.scenario_id
-    if sid == "S1":
-        pool = [
-            "Why was the UAE Enterprise competitor headline rejected?",
-            "Show Team-KSA vs Team-BH & Team-UAE response times and win rates",
-            "Draft an executive action plan with recoverable BHD impact",
-            "Did Marketing lead ICP cause REP-03 and REP-04 to lose deals?",
-        ]
-    elif sid == "S2":
-        pool = [
-            "How did CAM-02 spend and clicks compare to ICP and MQL→SQL?",
-            "Trace the lagged cohort impact from Nov 2025 into Q1 MRR",
-            "Why wasn't Sales blamed for the pipeline shortfall?",
-            "Why was the Bahrain feature-launch signal rejected?",
-        ]
-    elif sid == "S3":
-        pool = [
-            "How strongly do onboarding SLA breaches correlate with 90-day churn?",
-            "Why was the GCC interest-rate headline rejected?",
-            "Summarize the recoverable ARR impact and onboarding action plan",
-            "Compare support ticket resolution against GRR retention trends",
-        ]
-    elif sid == "S4":
-        pool = [
-            "What counter-strategy should we run against COMP-ALPHA?",
-            "Why weren't Team-KSA reps flagged for execution failure?",
-            "Why was SIG-2026-002 rejected while SIG-2026-001 was corroborated?",
-            "Show the SA Mid-Market win rate and competitor pricing loss share",
-        ]
-    elif sid == "S5":
-        pool = [
-            "Show the regional demand and search index drops across BH, SA, and AE",
-            "Were internal Marketing, Sales, or Support teams failing?",
-            "Why was the Saudi Enterprise promo signal rejected?",
-            "What should leadership do during a broad macro demand contraction?",
-        ]
-    elif sid == "S7":
-        pool = [
-            "Which region/segment drove invoice discount erosion and margin loss?",
-            "Show SA Enterprise DSO and 60+ day overdue AR exposure",
-            "Why was the Bahrain SMB promo signal rejected?",
-            "Draft a CFO margin-recovery and collections action plan",
-        ]
-    elif sid == "S8":
-        pool = [
-            "Show Saudi delivery delays vs. on-time fulfillment SLA",
-            "How strongly did fulfillment delays drive 90-day early churn?",
-            "Why was the UAE ERP feature-launch signal rejected?",
-            "Draft an operations replenishment and retention recovery plan",
-        ]
-    elif sid == "S9":
-        pool = [
-            "Which regional desks show vacancy and workload-to-capacity deficits?",
-            "Why were active Team-KSA reps shielded from individual execution blame?",
-            "Why was the UAE interest-rate headline rejected?",
-            "Draft a capacity backfill and cross-desk load-balancing plan",
-        ]
-    elif sid == "S10":
-        pool = [
-            "Show field_mobile defect rate, MTTR, and seat utilization drops",
-            "How severe are gcc_api_gateway latency and SLA credits in SA/AE?",
-            "Why was the Bahrain SMB promo signal rejected?",
-            "Draft a CTO stabilization plan across Product and IT Infrastructure",
-        ]
-    elif sid == "S11":
-        pool = [
-            "Which supplier drove PO lead-time slippage and cost overrun?",
-            "Show vendor on-time delivery and unit cost variance in BHD",
-            "Why was the UAE SMB trial promo rejected?",
-            "Draft a dual-sourcing and price-lock procurement plan",
-        ]
-    elif sid == "S12":
-        pool = [
-            "Show AE Enterprise legal redline cycle days and SLA breach rate",
-            "Which contract clauses are blocking Enterprise approvals?",
-            "Why was the Saudi SMB scheduling launch rejected?",
-            "Draft a General Counsel clause-playbook remediation plan",
-        ]
-    else:
-        pool = [
-            "Why is Summer 2026 classified as normal seasonality instead of an incident?",
-            "Why was the UAE Enterprise competitor signal rejected?",
-            "How did Gross Revenue Retention (GRR) perform YoY?",
-            "Should leadership change budgets or rep targets for Jul–Aug 2026?",
-        ]
-
+    """Generate scenario-agnostic follow-up prompts strictly from the live evidence bundle."""
+    pool: list[str] = []
+    for dept_id, diag in bundle.department_diagnostics.items():
+        if diag.bottlenecks:
+            labels = ", ".join(b.entity_label for b in diag.bottlenecks[:2])
+            pool.append(f"Explain the {dept_id.replace('_', ' ')} anomaly affecting {labels}")
+    for sig in bundle.external_corroboration.corroborated_signals[:1]:
+        pool.append(f"Why was external signal {sig.signal_id} corroborated?")
+    for sig in bundle.external_corroboration.uncorroborated_signals[:1]:
+        pool.append(f"Why was external signal {sig.signal_id} rejected?")
+    if not bundle.anomaly_detected:
+        pool.append("Why was this window classified as within normal baseline thresholds?")
+        pool.append("How did Gross Revenue Retention (GRR) perform vs. baseline?")
+    pool.append("Draft an executive action plan with recoverable BHD impact")
+    pool.append("Show regional demand and search index checks across active markets")
+    pool = list(dict.fromkeys(pool))
     topic_l = topic.lower()
     filtered = [p for p in pool if topic_l not in p.lower()][:3]
     return filtered if len(filtered) == 3 else pool[:3]
@@ -259,9 +192,10 @@ def _answer_external_signals(
     if all_sig_ids:
         refs.append(CaseChatRecordRef(table="external_signals", ids=all_sig_ids))
 
-    if ext.cross_region_demand_shock or bundle.scenario_id in ("S5", "S6"):
+    if ext.cross_region_demand_shock or not bundle.anomaly_detected:
         lines.append("")
-        lines.append("**Regional Market Demand Checks (BH / SA / AE):**")
+        reg_list = ", ".join(rc.region for rc in ext.regional_market_checks) or "Tracked Markets"
+        lines.append(f"**Regional Market Demand Checks ({reg_list}):**")
         for rc in ext.regional_market_checks:
             status = "Contracted" if rc.is_contracted else "Normal"
             lines.append(
@@ -621,7 +555,7 @@ def _answer_actions(
             label="Avg New Business MRR",
             current=_fmt_bhd(bundle.mrr_bridge.analysis_avg_new_business_bhd),
             baseline=_fmt_bhd(bundle.mrr_bridge.baseline_avg_new_business_bhd),
-            delta=f"{bundle.mrr_bridge.new_business_test.delta:+,.0f} BHD",
+            delta=f"{bundle.mrr_bridge.new_business_mean_delta_bhd:+,.0f} BHD",
             stat=_fmt_z(bundle.mrr_bridge.new_business_test.z_score),
         ),
         CaseChatMetric(
@@ -676,7 +610,7 @@ def _answer_finance(
             CaseChatMetric(
                 label="Gross Margin %",
                 current=f"{kpis.get('gross_margin_pct')}%",
-                baseline="78.0%",
+                baseline=f"{bundle.gross_margin_assumption * 100:.1f}% (assumed)",
                 delta="—",
                 stat=None,
             )
@@ -929,7 +863,7 @@ def _answer_overview(
             label="Avg New Business MRR",
             current=_fmt_bhd(mrr.analysis_avg_new_business_bhd),
             baseline=_fmt_bhd(mrr.baseline_avg_new_business_bhd),
-            delta=f"{mrr.new_business_test.delta:+,.0f} BHD",
+            delta=f"{mrr.new_business_mean_delta_bhd:+,.0f} BHD",
             stat=_fmt_z(mrr.new_business_test.z_score),
         ),
         CaseChatMetric(
@@ -1021,92 +955,147 @@ def answer_case_question(
             follow_up_prompts=draft.follow_up_prompts[:3] or _build_follow_ups(bundle, clean_q),
             provider_used=cfg.provider,
             model_used=cfg.model,
+            is_live_llm=True,
+            routing_mode="live_llm",
             verified_postgres=verified_ok,
         )
 
-    # Deterministic grounded routing across all 6 scenarios and arbitrary questions.
+    # Offline keyword-based routing over the frozen evidence bundle (no LLM).
     ql = clean_q.lower()
     scope = (department_scope or "").strip().lower() or None
 
-    if any(k in ql for k in ("competitor", "news", "signal", "alpha", "beta", "gamma", "red herring", "reject", "distract", "market", "macro", "demand", "outside", "sig-")):
+    # Dynamically collect entity IDs and competitor/signal tokens from the live bundle.
+    dyn_dept_tokens: dict[str, set[str]] = {}
+    for dept_id, diag in bundle.department_diagnostics.items():
+        toks = dyn_dept_tokens.setdefault(dept_id, set())
+        for bn in diag.bottlenecks:
+            if bn.entity_id and len(bn.entity_id) >= 3:
+                toks.add(bn.entity_id.lower())
+            for mk in ("team", "channel", "supplier_name", "module_name", "service_name"):
+                val = bn.metrics.get(mk)
+                if val and len(str(val)) >= 3:
+                    toks.add(str(val).lower())
+    ext_tokens: set[str] = set()
+    for comp in bundle.external_corroboration.competitors:
+        if comp.get("competitor_id"):
+            ext_tokens.add(str(comp["competitor_id"]).lower())
+        if comp.get("name"):
+            ext_tokens.add(str(comp["name"]).lower())
+    for sig in bundle.external_corroboration.signal_assessments:
+        ext_tokens.add(sig.signal_id.lower())
+
+    def _matched_dyn_dept() -> str | None:
+        for dept_id, toks in dyn_dept_tokens.items():
+            if any(t in ql for t in toks):
+                return dept_id
+        return None
+
+    dyn_dept = _matched_dyn_dept()
+    context_cues = ("this", "here", "metric", "show", "explain", "detail", "status", "trend", "data", "report")
+
+    if any(k in ql for k in ("competitor", "news", "signal", "red herring", "reject", "distract", "market", "macro", "demand", "outside", "sig-")) or any(t in ql for t in ext_tokens):
         answer, tier, metrics, refs = _answer_external_signals(bundle, brief)
         topic = "signal"
     elif any(k in ql for k in ("action", "recommend", "fix", "recover", "board", "memo", "what should", "how to", "next step", "counter", "plan")):
-        if "alpha" in ql or "counter" in ql:
+        if "counter" in ql:
             answer, tier, metrics, refs = _answer_external_signals(bundle, brief)
             topic = "counter"
         else:
             answer, tier, metrics, refs = _answer_actions(bundle, brief)
             topic = "action"
-    elif any(k in ql for k in ("sales", "rep", "team", "ksa", "uae", "proposal", "response", "follow", "win rate", "dealer", "close")):
+    elif dyn_dept == "sales" or any(k in ql for k in ("sales", "rep", "team", "proposal", "response", "follow", "win rate", "deal", "close")):
         answer, tier, metrics, refs = _answer_sales(bundle)
         topic = "sales"
-    elif any(k in ql for k in ("marketing", "campaign", "cam-02", "linkedin", "spend", "click", "icp", "mql", "sql", "cac", "roas", "payback", "channel", "lag")):
+    elif dyn_dept == "marketing" or any(k in ql for k in ("marketing", "campaign", "spend", "click", "icp", "mql", "sql", "cac", "roas", "payback", "channel", "lag")):
         answer, tier, metrics, refs = _answer_marketing(bundle)
         topic = "marketing"
-    elif any(k in ql for k in ("finance", "margin", "discount", "invoice", "dso", "overdue", "receivable", "ar ", "gross profit", "recognized")):
+    elif dyn_dept == "finance" or any(k in ql for k in ("finance", "margin", "discount", "invoice", "dso", "overdue", "receivable", "ar ", "gross profit", "recognized")):
         answer, tier, metrics, refs = _answer_finance(bundle)
         topic = "finance"
-    elif any(k in ql for k in ("operation", "fulfillment", "delivery", "deliveries", "stockout", "dispatch", "backlog", "on-time", "hardware")):
+    elif dyn_dept == "operations" or any(k in ql for k in ("operation", "fulfillment", "delivery", "deliveries", "stockout", "dispatch", "backlog", "on-time", "hardware")):
         answer, tier, metrics, refs = _answer_operations(bundle)
         topic = "operations"
-    elif any(k in ql for k in ("hr", "headcount", "vacancy", "vacancies", "capacity", "staff", "hiring", "ramp", "utilization", "workload")):
+    elif dyn_dept == "hr_capacity" or any(k in ql for k in ("hr", "headcount", "vacancy", "vacancies", "capacity", "staff", "hiring", "ramp", "utilization", "workload")):
         answer, tier, metrics, refs = _answer_hr_capacity(bundle)
         topic = "hr_capacity"
-    elif any(k in ql for k in ("product", "release", "defect", "bug", "mttr", "field_mobile", "seat")):
+    elif dyn_dept == "product" or any(k in ql for k in ("product", "release", "defect", "bug", "mttr", "seat")):
         answer, tier, metrics, refs = _answer_product(bundle)
         topic = "product"
-    elif any(k in ql for k in ("latency", "uptime", "downtime", "gateway", "p95", "it_infra", "infra", "credit", "api")):
+    elif dyn_dept == "it_infra" or any(k in ql for k in ("latency", "uptime", "downtime", "gateway", "p95", "it_infra", "infra", "credit", "api")):
         answer, tier, metrics, refs = _answer_it_infra(bundle)
         topic = "it_infra"
-    elif any(k in ql for k in ("procure", "vendor", "supplier", "po ", "purchase", "riyadh", "unit cost", "overrun", "lead time")):
+    elif dyn_dept == "procurement" or any(k in ql for k in ("procure", "vendor", "supplier", "po ", "purchase", "unit cost", "overrun", "lead time")):
         answer, tier, metrics, refs = _answer_procurement(bundle)
         topic = "procurement"
-    elif any(k in ql for k in ("legal", "contract", "redline", "compliance", "clause", "residency", "liability", "counsel")):
+    elif dyn_dept == "legal_compliance" or any(k in ql for k in ("legal", "contract", "redline", "compliance", "clause", "residency", "liability", "counsel")):
         answer, tier, metrics, refs = _answer_legal_compliance(bundle)
         topic = "legal_compliance"
-    elif any(k in ql for k in ("support", "onboard", "ticket", "sla", "csat", "churn", "retention", "grr")):
+    elif dyn_dept == "support" or any(k in ql for k in ("support", "onboard", "ticket", "sla", "csat", "churn", "retention", "grr")):
         answer, tier, metrics, refs = _answer_support(bundle)
         topic = "support"
-    elif any(k in ql for k in ("season", "summer", "false alarm", "normal", "july", "august", "jul", "aug")):
-        answer, tier, metrics, refs = _answer_overview(bundle, brief)
-        topic = "season"
-    elif scope == "competitors":
-        answer, tier, metrics, refs = _answer_external_signals(bundle, brief)
-        topic = "signal"
-    elif scope == "finance":
-        answer, tier, metrics, refs = _answer_finance(bundle)
-        topic = "finance"
-    elif scope == "operations":
-        answer, tier, metrics, refs = _answer_operations(bundle)
-        topic = "operations"
-    elif scope == "hr_capacity":
-        answer, tier, metrics, refs = _answer_hr_capacity(bundle)
-        topic = "hr_capacity"
-    elif scope == "product":
-        answer, tier, metrics, refs = _answer_product(bundle)
-        topic = "product"
-    elif scope == "it_infra":
-        answer, tier, metrics, refs = _answer_it_infra(bundle)
-        topic = "it_infra"
-    elif scope == "procurement":
-        answer, tier, metrics, refs = _answer_procurement(bundle)
-        topic = "procurement"
-    elif scope == "legal_compliance":
-        answer, tier, metrics, refs = _answer_legal_compliance(bundle)
-        topic = "legal_compliance"
-    elif scope == "sales":
-        answer, tier, metrics, refs = _answer_sales(bundle)
-        topic = "sales"
-    elif scope == "marketing":
-        answer, tier, metrics, refs = _answer_marketing(bundle)
-        topic = "marketing"
-    elif scope == "support":
-        answer, tier, metrics, refs = _answer_support(bundle)
-        topic = "support"
-    else:
+    elif any(k in ql for k in ("season", "summer", "false alarm", "normal", "july", "august", "jul", "aug", "summary", "summarize", "overview", "verdict", "root cause", "what happened", "incident", "mrr", "revenue", "kpi", "brief", "finding", "headline", "anomal", "alert", "scenario", "case")):
         answer, tier, metrics, refs = _answer_overview(bundle, brief)
         topic = "overview"
+    elif scope and any(c in ql for c in context_cues):
+        dept_handlers = {
+            "competitors": lambda: _answer_external_signals(bundle, brief),
+            "finance": lambda: _answer_finance(bundle),
+            "operations": lambda: _answer_operations(bundle),
+            "hr_capacity": lambda: _answer_hr_capacity(bundle),
+            "product": lambda: _answer_product(bundle),
+            "it_infra": lambda: _answer_it_infra(bundle),
+            "procurement": lambda: _answer_procurement(bundle),
+            "legal_compliance": lambda: _answer_legal_compliance(bundle),
+            "sales": lambda: _answer_sales(bundle),
+            "marketing": lambda: _answer_marketing(bundle),
+            "support": lambda: _answer_support(bundle),
+        }
+        handler = dept_handlers.get(scope)
+        if handler:
+            answer, tier, metrics, refs = handler()
+            topic = scope
+        else:
+            return CaseChatResponse(
+                scenario_id=scenario_id,
+                department_scope=department_scope,
+                question=clean_q,
+                answer=(
+                    f"**Out of Scope (Keyword-Based Offline Mode):** I could not match \"{clean_q}\" to any business metric, "
+                    f"department, or record in scenario `{scenario_id}`. Offline Q&A uses keyword-based routing rather than a live LLM. "
+                    "Try asking about Marketing, Sales, Support, Finance, Operations, HR Capacity, Product, IT Infra, Procurement, Legal, "
+                    "external signals, MRR, or recommended actions."
+                ),
+                evidence_tier="out_of_scope",
+                cited_metrics=[],
+                cited_records=[],
+                follow_up_prompts=_build_follow_ups(bundle, "overview"),
+                provider_used="keyword_router",
+                model_used="keyword-rules-v1",
+                is_live_llm=False,
+                routing_mode="keyword_rules",
+                verified_postgres=False,
+            )
+    else:
+        return CaseChatResponse(
+            scenario_id=scenario_id,
+            department_scope=department_scope,
+            question=clean_q,
+            answer=(
+                f"**Out of Scope (Keyword-Based Offline Mode):** I could not match \"{clean_q}\" to any business metric, "
+                f"department, or record in scenario `{scenario_id}`. Offline Q&A uses keyword-based routing rather than a live LLM. "
+                "Try asking about Marketing, Sales, Support, Finance, Operations, HR Capacity, Product, IT Infra, Procurement, Legal, "
+                "external signals, MRR, or recommended actions."
+            ),
+            evidence_tier="out_of_scope",
+            cited_metrics=[],
+            cited_records=[],
+            follow_up_prompts=_build_follow_ups(bundle, "overview"),
+            provider_used="keyword_router",
+            model_used="keyword-rules-v1",
+            is_live_llm=False,
+            routing_mode="keyword_rules",
+            verified_postgres=False,
+        )
 
     # Deduplicate refs by table while preserving ID order, then verify live in PostgreSQL.
     merged: dict[str, list[str]] = {}
@@ -1124,7 +1113,9 @@ def answer_case_question(
         cited_metrics=metrics,
         cited_records=verified_refs,
         follow_up_prompts=_build_follow_ups(bundle, topic),
-        provider_used="offline_deterministic",
-        model_used="bdi-case-analyst-v1",
+        provider_used="keyword_router",
+        model_used="keyword-rules-v1",
+        is_live_llm=False,
+        routing_mode="keyword_rules",
         verified_postgres=verified_ok,
     )

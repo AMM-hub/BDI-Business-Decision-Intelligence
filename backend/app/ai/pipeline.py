@@ -67,7 +67,7 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
                 cid = bn.entity_id
                 scope = next(
                     (f.scope_label for f in mkt.adverse_anomalies if f.scope_label.startswith(cid)),
-                    f"{cid} (linkedin)",
+                    f"{cid} ({bn.metrics.get('channel') or 'unknown'})",
                 )
                 m_cites = []
                 for mid in ("avg_icp_score", "mql_to_sql_rate"):
@@ -660,8 +660,10 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
         m_cites = [
             _metric_citation_from_index(bundle, "external::leads_generated", "leads_generated", "all_regions")
         ]
+        contracted_regions: list[str] = []
         for rc in ext.regional_market_checks:
             if rc.is_contracted:
+                contracted_regions.append(rc.region)
                 mk = f"external::{rc.region}::market_demand_index"
                 if mk in bundle.metric_index:
                     m_cites.append(_metric_citation_from_index(bundle, mk, "market_demand_index", rc.region))
@@ -669,6 +671,7 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
         rec_cites = [RecordCitation(table="external_signals", ids=[s.signal_id for s in corr_macro], sample_count=len(corr_macro))] if corr_macro else []
         if not rec_cites:
             rec_cites = [RecordCitation(table="scenarios", ids=[bundle.scenario_id], sample_count=1)]
+        reg_text = ", ".join(contracted_regions) if contracted_regions else "tracked markets"
         claims.append(
             EvidenceClaim(
                 claim_id=next_id(),
@@ -676,7 +679,7 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
                 evidence_tier="confirmed_cause",
                 root_cause_code="external_market_demand_shock",
                 statement=(
-                    "Cross-region market demand and search indices contracted across BH, SA, and AE alongside a "
+                    f"Cross-region market demand and search indices contracted across {reg_text} alongside a "
                     "statistically significant drop in daily lead volume while internal Marketing quality, Sales conversion, "
                     "and Support SLA metrics stayed within healthy baselines."
                 ),
@@ -685,39 +688,12 @@ def _offline_stage1_synthesizer(bundle: DeterministicEvidenceBundle) -> Stage1Dr
             )
         )
 
-    # Provisional unchallenged Stage 1 claims for uncorroborated external headlines & clean-seasonality dip
-    # (explicitly tested and pruned by Stage 2 Adversarial Challenge).
-    for sig in ext.uncorroborated_signals:
-        claims.append(
-            EvidenceClaim(
-                claim_id=next_id(),
-                department_scope="external_market",
-                evidence_tier="contributing_factor",
-                root_cause_code="other_unclassified",
-                statement=f"Provisional external signal cited prior to scope verification: {sig.title} ({sig.signal_id}).",
-                metric_citations=[],
-                record_citations=[RecordCitation(table="external_signals", ids=[sig.signal_id], sample_count=1)],
-            )
-        )
-
     if not bundle.anomaly_detected:
-        # Unchallenged single-pass draft may overreact to raw summer churn dollars without YoY/GRR check.
-        claims.append(
-            EvidenceClaim(
-                claim_id=next_id(),
-                department_scope="finance_outcomes",
-                evidence_tier="confirmed_cause",
-                root_cause_code="other_unclassified",
-                statement=(
-                    "Provisional alert: raw churned MRR dollars moved during the summer window prior to YoY "
-                    "seasonality and Gross Revenue Retention normalization."
-                ),
-                metric_citations=[_metric_citation_from_index(bundle, "mrr_bridge::mrr_churn", "mrr_churn", "mrr_bridge")],
-                record_citations=[RecordCitation(table="scenarios", ids=[bundle.scenario_id], sample_count=1)],
-            )
+        anomaly_flag = False
+        headline = (
+            f"No operational incident detected ({bundle.analysis_start} to {bundle.analysis_end}) "
+            "— metrics remained within baseline thresholds."
         )
-        anomaly_flag = True
-        headline = f"Provisional alert (unchallenged): raw summer movement observed in {bundle.scenario_id}."
     else:
         anomaly_flag = True
         headline = f"Incident identified across {', '.join(bundle.primary_anomaly_departments)} during {bundle.analysis_start} to {bundle.analysis_end}."
@@ -805,7 +781,7 @@ def _offline_stage2_challenge(draft: Stage1Draft, bundle: DeterministicEvidenceB
             )
         )
 
-    # Check 3: Cross-department lag attribution check.
+    # Check 3: Cross-department lag attribution check (strictly evidence-derived).
     if "hr_capacity" in bundle.primary_anomaly_departments:
         hr_desks = [b.entity_id for b in bundle.department_diagnostics["hr_capacity"].bottlenecks]
         for c in draft.claims:
@@ -825,58 +801,79 @@ def _offline_stage2_challenge(draft: Stage1Draft, bundle: DeterministicEvidenceB
             )
         )
     elif "product" in bundle.primary_anomaly_departments or "it_infra" in bundle.primary_anomaly_departments:
+        prd_labels = [
+            b.entity_label
+            for b in (bundle.department_diagnostics.get("product").bottlenecks if "product" in bundle.department_diagnostics else [])
+        ]
+        it_labels = [
+            b.entity_label
+            for b in (bundle.department_diagnostics.get("it_infra").bottlenecks if "it_infra" in bundle.department_diagnostics else [])
+        ]
+        affected = ", ".join(prd_labels + it_labels) or "flagged technical cohorts"
         challenge_log.append(
             ChallengeItem(
-                hypothesis_tested="Sales or Support execution caused May-Jul 2026 product/latency impact",
+                hypothesis_tested=f"Commercial execution caused {bundle.analysis_start}..{bundle.analysis_end} product/latency impact",
                 signal_or_entity_ref="product_it_vs_commercial",
                 check_category="lag_attribution",
                 verdict="rejected",
                 evidence_reason=(
                     "Sales execution, Marketing quality, and Support onboarding remained within baseline bounds; "
-                    "degradation originated in field_mobile releases and gcc_api_gateway latency across SA and AE."
+                    f"degradation originated in {affected}."
                 ),
             )
         )
     elif "procurement" in bundle.primary_anomaly_departments:
+        sup_bns = bundle.department_diagnostics["procurement"].bottlenecks
+        sup_desc = ", ".join(f"{b.entity_id} ({b.metrics.get('region') or 'n/a'})" for b in sup_bns) or "flagged suppliers"
         challenge_log.append(
             ChallengeItem(
-                hypothesis_tested="Internal warehouse dispatch alone caused Saudi supplier lead-time spike",
+                hypothesis_tested="Internal warehouse dispatch alone caused supplier lead-time spike",
                 signal_or_entity_ref="procurement_vs_internal_ops",
                 check_category="lag_attribution",
                 verdict="rejected",
                 evidence_reason=(
-                    "Operations deliveries remained normal while external supplier SUP-RIYADH-IOT purchase orders "
+                    f"Operations deliveries remained normal while external supplier purchase orders for {sup_desc} "
                     "showed severe on-time collapse and unit cost inflation."
                 ),
             )
         )
     elif "legal_compliance" in bundle.primary_anomaly_departments:
+        lgl_bns = bundle.department_diagnostics["legal_compliance"].bottlenecks
+        lgl_scopes = ", ".join(b.entity_label for b in lgl_bns) or "flagged contract cohorts"
+        blockers = list(dict.fromkeys(bl for b in lgl_bns for bl in (b.metrics.get("top_blockers") or [])))
+        blocker_note = f" dominated by {', '.join(blockers)}" if blockers else ""
         challenge_log.append(
             ChallengeItem(
-                hypothesis_tested="Sales rep execution caused UAE Enterprise contract delay",
+                hypothesis_tested=f"Sales rep execution caused {lgl_scopes} contract delay",
                 signal_or_entity_ref="legal_vs_sales_reps",
                 check_category="lag_attribution",
                 verdict="rejected",
                 evidence_reason=(
-                    "Sales response times and conversion rates remained healthy; delays concentrated in legal contract "
-                    "redline reviews dominated by data_residency_clause and liability_cap blockers."
+                    f"Sales response times and conversion rates remained healthy; delays concentrated in legal contract "
+                    f"redline reviews for {lgl_scopes}{blocker_note}."
                 ),
             )
         )
     elif "operations" in bundle.primary_anomaly_departments:
+        ops_bns = bundle.department_diagnostics["operations"].bottlenecks
+        ops_regions = ", ".join(b.metrics.get("region") or b.entity_label for b in ops_bns) or "flagged regions"
         challenge_log.append(
             ChallengeItem(
-                hypothesis_tested="Onboarding support team caused S8 early churn surge",
+                hypothesis_tested=f"Onboarding support team caused early churn surge in {ops_regions}",
                 signal_or_entity_ref="operations_vs_onboarding_support",
                 check_category="lag_attribution",
                 verdict="rejected",
                 evidence_reason=(
-                    "Onboarding ticket SLA remained within healthy baselines; delayed regional deliveries drove "
-                    "technical escalations and 90-day early cancellations."
+                    f"Onboarding ticket SLA remained within healthy baselines; delayed deliveries in {ops_regions} "
+                    "drove technical escalations and 90-day early cancellations."
                 ),
             )
         )
     elif "marketing" in bundle.primary_anomaly_departments:
+        mkt_bns = bundle.department_diagnostics["marketing"].bottlenecks
+        camp_ids = ", ".join(b.entity_id for b in mkt_bns) or "flagged campaigns"
+        cohort_months = sorted({c.cohort_month for c in bundle.cohort_traces.flagged_campaign_cohorts})
+        cohort_note = f" ({cohort_months[0]} to {cohort_months[-1]} cohorts)" if cohort_months else ""
         challenge_log.append(
             ChallengeItem(
                 hypothesis_tested="Sales execution caused downstream pipeline and MRR shortfall",
@@ -884,25 +881,37 @@ def _offline_stage2_challenge(draft: Stage1Draft, bundle: DeterministicEvidenceB
                 check_category="lag_attribution",
                 verdict="rejected",
                 evidence_reason=(
-                    "Sales execution had zero bottlenecks; upstream campaign CAM-02 ICP and MQL->SQL collapsed "
-                    "months earlier (2025-11 to 2026-01 cohorts) while media spend and clicks stayed flat."
+                    f"Sales execution had zero bottlenecks; upstream campaign {camp_ids} ICP and MQL->SQL collapsed "
+                    f"earlier{cohort_note} while media spend and clicks stayed flat."
                 ),
             )
         )
     elif "sales" in bundle.primary_anomaly_departments and bundle.external_corroboration.corroborated_signals:
+        sales_diag = bundle.department_diagnostics["sales"]
+        ext_rs = [b for b in sales_diag.bottlenecks if b.entity_type == "region_segment" and b.classification == "external_competitor_drag"]
+        ext_reps = [b for b in sales_diag.bottlenecks if b.entity_type == "rep" and b.classification == "external_competitor_drag"]
+        rs_label = ", ".join(b.entity_label for b in ext_rs) or "flagged region-segments"
+        teams = list(dict.fromkeys(b.metrics.get("team") for b in ext_reps if b.metrics.get("team")))
+        team_label = ", ".join(teams) if teams else "assigned reps"
+        med_hrs = [float(b.metrics["med_resp_hrs"]) for b in ext_reps if b.metrics.get("med_resp_hrs") is not None]
+        resp_note = f" (median {sum(med_hrs)/len(med_hrs):.1f}h)" if med_hrs else ""
+        comp_ids = list(dict.fromkeys(s.competitor_id for s in bundle.external_corroboration.corroborated_signals if s.competitor_id))
+        comp_label = ", ".join(comp_ids) if comp_ids else "corroborated competitor"
         challenge_log.append(
             ChallengeItem(
-                hypothesis_tested="Sales rep follow-up delays caused SA Mid-Market win-rate drop",
+                hypothesis_tested=f"Sales rep follow-up delays caused {rs_label} win-rate drop",
                 signal_or_entity_ref="rep_response_vs_competitor_pricing",
                 check_category="lag_attribution",
                 verdict="rejected",
                 evidence_reason=(
-                    "Team-KSA reps maintained normal response times (~3.5h); losses concentrated specifically in "
-                    "SA Mid-Market with surging COMP-ALPHA competitor_pricing mentions."
+                    f"{team_label} maintained normal response times{resp_note}; losses concentrated specifically in "
+                    f"{rs_label} with surging {comp_label} competitor_pricing mentions."
                 ),
             )
         )
     elif "external_market" in bundle.primary_anomaly_departments:
+        contracted = [rc.region for rc in bundle.external_corroboration.regional_market_checks if rc.is_contracted]
+        reg_label = ", ".join(contracted) if contracted else "tracked regions"
         challenge_log.append(
             ChallengeItem(
                 hypothesis_tested="Internal department execution caused multi-region lead drop",
@@ -911,7 +920,7 @@ def _offline_stage2_challenge(draft: Stage1Draft, bundle: DeterministicEvidenceB
                 verdict="rejected",
                 evidence_reason=(
                     "Marketing quality, Sales conversion, and Support SLA reported zero bottlenecks; "
-                    "lead volume contracted uniformly alongside BH, SA, and AE market indices."
+                    f"lead volume contracted uniformly alongside {reg_label} market indices."
                 ),
             )
         )
@@ -999,156 +1008,213 @@ def _offline_stage3_formatter(
     actions: list[RecommendedAction] = []
     for c in final_claims:
         if c.root_cause_code == "sales_execution_slow_followup":
+            sales_bns = [
+                b for b in (bundle.department_diagnostics.get("sales").bottlenecks if "sales" in bundle.department_diagnostics else [])
+                if b.entity_type == "rep" and b.classification == "execution_gap"
+            ]
+            rep_target = ", ".join(b.entity_id for b in sales_bns) or "Affected Sales Reps"
+            teams = list(dict.fromkeys(b.metrics.get("team") for b in sales_bns if b.metrics.get("team")))
+            team_label = ", ".join(teams) if teams else rep_target
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="sales",
-                    target_entity="REP-03, REP-04",
-                    action="Institute automated <4h lead response escalation and weekly proposal-stage deal reviews for Team-KSA.",
+                    target_entity=rep_target,
+                    action=f"Institute automated <4h lead response escalation and weekly proposal-stage deal reviews for {team_label} ({rep_target}).",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="median_first_response_hours",
                     expected_lag_days=30,
                 )
             )
         elif c.root_cause_code == "marketing_lead_quality_drop":
+            mkt_bns = [
+                b for b in (bundle.department_diagnostics.get("marketing").bottlenecks if "marketing" in bundle.department_diagnostics else [])
+                if b.classification == "media_quality_divergence"
+            ]
+            cam_target = ", ".join(b.entity_id for b in mkt_bns) or "Flagged Campaigns"
+            channels = list(dict.fromkeys(b.metrics.get("channel") for b in mkt_bns if b.metrics.get("channel")))
+            ch_label = ", ".join(channels) if channels else "affected channel"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="marketing",
-                    target_entity="CAM-02",
-                    action="Pause low-ICP LinkedIn placements on CAM-02, tighten job-title/company-size targeting, and monitor weekly MQL->SQL recovery.",
+                    target_entity=cam_target,
+                    action=f"Pause low-ICP {ch_label} placements on {cam_target}, tighten job-title/company-size targeting, and monitor weekly MQL->SQL recovery.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="mql_to_sql_rate",
                     expected_lag_days=45,
                 )
             )
         elif c.root_cause_code == "support_onboarding_sla_churn":
+            sup_bns = bundle.department_diagnostics["support"].bottlenecks if "support" in bundle.department_diagnostics else []
+            sup_target = ", ".join(b.entity_label for b in sup_bns) or "Onboarding Queue"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="support",
-                    target_entity="Onboarding Queue",
-                    action="Add surge onboarding engineering capacity, auto-escalate tickets exceeding 50% of SLA target, and run proactive save calls on breached cohorts.",
+                    target_entity=sup_target,
+                    action=f"Add surge onboarding capacity for {sup_target}, auto-escalate tickets exceeding 50% of SLA target, and run proactive save calls on breached cohorts.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="onboarding_sla_breach_rate",
                     expected_lag_days=60,
                 )
             )
         elif c.root_cause_code == "competitor_pricing_pressure":
+            sales_ext = [
+                b for b in (bundle.department_diagnostics.get("sales").bottlenecks if "sales" in bundle.department_diagnostics else [])
+                if b.entity_type == "region_segment" and b.classification == "external_competitor_drag"
+            ]
+            rs_target = ", ".join(f"{b.metrics.get('region')} {b.metrics.get('segment')}" for b in sales_ext) or "Affected Segments"
+            comp_ids = list(dict.fromkeys(
+                s.competitor_id for s in bundle.external_corroboration.corroborated_signals if s.competitor_id
+            ))
+            comp_label = ", ".join(comp_ids) if comp_ids else "corroborated competitor"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="sales",
-                    target_entity="SA Mid-Market",
-                    action="Activate competitive deal-desk guardrails against COMP-ALPHA pricing, update TCO battlecards, and track weekly win rate recovery.",
+                    target_entity=rs_target,
+                    action=f"Activate competitive deal-desk guardrails in {rs_target} against {comp_label} pricing, update TCO battlecards, and track weekly win rate recovery.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="overall_win_rate",
                     expected_lag_days=30,
                 )
             )
         elif c.root_cause_code == "external_market_demand_shock":
+            contracted = [rc.region for rc in bundle.external_corroboration.regional_market_checks if rc.is_contracted]
+            reg_target = f"{', '.join(contracted)} Demand Gen" if contracted else "Regional Demand Gen"
             actions.append(
                 RecommendedAction(
                     priority="medium",
                     owner_dept="marketing",
-                    target_entity="GCC Demand Gen",
-                    action="Avoid penalizing internal teams or channels for macro contraction; shift near-term spend toward high-intent retention and expansion while tracking market indices.",
+                    target_entity=reg_target,
+                    action=f"Avoid penalizing internal teams or channels for macro contraction across {', '.join(contracted) or 'tracked markets'}; shift near-term spend toward high-intent retention and expansion while tracking market indices.",
                     recoverable_impact_bhd=None,
                     expected_verification_metric="leads_generated",
                     expected_lag_days=45,
                 )
             )
         elif c.root_cause_code == "finance_discount_margin_erosion":
+            fin_bns = [
+                b for b in (bundle.department_diagnostics.get("finance").bottlenecks if "finance" in bundle.department_diagnostics else [])
+                if b.classification == "discount_margin_erosion"
+            ]
+            fin_target = ", ".join(f"{b.metrics.get('region')} {b.metrics.get('segment')}" for b in fin_bns) or "Affected Discount Cohorts"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="finance",
-                    target_entity="AE Mid-Market",
-                    action="Institute CFO deal-desk approval gate above 15% invoice discount and publish margin-floor guidance for renewals and expansions.",
+                    target_entity=fin_target,
+                    action=f"Institute CFO deal-desk approval gate above 15% invoice discount for {fin_target} and publish margin-floor guidance for renewals and expansions.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="gross_margin_pct",
                     expected_lag_days=30,
                 )
             )
         elif c.root_cause_code == "finance_ar_collection_stall":
+            fin_ar = [
+                b for b in (bundle.department_diagnostics.get("finance").bottlenecks if "finance" in bundle.department_diagnostics else [])
+                if b.classification == "ar_collection_stall"
+            ]
+            ar_target = ", ".join(f"{b.metrics.get('region')} {b.metrics.get('segment')} AR" for b in fin_ar) or "Overdue AR Cohorts"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="finance",
-                    target_entity="SA Enterprise AR",
-                    action="Trigger executive collections outreach on 60+ day overdue SA Enterprise invoices and automate 30d/45d dunning cadences.",
+                    target_entity=ar_target,
+                    action=f"Trigger executive collections outreach on 60+ day overdue invoices in {ar_target} and automate 30d/45d dunning cadences.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="dso_days",
                     expected_lag_days=45,
                 )
             )
         elif c.root_cause_code == "operations_fulfillment_backlog":
+            ops_bns = bundle.department_diagnostics["operations"].bottlenecks if "operations" in bundle.department_diagnostics else []
+            ops_regions = ", ".join(b.metrics.get("region") or b.entity_id for b in ops_bns) or "Affected Regions"
+            delays = list(dict.fromkeys(r for b in ops_bns for r in (b.metrics.get("top_delay_reasons") or [])))
+            delay_note = f" (top drivers: {', '.join(delays)})" if delays else ""
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="operations",
-                    target_entity="SA Field Fulfillment",
-                    action="Expedite safety-stock replenishment, add surge dispatch routing in Saudi Arabia, and proactively check in on delayed active accounts.",
+                    target_entity=f"{ops_regions} Field Fulfillment",
+                    action=f"Expedite safety-stock replenishment and add surge dispatch routing in {ops_regions}{delay_note}, checking in proactively on delayed active accounts.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="on_time_delivery_rate",
                     expected_lag_days=45,
                 )
             )
         elif c.root_cause_code == "hr_team_capacity_deficit":
+            hr_bns = bundle.department_diagnostics["hr_capacity"].bottlenecks if "hr_capacity" in bundle.department_diagnostics else []
+            hr_target = " & ".join(b.entity_id for b in hr_bns) or "Understaffed Desks"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="hr_capacity",
-                    target_entity="Team-KSA & Support-BH",
-                    action="Fast-track backfill hiring for open desk vacancies and activate temporary cross-GCC workload sharing to drop utilization below 1.0x.",
+                    target_entity=hr_target,
+                    action=f"Fast-track backfill hiring for open desk vacancies in {hr_target} and activate temporary cross-desk workload sharing to drop utilization below 1.0x.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="workload_to_capacity_ratio",
                     expected_lag_days=45,
                 )
             )
         elif c.root_cause_code == "product_release_defect_spike":
+            prd_bns = bundle.department_diagnostics["product"].bottlenecks if "product" in bundle.department_diagnostics else []
+            prd_target = ", ".join(b.entity_label for b in prd_bns) or "Affected Product Releases"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="product",
-                    target_entity="field_mobile (SA/AE)",
-                    action="Roll back faulty field_mobile build regressions, add automated mobile sync QA gates, and track weekly defect rate and seat utilization recovery.",
+                    target_entity=prd_target,
+                    action=f"Roll back faulty release regressions in {prd_target}, add automated QA release gates, and track weekly defect rate and seat utilization recovery.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="release_defect_rate_pct",
                     expected_lag_days=30,
                 )
             )
         elif c.root_cause_code == "it_infrastructure_latency_outage":
+            it_bns = bundle.department_diagnostics["it_infra"].bottlenecks if "it_infra" in bundle.department_diagnostics else []
+            it_target = ", ".join(b.entity_label for b in it_bns) or "Affected Infrastructure Services"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="it_infra",
-                    target_entity="gcc_api_gateway (SA/AE)",
-                    action="Autoscale regional GCC API gateway edge nodes, remediate gateway timeouts, and verify P95 latency stays below 250ms.",
+                    target_entity=it_target,
+                    action=f"Autoscale regional edge nodes and remediate timeouts for {it_target}, verifying P95 latency stays below 250ms.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="api_p95_latency_ms",
                     expected_lag_days=14,
                 )
             )
         elif c.root_cause_code == "procurement_supplier_cost_slippage":
+            prc_bns = bundle.department_diagnostics["procurement"].bottlenecks if "procurement" in bundle.department_diagnostics else []
+            sup_target = ", ".join(b.entity_id for b in prc_bns) or "Affected Suppliers"
+            sup_cats = list(dict.fromkeys(b.metrics.get("item_category") for b in prc_bns if b.metrics.get("item_category")))
+            sup_regs = list(dict.fromkeys(b.metrics.get("region") for b in prc_bns if b.metrics.get("region")))
+            cat_label = ", ".join(sup_cats) if sup_cats else "affected items"
+            reg_label = ", ".join(sup_regs) if sup_regs else "affected regions"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="procurement",
-                    target_entity="SUP-RIYADH-IOT",
-                    action="Shift 35% of Saudi IoT sensor volume to pre-qualified backup vendors, enforce price-cap addenda, and track PO on-time delivery recovery.",
+                    target_entity=sup_target,
+                    action=f"Shift backup volume for {cat_label} ({reg_label}) away from {sup_target}, enforce price-cap addenda, and track PO on-time delivery recovery.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="vendor_on_time_rate",
                     expected_lag_days=30,
                 )
             )
         elif c.root_cause_code == "legal_contract_redline_bottleneck":
+            lgl_bns = bundle.department_diagnostics["legal_compliance"].bottlenecks if "legal_compliance" in bundle.department_diagnostics else []
+            lgl_target = ", ".join(f"{b.entity_label} Contracts" for b in lgl_bns) or "Affected Contracts"
+            blockers = list(dict.fromkeys(bl for b in lgl_bns for bl in (b.metrics.get("top_blockers") or [])))
+            clause_note = ", ".join(blockers) if blockers else "recurring redline blockers"
             actions.append(
                 RecommendedAction(
                     priority="high",
                     owner_dept="legal_compliance",
-                    target_entity="AE Enterprise Contracts",
-                    action="Approve pre-cleared UAE data-residency and liability-cap fallback clauses for Enterprise deal desk to eliminate redline queue delays.",
+                    target_entity=lgl_target,
+                    action=f"Approve pre-cleared fallback clauses for {clause_note} on {lgl_target} to eliminate redline queue delays.",
                     recoverable_impact_bhd=c.recoverable_impact_bhd,
                     expected_verification_metric="legal_redline_cycle_days",
                     expected_lag_days=21,
@@ -1157,15 +1223,15 @@ def _offline_stage3_formatter(
 
     if not anomaly_confirmed:
         headline = (
-            f"Normal GCC summer seasonality confirmed ({bundle.analysis_start} to {bundle.analysis_end} vs. prior year) "
-            "— no operational incident detected and no corrective intervention required."
+            f"No operational incident detected ({bundle.analysis_start} to {bundle.analysis_end} vs. baseline) "
+            "— metrics remain within normal baseline / YoY seasonal thresholds and no corrective intervention is required."
         )
         actions = [
             RecommendedAction(
                 priority="low",
                 owner_dept="finance_outcomes",
-                target_entity="GCC Seasonal Baseline",
-                action="Maintain current operating plan and review Q3/Q4 post-summer demand recovery against YoY benchmarks.",
+                target_entity="Seasonal / Baseline Control",
+                action="Maintain current operating plan and monitor upcoming period recovery against YoY benchmarks.",
                 recoverable_impact_bhd=0.0,
                 expected_verification_metric="gross_revenue_retention",
                 expected_lag_days=30,
@@ -1226,6 +1292,47 @@ def run_investigation_pipeline(
         baseline_end=baseline_end,
     )
     pipeline_mode = "without_challenge" if skip_challenge else "with_challenge"
+
+    if bundle.data_sufficiency == "insufficient":
+        brief = ExecutiveInvestigationBrief(
+            scenario_id=bundle.scenario_id,
+            entry_mode=bundle.entry_mode,
+            trigger_question=bundle.trigger_question,
+            analysis_window=f"{bundle.analysis_start} to {bundle.analysis_end}",
+            baseline_window=f"{bundle.baseline_start} to {bundle.baseline_end}",
+            currency=bundle.currency,
+            provider_used="offline_deterministic",
+            model_used="bdi-deterministic-3stage-v1",
+            pipeline_mode=pipeline_mode,  # type: ignore[arg-type]
+            is_live_llm=False,
+            insufficient_data=True,
+            anomaly_confirmed=False,
+            headline_summary=(
+                f"Insufficient data: no operational records found for {bundle.analysis_start} to "
+                f"{bundle.analysis_end} in scenario {bundle.scenario_id}. No incident verdict can be issued."
+            ),
+            claims=[],
+            challenge_log=[
+                ChallengeItem(
+                    hypothesis_tested="Analysis window contains sufficient operational records for diagnosis",
+                    signal_or_entity_ref=f"{bundle.analysis_start}..{bundle.analysis_end}",
+                    check_category="missing_data",
+                    verdict="upheld",
+                    evidence_reason=(
+                        f"Found {bundle.analysis_window_observations} operational record(s) across tracked tables "
+                        f"in {bundle.analysis_start} to {bundle.analysis_end}; investigation halted without raising an alert."
+                    ),
+                )
+            ],
+            recommended_actions=[],
+            unknowns_and_limitations=[
+                f"Zero records exist in {bundle.analysis_start} to {bundle.analysis_end} for scenario {bundle.scenario_id}. "
+                "Select a window overlapping loaded scenario data."
+            ],
+        )
+        with get_conn() as conn:
+            brief = verify_brief(brief, bundle, conn)
+        return brief, bundle
 
     if cfg.provider == "offline_deterministic":
         stage1 = _offline_stage1_synthesizer(bundle)

@@ -101,7 +101,7 @@ def update_operating_budget(
     if not existing:
         raise HTTPException(status_code=404, detail=f"Operating budget month '{mo.isoformat()}' not found.")
 
-    sets = ["updated_by_role = %s", "updated_at = NOW()"]
+    sets = ["updated_by_role = %s", "plan_origin = 'manual_edit'", "updated_at = NOW()"]
     params: list[Any] = [norm_role]
     changes: dict[str, Any] = {}
     for field in BUDGET_NUMERIC_FIELDS:
@@ -364,11 +364,19 @@ def compute_budget_vs_actuals(
     watch_cnt = sum(1 for item in scorecard if item["status"] == "watch")
     board_status = "off_plan" if off_plan_cnt >= 1 else ("watch" if watch_cnt >= 2 else "on_plan")
 
+    has_manual_edits = any(b.get("plan_origin") == "manual_edit" for b in budgets.values())
     return {
         "analysis_window": f"{analysis_start.isoformat()} to {analysis_end.isoformat()}",
         "window_months": [r["month"] for r in window_rows],
         "board_budget_status": board_status,
         "total_net_mrr_variance_bhd": total_net_var,
+        "is_synthetic_plan": True,
+        "plan_origin": "mixed_synthetic_and_manual" if has_manual_edits else "synthetic_seeded_v2",
+        "plan_source_label": (
+            "Synthetic Board Plan (Seeded 202501, with manual edits)"
+            if has_manual_edits
+            else "Synthetic Board Plan (Seeded 202501 — independent of actuals)"
+        ),
         "window_scorecard": scorecard,
         "monthly_series": monthly_series,
     }
@@ -495,6 +503,7 @@ def compute_90d_risk_forecast(
 
     methodology_notes = [
         "100% deterministic SQL/Python projection — zero AI arithmetic.",
+        "Board Plan targets are an independent seeded synthetic annual operating plan (seed=202501), not derived from actuals.",
         f"Gross profit impact applies the governed gross-margin assumption ({gm:.2f}) from config/metric_tree.yaml.",
         "Department lag ramp weights reflect empirical propagation windows: Marketing (35/85/100%), Sales (85/100/100%), Support (55/90/100%), Operations (50/85/100%), Finance (80/95/100%), HR Capacity (60/90/100%).",
         "Remediation trajectory assumes staged operational recovery (25% at T+30d, 65% at T+60d, 85% at T+90d).",

@@ -109,60 +109,79 @@ def evaluate_external_signals(
             """,
             (scenario_id, reg, yoy_start, yoy_end),
         )
-        use_yoy = len(yoy_rows) >= max(20, int(len(curr_row) * 0.8))
-        if use_yoy:
-            base_rows = yoy_rows
-            curr_dem = sum(float(r["demand_index"]) for r in curr_row) / max(1, len(curr_row))
-            curr_sea = sum(float(r["sector_search_index"]) for r in curr_row) / max(1, len(curr_row))
-            base_dem_vals = [float(r["demand_index"]) for r in base_rows]
-            base_sea_vals = [float(r["sector_search_index"]) for r in base_rows]
-            test_kind: Literal["yoy_robust_z", "seasonal_robust_z"] = "yoy_robust_z"
-            note = "Compared against same calendar window in prior year (YoY)."
-        else:
-            base_rows = fetch_all(
-                conn,
-                """
-                SELECT metric_date, demand_index, sector_search_index, seasonal_factor
-                FROM market_daily_metrics
-                WHERE scenario_id = %s AND region = %s AND metric_date BETWEEN %s AND %s
-                ORDER BY metric_date
-                """,
-                (scenario_id, reg, baseline_start, baseline_end),
+        use_yoy = len(yoy_rows) >= max(20, int(len(curr_row) * 0.8)) and len(curr_row) > 0
+        if not curr_row:
+            empty_note = f"No market_daily_metrics rows found for {reg} in analysis window."
+            dem_test = StatTestResult(
+                test_type="yoy_robust_z",
+                current_value=0.0,
+                baseline_value=0.0,
+                delta=0.0,
+                delta_pct=None,
+                z_score=None,
+                p_value=1.0,
+                is_significant=False,
+                direction="flat",
+                sample_size_current=0,
+                sample_size_baseline=len(yoy_rows),
+                low_sample_warning=True,
+                note=empty_note,
             )
-            curr_dem = sum(float(r["demand_index"]) / float(r["seasonal_factor"]) for r in curr_row) / max(1, len(curr_row))
-            curr_sea = sum(float(r["sector_search_index"]) / float(r["seasonal_factor"]) for r in curr_row) / max(1, len(curr_row))
-            base_dem_vals = [float(r["demand_index"]) / float(r["seasonal_factor"]) for r in base_rows]
-            base_sea_vals = [float(r["sector_search_index"]) / float(r["seasonal_factor"]) for r in base_rows]
-            test_kind = "seasonal_robust_z"
-            note = "Seasonality-adjusted demand index (divided by seasonal_factor)."
+            sea_test = dem_test.model_copy(deep=True)
+            is_contracted = False
+        else:
+            if use_yoy:
+                base_rows = yoy_rows
+                curr_dem = sum(float(r["demand_index"]) for r in curr_row) / len(curr_row)
+                curr_sea = sum(float(r["sector_search_index"]) for r in curr_row) / len(curr_row)
+                base_dem_vals = [float(r["demand_index"]) for r in base_rows]
+                base_sea_vals = [float(r["sector_search_index"]) for r in base_rows]
+                test_kind: Literal["yoy_robust_z", "seasonal_robust_z"] = "yoy_robust_z"
+                note = "Compared against same calendar window in prior year (YoY)."
+            else:
+                base_rows = fetch_all(
+                    conn,
+                    """
+                    SELECT metric_date, demand_index, sector_search_index, seasonal_factor
+                    FROM market_daily_metrics
+                    WHERE scenario_id = %s AND region = %s AND metric_date BETWEEN %s AND %s
+                    ORDER BY metric_date
+                    """,
+                    (scenario_id, reg, baseline_start, baseline_end),
+                )
+                curr_dem = sum(float(r["demand_index"]) / float(r["seasonal_factor"]) for r in curr_row) / len(curr_row)
+                curr_sea = sum(float(r["sector_search_index"]) / float(r["seasonal_factor"]) for r in curr_row) / len(curr_row)
+                base_dem_vals = [float(r["demand_index"]) / float(r["seasonal_factor"]) for r in base_rows]
+                base_sea_vals = [float(r["sector_search_index"]) / float(r["seasonal_factor"]) for r in base_rows]
+                test_kind = "seasonal_robust_z"
+                note = "Seasonality-adjusted demand index (divided by seasonal_factor)."
 
-        # Compare daily values aggregated weekly? Better: robust z over baseline daily series gives accurate variance.
-        dem_test = robust_z_score(
-            curr_dem,
-            base_dem_vals,
-            test_type=test_kind,
-            floor=2.0,
-            min_abs_delta=10.0,
-            min_rel_delta=0.12,
-            sample_size_current=len(curr_row),
-            note=note,
-        )
-        sea_test = robust_z_score(
-            curr_sea,
-            base_sea_vals,
-            test_type=test_kind,
-            floor=2.0,
-            min_abs_delta=10.0,
-            min_rel_delta=0.12,
-            sample_size_current=len(curr_row),
-            note=note,
-        )
-        is_contracted = (
-            dem_test.is_significant
-            and dem_test.direction == "lower"
-            and sea_test.is_significant
-            and sea_test.direction == "lower"
-        )
+            dem_test = robust_z_score(
+                curr_dem,
+                base_dem_vals,
+                test_type=test_kind,
+                floor=2.0,
+                min_abs_delta=10.0,
+                min_rel_delta=0.12,
+                sample_size_current=len(curr_row),
+                note=note,
+            )
+            sea_test = robust_z_score(
+                curr_sea,
+                base_sea_vals,
+                test_type=test_kind,
+                floor=2.0,
+                min_abs_delta=10.0,
+                min_rel_delta=0.12,
+                sample_size_current=len(curr_row),
+                note=note,
+            )
+            is_contracted = (
+                dem_test.is_significant
+                and dem_test.direction == "lower"
+                and sea_test.is_significant
+                and sea_test.direction == "lower"
+            )
         if is_contracted:
             contracted_regions += 1
         if dem_test.z_score is not None:
@@ -236,19 +255,37 @@ def evaluate_external_signals(
 
     curr_daily_mean = curr_total_leads / max(1, len(curr_daily_leads))
     base_weekly = _chunk_means(base_daily_leads)
-    lead_volume_test = robust_z_score(
-        curr_daily_mean,
-        base_weekly,
-        test_type="yoy_robust_z" if use_yoy_leads else "seasonal_robust_z",
-        floor=0.8,
-        min_abs_delta=2.0,
-        min_rel_delta=0.14,
-        sample_size_current=len(curr_daily_leads),
-        note=(
-            f"Daily leads mean (total={curr_total_leads} vs scaled baseline={round(base_total_leads_scaled, 1)}, "
-            f"delta={round(curr_total_leads - base_total_leads_scaled, 1)} leads)."
-        ),
-    )
+    has_market_data = any(not rc.demand_test.low_sample_warning for rc in regional_checks)
+    if curr_total_leads == 0 and not has_market_data:
+        lead_volume_test = StatTestResult(
+            test_type="yoy_robust_z" if use_yoy_leads else "seasonal_robust_z",
+            current_value=0.0,
+            baseline_value=0.0,
+            delta=0.0,
+            delta_pct=None,
+            z_score=None,
+            p_value=1.0,
+            is_significant=False,
+            direction="flat",
+            sample_size_current=0,
+            sample_size_baseline=len(base_weekly),
+            low_sample_warning=True,
+            note="No lead or market records found in analysis window.",
+        )
+    else:
+        lead_volume_test = robust_z_score(
+            curr_daily_mean,
+            base_weekly,
+            test_type="yoy_robust_z" if use_yoy_leads else "seasonal_robust_z",
+            floor=0.8,
+            min_abs_delta=2.0,
+            min_rel_delta=0.14,
+            sample_size_current=len(curr_daily_leads),
+            note=(
+                f"Daily leads mean (total={curr_total_leads} vs scaled baseline={round(base_total_leads_scaled, 1)}, "
+                f"delta={round(curr_total_leads - base_total_leads_scaled, 1)} leads)."
+            ),
+        )
 
     # Evaluate every active external signal within [analysis_start - 30d, analysis_end].
     sig_start = analysis_start - timedelta(days=30)

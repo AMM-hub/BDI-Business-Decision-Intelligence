@@ -27,9 +27,11 @@ class MrrBridgeSummary(BaseModel):
     monthly_waterfall: list[MonthlyMrrRow]
     analysis_avg_new_business_bhd: float
     baseline_avg_new_business_bhd: float
+    new_business_mean_delta_bhd: float = 0.0
     new_business_test: StatTestResult
     analysis_avg_churn_bhd: float
     baseline_avg_churn_bhd: float
+    churn_mean_delta_bhd: float = 0.0
     churn_test: StatTestResult
     analysis_avg_grr: float | None = None
     baseline_avg_grr: float | None = None
@@ -129,7 +131,7 @@ def compute_mrr_bridge(
         min_rel_delta=0.18,
         sample_size_current=len(a_rows),
         min_baseline_points=2,
-        note="Monthly average new business MRR in analysis vs baseline window.",
+        note="Robust z-test uses baseline median/MAD; displayed KPI delta uses mean difference (new_business_mean_delta_bhd).",
     )
     churn_test = robust_z_score(
         a_churn,
@@ -140,7 +142,7 @@ def compute_mrr_bridge(
         min_rel_delta=0.35,
         sample_size_current=len(a_rows),
         min_baseline_points=2,
-        note="Monthly average churned MRR in analysis vs baseline window.",
+        note="Robust z-test uses baseline median/MAD; displayed KPI delta uses mean difference (churn_mean_delta_bhd).",
     )
 
     a_grr_series = [w.gross_revenue_retention for w in a_rows if w.gross_revenue_retention is not None]
@@ -160,13 +162,20 @@ def compute_mrr_bridge(
         note="Monthly average gross revenue retention (1 - churn/starting MRR).",
     )
 
+    a_new_r = round(a_new, 2)
+    b_new_r = round(b_new, 2)
+    a_churn_r = round(a_churn, 2)
+    b_churn_r = round(b_churn, 2)
+
     return MrrBridgeSummary(
         monthly_waterfall=waterfall,
-        analysis_avg_new_business_bhd=round(a_new, 2),
-        baseline_avg_new_business_bhd=round(b_new, 2),
+        analysis_avg_new_business_bhd=a_new_r,
+        baseline_avg_new_business_bhd=b_new_r,
+        new_business_mean_delta_bhd=round(a_new_r - b_new_r, 2),
         new_business_test=new_test,
-        analysis_avg_churn_bhd=round(a_churn, 2),
-        baseline_avg_churn_bhd=round(b_churn, 2),
+        analysis_avg_churn_bhd=a_churn_r,
+        baseline_avg_churn_bhd=b_churn_r,
+        churn_mean_delta_bhd=round(a_churn_r - b_churn_r, 2),
         churn_test=churn_test,
         analysis_avg_grr=round(a_grr, 4) if a_grr is not None else None,
         baseline_avg_grr=round(b_grr, 4) if b_grr is not None else None,

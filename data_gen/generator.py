@@ -109,61 +109,61 @@ CAMPAIGNS = (
     {
         "campaign_id": "CAM-01", "name": "KSA & BH High-Intent Paid Search",
         "channel": "paid_search", "target_region": "SA", "target_segment": "Mid-Market",
-        "planned_monthly_budget_bhd": 4800.00, "base_daily_leads": 2.9, "cpc": 1.85, "ctr": 0.042,
+        "planned_monthly_budget_bhd": 26400.00, "base_daily_leads": 2.9, "cpc": 4.10, "ctr": 0.042,
         "regions": (("SA", 0.68), ("BH", 0.32)), "segments": (("Mid-Market", 0.62), ("SMB", 0.38)),
     },
     {
         "campaign_id": "CAM-02", "name": "GCC Mid-Market LinkedIn ABM",
         "channel": "linkedin", "target_region": "SA", "target_segment": "Mid-Market",
-        "planned_monthly_budget_bhd": 6200.00, "base_daily_leads": 3.55, "cpc": 4.20, "ctr": 0.011,
+        "planned_monthly_budget_bhd": 34100.00, "base_daily_leads": 3.55, "cpc": 9.20, "ctr": 0.011,
         "regions": (("SA", 0.65), ("AE", 0.35)), "segments": (("Mid-Market", 0.85), ("Enterprise", 0.15)),
     },
     {
         "campaign_id": "CAM-03", "name": "UAE Enterprise Search Capture",
         "channel": "paid_search", "target_region": "AE", "target_segment": "Enterprise",
-        "planned_monthly_budget_bhd": 3600.00, "base_daily_leads": 1.45, "cpc": 2.65, "ctr": 0.036,
+        "planned_monthly_budget_bhd": 19800.00, "base_daily_leads": 1.45, "cpc": 5.80, "ctr": 0.036,
         "regions": (("AE", 0.85), ("SA", 0.15)), "segments": (("Enterprise", 0.65), ("Mid-Market", 0.35)),
     },
     {
         "campaign_id": "CAM-04", "name": "BH & KSA Social Demand",
         "channel": "social_media", "target_region": "BH", "target_segment": "SMB",
-        "planned_monthly_budget_bhd": 2100.00, "base_daily_leads": 1.95, "cpc": 0.95, "ctr": 0.018,
+        "planned_monthly_budget_bhd": 11600.00, "base_daily_leads": 1.95, "cpc": 2.10, "ctr": 0.018,
         "regions": (("BH", 0.50), ("SA", 0.50)), "segments": (("SMB", 0.78), ("Mid-Market", 0.22)),
     },
     {
         "campaign_id": "CAM-05", "name": "Systems Integrator Partner Channel",
         "channel": "partner_referral", "target_region": "SA", "target_segment": "Enterprise",
-        "planned_monthly_budget_bhd": 2800.00, "base_daily_leads": 1.35, "cpc": 3.10, "ctr": 0.025,
+        "planned_monthly_budget_bhd": 15400.00, "base_daily_leads": 1.35, "cpc": 6.80, "ctr": 0.025,
         "regions": (("SA", 0.58), ("AE", 0.42)), "segments": (("Enterprise", 0.55), ("Mid-Market", 0.45)),
     },
     {
         "campaign_id": "CAM-06", "name": "GCC Organic SEO Knowledge Hub",
         "channel": "organic_seo", "target_region": "GCC", "target_segment": "SMB",
-        "planned_monthly_budget_bhd": 1500.00, "base_daily_leads": 2.15, "cpc": 0.45, "ctr": 0.052,
+        "planned_monthly_budget_bhd": 8300.00, "base_daily_leads": 2.15, "cpc": 1.00, "ctr": 0.052,
         "regions": (("BH", 0.26), ("SA", 0.44), ("AE", 0.30)), "segments": (("SMB", 0.55), ("Mid-Market", 0.45)),
     },
     {
         "campaign_id": "CAM-07", "name": "Field Operations Executive Webinars",
         "channel": "webinar", "target_region": "GCC", "target_segment": "Mid-Market",
-        "planned_monthly_budget_bhd": 2400.00, "base_daily_leads": 1.40, "cpc": 2.15, "ctr": 0.022,
+        "planned_monthly_budget_bhd": 13200.00, "base_daily_leads": 1.40, "cpc": 4.75, "ctr": 0.022,
         "regions": (("SA", 0.50), ("AE", 0.32), ("BH", 0.18)), "segments": (("Mid-Market", 0.65), ("Enterprise", 0.35)),
     },
     {
         "campaign_id": "CAM-08", "name": "KSA Enterprise Outbound SDR",
         "channel": "outbound", "target_region": "SA", "target_segment": "Enterprise",
-        "planned_monthly_budget_bhd": 3400.00, "base_daily_leads": 1.50, "cpc": 3.50, "ctr": 0.019,
+        "planned_monthly_budget_bhd": 18700.00, "base_daily_leads": 1.50, "cpc": 7.70, "ctr": 0.019,
         "regions": (("SA", 0.78), ("AE", 0.22)), "segments": (("Mid-Market", 0.55), ("Enterprise", 0.45)),
     },
     {
         "campaign_id": "CAM-09", "name": "BH & UAE LinkedIn Decision Makers",
         "channel": "linkedin", "target_region": "AE", "target_segment": "Enterprise",
-        "planned_monthly_budget_bhd": 3200.00, "base_daily_leads": 1.25, "cpc": 4.40, "ctr": 0.010,
+        "planned_monthly_budget_bhd": 17600.00, "base_daily_leads": 1.25, "cpc": 9.70, "ctr": 0.010,
         "regions": (("AE", 0.62), ("BH", 0.38)), "segments": (("Enterprise", 0.62), ("Mid-Market", 0.38)),
     },
     {
         "campaign_id": "CAM-10", "name": "Bahrain Chambers & Partner Referrals",
         "channel": "partner_referral", "target_region": "BH", "target_segment": "Mid-Market",
-        "planned_monthly_budget_bhd": 1400.00, "base_daily_leads": 1.00, "cpc": 1.60, "ctr": 0.028,
+        "planned_monthly_budget_bhd": 7700.00, "base_daily_leads": 1.00, "cpc": 3.50, "ctr": 0.028,
         "regions": (("BH", 0.75), ("SA", 0.25)), "segments": (("Mid-Market", 0.70), ("SMB", 0.30)),
     },
 )
@@ -283,9 +283,9 @@ BASELINE_LEGAL_BLOCKERS = (
 )
 
 SEGMENT_MRR_RANGE = {
-    "SMB": (240.0, 480.0),
-    "Mid-Market": (720.0, 1450.0),
-    "Enterprise": (1950.0, 3600.0),
+    "SMB": (80.0, 160.0),
+    "Mid-Market": (260.0, 520.0),
+    "Enterprise": (750.0, 1450.0),
 }
 
 SEASONAL_BY_MONTH = {
@@ -874,6 +874,8 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
     v2_rng = random.Random(seed + 75_000)
     # Dedicated V3 RNG keeps BASELINE and S1-S9 V1/V2 tables bit-for-bit invariant.
     v3_rng = random.Random(seed + 120_000)
+    # Dedicated opening-cohort RNG keeps daily funnel draws independent of seed cohort size.
+    seed_rng = random.Random(seed + 150_000)
 
     sid = spec.scenario_id
     all_dates = _iter_dates(WINDOW_START, WINDOW_END)
@@ -969,18 +971,24 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
     sub_seq = 0
     tkt_seq = 0
 
-    def next_account(region: str, segment: str, created_dt: datetime) -> str:
+    def next_account(
+        region: str,
+        segment: str,
+        created_dt: datetime,
+        acct_rng: random.Random | None = None,
+    ) -> str:
         nonlocal acct_seq
+        r_use = acct_rng or rng
         acct_seq += 1
         aid = f"ACC-{acct_seq:05d}"
         accounts_rows.append(
             {
                 "scenario_id": sid,
                 "account_id": aid,
-                "company_name": _make_company_name(rng, acct_seq),
+                "company_name": _make_company_name(r_use, acct_seq),
                 "region": region,
                 "segment": segment,
-                "industry": rng.choice(INDUSTRIES),
+                "industry": r_use.choice(INDUSTRIES),
                 "created_at": _iso_ts(created_dt),
             }
         )
@@ -989,19 +997,19 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
     # Track active subscriptions for MRR ledger and steady-state tickets.
     active_subs_meta: list[dict[str, Any]] = []
 
-    # 2. Opening pre-2025 seed cohort (72 active subscriptions from 2024).
-    for i in range(72):
-        reg = _weighted_choice(rng, (("SA", 0.48), ("AE", 0.30), ("BH", 0.22)))
-        seg = _weighted_choice(rng, (("SMB", 0.42), ("Mid-Market", 0.40), ("Enterprise", 0.18)))
-        camp = rng.choice(CAMPAIGNS)
-        start_d = date(2024, 6, 1) + timedelta(days=rng.randint(0, 180))
+    # 2. Opening pre-2025 seed cohort (850 active subscriptions from 2024 for realistic SaaS base & growth).
+    for i in range(850):
+        reg = _weighted_choice(seed_rng, (("SA", 0.48), ("AE", 0.30), ("BH", 0.22)))
+        seg = _weighted_choice(seed_rng, (("SMB", 0.32), ("Mid-Market", 0.48), ("Enterprise", 0.20)))
+        camp = seed_rng.choice(CAMPAIGNS)
+        start_d = date(2024, 6, 1) + timedelta(days=seed_rng.randint(0, 180))
         lead_dt = datetime.combine(start_d - timedelta(days=30), time(10, 0), tzinfo=BAHRAIN_TZ)
-        aid = next_account(reg, seg, lead_dt)
-        rep = _pick_rep_for_region(rng, reg)
+        aid = next_account(reg, seg, lead_dt, acct_rng=seed_rng)
+        rep = _pick_rep_for_region(seed_rng, reg)
 
         lead_seq += 1
         lid = f"LEAD-{lead_seq:06d}"
-        first_resp = lead_dt + timedelta(hours=round(_clamp(rng.lognormvariate(1.2, 0.45), 0.5, 16.0), 2))
+        first_resp = lead_dt + timedelta(hours=round(_clamp(seed_rng.lognormvariate(1.2, 0.45), 0.5, 16.0), 2))
         leads_rows.append(
             {
                 "scenario_id": sid,
@@ -1010,7 +1018,7 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                 "account_id": aid,
                 "region": reg,
                 "segment": seg,
-                "icp_score": f"{_clamp(rng.gauss(74.0, 7.0), 45.0, 96.0):.2f}",
+                "icp_score": f"{_clamp(seed_rng.gauss(74.0, 7.0), 45.0, 96.0):.2f}",
                 "assigned_rep_id": rep["rep_id"],
                 "assigned_team": rep["team"],
                 "created_at": _iso_ts(lead_dt),
@@ -1018,8 +1026,8 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                 "current_stage": "SQL",
             }
         )
-        mql_dt = lead_dt + timedelta(hours=rng.randint(2, 18))
-        sql_dt = mql_dt + timedelta(hours=rng.randint(6, 36))
+        mql_dt = lead_dt + timedelta(hours=seed_rng.randint(2, 18))
+        sql_dt = mql_dt + timedelta(hours=seed_rng.randint(6, 36))
         for st, ts in (("Lead", lead_dt), ("MQL", mql_dt), ("SQL", sql_dt)):
             le_seq += 1
             lead_events_rows.append(
@@ -1033,7 +1041,7 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
             )
 
         lo, hi = SEGMENT_MRR_RANGE[seg]
-        mrr = round(rng.uniform(lo, hi), 2)
+        mrr = round(seed_rng.uniform(lo, hi), 2)
         acv = round(mrr * 12.0, 2)
         opp_created = sql_dt + timedelta(hours=12)
         demo_dt = opp_created + timedelta(days=5)
@@ -1076,10 +1084,13 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
         sub_id = f"SUB-{sub_seq:06d}"
         churn_d: date | None = None
         churn_r = ""
-        if rng.random() < 0.08:
-            churn_d = date(2025, 4, 1) + timedelta(days=rng.randint(0, 560))
-            churn_r = _weighted_choice(rng, BASELINE_CHURN_REASONS)
-        onb_done = start_d + timedelta(days=rng.randint(10, 24))
+        seed_churn_u = seed_rng.random()
+        days_to_churn = int(-math.log(max(1e-9, 1.0 - seed_churn_u)) / (0.022 / 30.4375))
+        cand_seed_churn = WINDOW_START + timedelta(days=days_to_churn)
+        if cand_seed_churn <= WINDOW_END:
+            churn_d = cand_seed_churn
+            churn_r = _weighted_choice(seed_rng, BASELINE_CHURN_REASONS)
+        onb_done = start_d + timedelta(days=seed_rng.randint(10, 24))
         subs_rows.append(
             {
                 "scenario_id": sid,
@@ -1512,8 +1523,9 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                         if cand_churn <= WINDOW_END:
                             churn_d = cand_churn
                             churn_r = base_churn_reason
-                    elif base_late_churn_roll < 0.07:
-                        cand_churn = sub_start + timedelta(days=base_late_churn_days)
+                    else:
+                        days_after_90 = int(-math.log(max(1e-9, 1.0 - base_late_churn_roll)) / (0.020 / 30.4375))
+                        cand_churn = sub_start + timedelta(days=91 + days_after_90)
                         if cand_churn <= WINDOW_END:
                             churn_d = cand_churn
                             churn_r = base_churn_reason
@@ -1740,6 +1752,19 @@ def generate_scenario(spec: ScenarioSpec, seed: int = 42) -> dict[str, list[dict
                         "amount_bhd": f"{mrr:.2f}",
                     }
                 )
+                if churn_d is not None and m_start <= churn_d <= m_end:
+                    ldg_seq += 1
+                    ledger_rows.append(
+                        {
+                            "scenario_id": sid,
+                            "ledger_id": f"LDG-{ldg_seq:07d}",
+                            "ledger_month": m_start.isoformat(),
+                            "subscription_id": sub["subscription_id"],
+                            "account_id": sub["account_id"],
+                            "movement_type": "churn",
+                            "amount_bhd": f"{-mrr:.2f}",
+                        }
+                    )
             elif m_start <= sub_start <= m_end and not sub["is_seed"]:
                 ldg_seq += 1
                 ledger_rows.append(

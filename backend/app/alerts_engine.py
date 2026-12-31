@@ -102,6 +102,7 @@ def acknowledge_alert_event(
     *,
     actor_role: str,
 ) -> dict[str, Any]:
+    norm_role = require_role_permission(actor_role, "ack_alert")
     existing = fetch_one(conn, "SELECT * FROM alert_events WHERE event_id = %s", (event_id,))
     if not existing:
         raise HTTPException(status_code=404, detail=f"Alert event '{event_id}' not found.")
@@ -109,7 +110,7 @@ def acknowledge_alert_event(
         cur.execute("UPDATE alert_events SET acknowledged = TRUE WHERE event_id = %s", (event_id,))
     log_audit_event(
         conn,
-        actor_role=actor_role,
+        actor_role=norm_role,
         action_type="acknowledge_alert",
         scenario_id=existing["scenario_id"],
         resource_ref=event_id,
@@ -152,6 +153,7 @@ def scan_alerts(
     actor_role: str = "CEO",
 ) -> dict[str, Any]:
     """Scan enabled alert rules against a live Evidence Bundle respecting seasonality guards."""
+    norm_role = require_role_permission(actor_role, "run_alert_scan")
     rules = list_alert_rules(conn)
     bundle = build_evidence_bundle(scenario_id)
 
@@ -159,7 +161,7 @@ def scan_alerts(
     if not bundle.anomaly_detected:
         log_audit_event(
             conn,
-            actor_role=actor_role,
+            actor_role=norm_role,
             action_type="scan_alerts",
             scenario_id=scenario_id,
             resource_ref="seasonality_guard",
@@ -224,7 +226,7 @@ def scan_alerts(
 
     log_audit_event(
         conn,
-        actor_role=actor_role,
+        actor_role=norm_role,
         action_type="scan_alerts",
         scenario_id=scenario_id,
         resource_ref="alert_scan",

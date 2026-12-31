@@ -97,6 +97,7 @@ export const useBdiApi = () => {
   const askDrawerOpen = useState<boolean>('bdi-ask-drawer', () => false)
   const askContextDept = useState<string | null>('bdi-ask-dept', () => null)
   const askPendingPrompt = useState<string>('bdi-ask-pending-prompt', () => '')
+  const liveLlmEnabled = useState<boolean>('bdi-live-llm', () => false)
   const drawerState = useState<DrawerState>('bdi-drawer', () => ({
     open: false,
     title: '',
@@ -123,15 +124,17 @@ export const useBdiApi = () => {
   }
 
   const loadBootstrapMeta = async () => {
-    const [scRes, deptRes, packRes] = await Promise.all([
+    const [scRes, deptRes, packRes, healthRes] = await Promise.all([
       apiGet<{ scenarios: ScenarioMeta[] }>('/api/scenarios'),
       apiGet<{ departments: DepartmentMeta[]; lag_edges?: LagEdgeMeta[] }>('/api/departments'),
       apiGet<{ industry_packs: any[] }>('/api/industry-packs'),
+      apiGet<{ live_llm_enabled?: boolean }>('/api/health').catch(() => ({ live_llm_enabled: false })),
     ])
     scenarios.value = scRes.scenarios
     departments.value = deptRes.departments
     lagEdges.value = deptRes.lag_edges || []
     industryPacks.value = packRes.industry_packs
+    liveLlmEnabled.value = Boolean(healthRes?.live_llm_enabled)
   }
 
   const fetchHealth = () => apiGet('/api/health')
@@ -272,22 +275,16 @@ export const useBdiApi = () => {
       ]
     }
     if (deptScope === 'marketing') {
-      return sid === 'S2'
-        ? [
-            'Explain how CAM-02 spend stayed flat while ICP and MQL→SQL dropped',
-            'Trace the lagged Nov 2025 cohort impact into Q1 MRR',
-            'Why was the Bahrain feature-launch headline rejected?',
-          ]
-        : [
-            'Are any campaigns showing media-vs-quality divergence?',
-            'Summarize Booked New ARR / Spend and CAC payback assumptions',
-            'Did marketing lead quality contribute to the active variance?',
-          ]
+      return [
+        'Are any campaigns showing media-vs-quality divergence?',
+        'Trace any lagged campaign cohort impact into MRR',
+        'Summarize Booked New ARR / Spend and CAC payback assumptions',
+      ]
     }
     if (deptScope === 'sales') {
       return [
         'Which regional team or rep is actually driving deal losses?',
-        'Did lead ICP or external pricing pressure affect Team-KSA fairness?',
+        'Did lead ICP or external pricing pressure affect sales fairness?',
         'Draft an executive sales coaching and SLA recovery action plan',
       ]
     }
@@ -308,7 +305,7 @@ export const useBdiApi = () => {
     if (deptScope === 'hr_capacity') {
       return [
         'Which regional desks show vacancy and workload-to-capacity deficits?',
-        'How did desk capacity affect uniform Team-KSA response times?',
+        'How did desk capacity affect uniform regional response times?',
         'Draft a backfill hiring and cross-desk load-balancing plan',
       ]
     }
@@ -336,7 +333,7 @@ export const useBdiApi = () => {
     if (deptScope === 'legal_compliance') {
       return [
         'Which region/segment hit legal redline cycle and SLA breaches?',
-        'Which contract clauses block Enterprise approvals most often?',
+        'Which contract clauses block approvals most often?',
         'Draft a clause-fallback playbook to accelerate redline turnaround',
       ]
     }
@@ -344,72 +341,14 @@ export const useBdiApi = () => {
       return [
         'How strongly do onboarding SLA breaches link to 90-day early churn?',
         'Summarize support resolution, CSAT, and GRR retention trends',
-        'Why was the GCC interest-rate headline rejected?',
+        'Were any external macro headlines rejected as unrelated?',
       ]
     }
-    const byScenario: Record<string, string[]> = {
-      S1: [
-        'Why are REP-03 and REP-04 losing proposals?',
-        'Why was the UAE Enterprise competitor headline rejected?',
-        'Draft a boardroom action plan with recoverable BHD impact',
-      ],
-      S2: [
-        'Explain CAM-02 media stability vs. SQL conversion collapse',
-        'Why wasn’t Sales blamed for the lagged pipeline drop?',
-        'Draft a boardroom recovery summary for marketing leadership',
-      ],
-      S3: [
-        'How do onboarding SLA breaches correlate with 90-day early churn?',
-        'Why was the GCC interest-rate headline rejected?',
-        'What actions halt early cohort churn and protect MRR?',
-      ],
-      S4: [
-        'What counter-strategy should we execute against COMP-ALPHA?',
-        'Why were Team-KSA reps cleared of execution failure?',
-        'Why was SIG-2026-002 rejected while SIG-2026-001 was corroborated?',
-      ],
-      S5: [
-        'Show regional demand & search drops across BH, SA, and AE',
-        'Confirm whether Marketing, Sales, or Support failed internally',
-        'How should leadership respond to a broad macro contraction?',
-      ],
-      S6: [
-        'Why is Summer 2026 classified as normal seasonality?',
-        'Why was the UAE Enterprise competitor headline rejected?',
-        'Confirm Gross Revenue Retention (GRR) stability year-over-year',
-      ],
-      S7: [
-        'Which region/segment caused discount erosion and AR stall?',
-        'Show SA Enterprise DSO and 60+ day overdue balances',
-        'Why was the Bahrain SMB promo signal rejected?',
-      ],
-      S8: [
-        'Show Saudi fulfillment delays vs. on-time delivery rate',
-        'Did fulfillment delays drive 90-day early churn?',
-        'Why was the UAE ERP feature-launch signal rejected?',
-      ],
-      S9: [
-        'Which desks show vacancy and utilization deficits?',
-        'Why were Team-KSA reps shielded from individual blame?',
-        'Why was the UAE interest-rate headline rejected?',
-      ],
-      S10: [
-        'Show field_mobile defect rate, MTTR, and seat utilization drops',
-        'Show gcc_api_gateway latency and contractual SLA credits',
-        'Why was the Bahrain SMB promo signal rejected?',
-      ],
-      S11: [
-        'Which supplier drove PO lead-time slippage and cost overrun?',
-        'Show vendor on-time delivery and unit cost variance',
-        'Why was the UAE SMB trial promo rejected?',
-      ],
-      S12: [
-        'Show AE Enterprise legal redline cycle days and SLA breaches',
-        'Which clauses dominate blocked Enterprise contracts?',
-        'Why was the Saudi SMB scheduling launch rejected?',
-      ],
-    }
-    return byScenario[sid] || byScenario.S1
+    return [
+      `Summarize the verified root-cause findings for ${sid}`,
+      'Which external signals were corroborated vs. rejected?',
+      'Draft a boardroom action plan with recoverable BHD impact',
+    ]
   }
 
   const openEvidenceDrawer = (claim: any, title?: string) => {
@@ -487,6 +426,7 @@ export const useBdiApi = () => {
     askDrawerOpen,
     askContextDept,
     askPendingPrompt,
+    liveLlmEnabled,
     drawerState,
     loadBootstrapMeta,
     reloadScenarios,

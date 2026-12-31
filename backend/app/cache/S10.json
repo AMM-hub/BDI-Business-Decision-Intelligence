@@ -9,6 +9,7 @@
   "model_used": "bdi-deterministic-3stage-v1",
   "pipeline_mode": "with_challenge",
   "is_live_llm": false,
+  "insufficient_data": false,
   "anomaly_confirmed": true,
   "headline_summary": "Incident confirmed in product, it_infra (2026-05-01 to 2026-07-31); 1 uncorroborated external signal(s) rejected.",
   "claims": [
@@ -257,14 +258,14 @@
       "signal_or_entity_ref": "SIG-2026-001",
       "check_category": "red_herring_scope",
       "verdict": "rejected",
-      "evidence_reason": "Rejected: region mismatch (signal=BH, affected=['AE', 'SA']); segment mismatch (signal=SMB, affected=['none']); no significant CRM mention surge for COMP-GAMMA (18.9% -> 18.5%, p=0.969798)."
+      "evidence_reason": "Rejected: region mismatch (signal=BH, affected=['AE', 'SA']); segment mismatch (signal=SMB, affected=['none']); no significant CRM mention surge for COMP-GAMMA (11.9% -> 17.4%, p=0.492503)."
     },
     {
-      "hypothesis_tested": "Sales or Support execution caused May-Jul 2026 product/latency impact",
+      "hypothesis_tested": "Commercial execution caused 2026-05-01..2026-07-31 product/latency impact",
       "signal_or_entity_ref": "product_it_vs_commercial",
       "check_category": "lag_attribution",
       "verdict": "rejected",
-      "evidence_reason": "Sales execution, Marketing quality, and Support onboarding remained within baseline bounds; degradation originated in field_mobile releases and gcc_api_gateway latency across SA and AE."
+      "evidence_reason": "Sales execution, Marketing quality, and Support onboarding remained within baseline bounds; degradation originated in field_mobile (AE), field_mobile (SA), gcc_api_gateway (AE), gcc_api_gateway (SA)."
     },
     {
       "hypothesis_tested": "Detected anomalies are artifacts of small sample sizes (n < 20)",
@@ -285,8 +286,8 @@
     {
       "priority": "high",
       "owner_dept": "product",
-      "target_entity": "field_mobile (SA/AE)",
-      "action": "Roll back faulty field_mobile build regressions, add automated mobile sync QA gates, and track weekly defect rate and seat utilization recovery.",
+      "target_entity": "field_mobile (AE), field_mobile (SA)",
+      "action": "Roll back faulty release regressions in field_mobile (AE), field_mobile (SA), add automated QA release gates, and track weekly defect rate and seat utilization recovery.",
       "recoverable_impact_bhd": 122101.2,
       "expected_verification_metric": "release_defect_rate_pct",
       "expected_lag_days": 30
@@ -294,8 +295,8 @@
     {
       "priority": "high",
       "owner_dept": "it_infra",
-      "target_entity": "gcc_api_gateway (SA/AE)",
-      "action": "Autoscale regional GCC API gateway edge nodes, remediate gateway timeouts, and verify P95 latency stays below 250ms.",
+      "target_entity": "gcc_api_gateway (AE), gcc_api_gateway (SA)",
+      "action": "Autoscale regional edge nodes and remediate timeouts for gcc_api_gateway (AE), gcc_api_gateway (SA), verifying P95 latency stays below 250ms.",
       "recoverable_impact_bhd": 19383.33,
       "expected_verification_metric": "api_p95_latency_ms",
       "expected_lag_days": 14
